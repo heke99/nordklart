@@ -1,5 +1,6 @@
 'use client'
 
+import { PriorResultAction } from './PriorResultAction'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -20,9 +21,11 @@ interface PreflightStepProps {
   isLoading: boolean
   error: string | null
   onContinue: () => void
+  companyId: string | null
+  onRefresh: () => void
 }
 
-export function PreflightStep({ report, isLoading, error, onContinue }: PreflightStepProps) {
+export function PreflightStep({ report, isLoading, error, onContinue, companyId, onRefresh }: PreflightStepProps) {
   if (isLoading) {
     return (
       <Card>
@@ -40,7 +43,8 @@ export function PreflightStep({ report, isLoading, error, onContinue }: Prefligh
     return (
       <Card>
         <CardContent className="p-6">
-          <p className="text-destructive">{error}</p>
+          <p className="text-destructive" role="alert">{error}</p>
+          <Button type="button" className="mt-3" variant="outline" onClick={onRefresh}>Läs in kontrollerna igen</Button>
         </CardContent>
       </Card>
     )
@@ -94,7 +98,7 @@ export function PreflightStep({ report, isLoading, error, onContinue }: Prefligh
           </CardHeader>
           <CardContent className="space-y-2">
             {report.blockers.map((blocker, i) => (
-              <BlockerRow key={i} blocker={blocker} report={report} />
+              <BlockerRow key={i} blocker={blocker} report={report} companyId={companyId} onRefresh={onRefresh} />
             ))}
           </CardContent>
         </Card>
@@ -269,11 +273,24 @@ function ControlSection({
  * Renders a blocker with a contextual action link when we can derive one.
  * Falls back to plain text otherwise.
  */
-function BlockerRow({ blocker, report }: { blocker: string; report: BokslutReadinessReport }) {
+function BlockerRow({ blocker, report, companyId, onRefresh }: {
+  blocker: string
+  report: BokslutReadinessReport
+  companyId: string | null
+  onRefresh: () => void
+}) {
   let href: string | null = null
   let actionLabel: string | null = null
   const structured = report.blockerDetails.find((detail) => detail.message === blocker)
 
+  if (structured?.code === 'prior_result_on_2099' && structured.checkCompleted && !report.period.is_closed) {
+    return (
+      <div className="space-y-2 text-sm">
+        <p>{blocker}</p>
+        <PriorResultAction key={report.period.id} period={report.period} companyId={companyId} onRefresh={onRefresh} />
+      </div>
+    )
+  }
   if (structured?.href && structured.actionLabel) {
     href = structured.href
     actionLabel = structured.actionLabel

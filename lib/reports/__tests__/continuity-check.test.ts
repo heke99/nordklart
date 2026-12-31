@@ -19,7 +19,13 @@ function makeBuilder(tableName: string) {
   }
   b.maybeSingle = vi.fn().mockImplementation(async () => consume())
   b.single = vi.fn().mockImplementation(async () => consume())
-  b.then = (resolve: (v: unknown) => void) => resolve(consume())
+  b.then = (resolve: (v: unknown) => void) => {
+    const page = consume()
+    if (tableName === 'journal_entry_lines' && Array.isArray(page.data)) {
+      page.data = page.data.map((line, i) => ({ id: String(i), ...line }))
+    }
+    resolve({ count: Array.isArray(page.data) ? page.data.length : null, ...page })
+  }
   return b
 }
 
@@ -314,7 +320,7 @@ it('F73 refuses matching class 1–2 rows when the result was never transferred'
       {account_number:'2611',debit_amount:0,credit_amount:25},
       {account_number:'3001',debit_amount:0,credit_amount:100},
     ]}],
-    'rpc:compute_prior_opening_balances':[{data:[]},{data:[
+    'rpc:compute_prior_opening_balances_snapshot':[{data:[]},{data:[
       {account_number:'1930',debit:125,credit:0},
       {account_number:'2611',debit:0,credit:25},
     ]}],

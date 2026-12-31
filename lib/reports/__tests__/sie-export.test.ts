@@ -37,14 +37,38 @@ function makeBuilder() {
 }
 
 function makeClient() {
+  const vouchers: Array<{ id: string, voucher_series?: string, voucher_number?: number }> = []
   return {
     from: vi.fn().mockImplementation((table: string) => {
       const query = makeBuilder()
+      if (table === 'journal_entries') {
+        const queued = query.then
+        let projection = ''
+        let group = vouchers
+        query.select = vi.fn((fields: string) => { projection = fields; return query })
+        query.in = vi.fn((key: string, ids: string[]) => {
+          if (key === 'id') group = group.filter(v => ids.includes(v.id))
+          return query
+        })
+        query.eq = vi.fn((key: string, value: string) => {
+          if (key === 'voucher_series') group = group.filter(v => v.voucher_series === value)
+          return query
+        })
+        query.gte = vi.fn((_: string, n: number) => { group = group.filter(v => v.voucher_number! >= n); return query })
+        query.lte = vi.fn((_: string, n: number) => { group = group.filter(v => v.voucher_number! <= n); return query })
+        query.then = (resolve: (v: unknown) => void) => {
+          if (projection.includes('lines:')) return resolve({ data: group, count: group.length, error: null })
+          return (queued as (cb: (v: { data?: typeof vouchers }) => void) => void)(page => {
+            if (page.data) vouchers.push(...page.data)
+            resolve(page)
+          })
+        }
+      }
       if (table === 'audit_log') query.then = (resolve: (v: unknown) => void) => resolve({ data: [], count: 0 })
       return query
     }),
     // `rpc` drains the same queue so tests can intersperse RPC + table fetches.
-    // SIE export calls `compute_prior_opening_balances` via getOpeningBalances
+    // SIE export calls `compute_prior_opening_balances_snapshot` via getOpeningBalances
     // whenever `opening_balance_entry_id` is null (the multi-year-import path).
     rpc: vi.fn().mockImplementation(() => makeBuilder()),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -99,7 +123,7 @@ describe('generateSIEExport', () => {
       { data: [], error: null },
       // 5: projects (empty)
       { data: [], error: null },
-      // 6: compute_prior_opening_balances RPC (empty — no IB)
+      // 6: compute_prior_opening_balances_snapshot RPC (empty — no IB)
       { data: [], error: null },
     ]
 
@@ -653,7 +677,7 @@ describe('generateSIEExport', () => {
     expect(output).not.toContain('#OBJEKT')
   })
 
-  it('emits #IB from compute_prior_opening_balances RPC fallback when opening_balance_entry_id is null', async () => {
+  it('emits #IB from compute_prior_opening_balances_snapshot RPC fallback when opening_balance_entry_id is null', async () => {
     // Reproduces the user-reported bug: after a multi-year SIE import the
     // continuation-import guard intentionally leaves opening_balance_entry_id
     // NULL, and previously the SIE export silently produced zero #IB records,
@@ -832,7 +856,7 @@ describe('generateSIEExport', () => {
       },
       { data: [{ code:'100', name:'Kostnadsställe' }], error: null },
       { data: [{ code:'P1', name:'Projekt' }], error: null },
-      // compute_prior_opening_balances RPC → IB 0 (= UB -1 by continuity)
+      // compute_prior_opening_balances_snapshot RPC → IB 0 (= UB -1 by continuity)
       { data: [{ account_number: '1930', debit: 5000, credit: 0 }], error: null },
       { data: { row_count: 2, movements: { '3001': '-8000.00', '4010': '0.22' } }, error: null },
     ]
@@ -891,13 +915,13 @@ describe('generateSIEExport', () => {
     const opening = makeBuilder()
     let finished = false
     let overlapped = false
-    opening.range = async () => {
+    opening.then = async (resolve: (page: unknown) => void) => {
       await Promise.resolve()
       finished = true
-      return { data: [], count: 0, error: null }
+      resolve({ data: [], error: null })
     }
     supabase.rpc.mockImplementation((name: string) => {
-      if (name === 'compute_prior_opening_balances') return opening
+      if (name === 'compute_prior_opening_balances_snapshot') return opening
       expect(name).toBe('sie_comparative_result')
       overlapped = !finished
       return Promise.resolve({ data: { row_count: 1, movements: { 3001: '-1.00' } } })
@@ -914,9 +938,8 @@ describe('generateSIEExport', () => {
       { data: { id: 'period-1', period_start: '2024-01-01', period_end: '2024-12-31' } },
       { data: { id: 'period-0', period_start: '2023-01-01', period_end: '2023-12-31' } },
       ...Array.from({ length: 4 }, () => ({ data: [] })),
-      { data: balances, count: 1001 },
+      { data: [...balances, { account_number: '2440', debit: 0, credit: 1000 }] },
       { data: { row_count: 7000, movements } },
-      { data: [{ account_number: '2440', debit: 0, credit: 1000 }], count: 1001 },
     ]
     const output = await generateSIEExport(supabase, 'company-1', baseOptions)
     expect(output.match(/#RES -1 /g)).toHaveLength(7000)

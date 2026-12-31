@@ -34,6 +34,7 @@ describe('annual-report preflight', () => {
     const prior = validData({ unreclassifiedVat: true })
     const model = applyVerifiedComparativeSnapshot(data.formal_report!, prior.formal_report!)
     data.framework_assessment!.history = 'second'
+    data.framework_assessment!.priorK2 = true
     data.prior_period = { id: 'previous', name: '2024', source_type: 'manually_verified' }
     data.formal_report = model
     data.resultatrakning = formalIncomeStatementLines(model)

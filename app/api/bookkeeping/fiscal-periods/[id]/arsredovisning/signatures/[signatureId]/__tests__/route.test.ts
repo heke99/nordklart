@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createMockRequest, createMockRouteParams } from '@/tests/helpers'
+import { PATCH } from '../route'
 
 const client = vi.fn()
 vi.mock('@/lib/supabase/server', () => ({ createClient: () => client(), createServiceClient: () => ({}) }))
@@ -43,8 +44,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function patch(signed_at: string) {
-  const { PATCH } = await import('../route')
+function patch(signed_at: string) {
   return PATCH(
     createMockRequest('/api/bookkeeping/fiscal-periods/p/arsredovisning/signatures/s', {
       method: 'PATCH',

@@ -29,6 +29,7 @@ function comparative() {
   data.balansrakning = formalBalanceSheetLines(model)
   data.prior_period = { id: 'prev', name: '2024', source_type: 'manually_verified' }
   data.framework_assessment!.history = 'second'
+  data.framework_assessment!.priorK2 = true
   data.forvaltningsberattelse.flerarsoversikt.unshift({
     year: '2024', net_revenue: 20000, result_after_financial: 17000, soliditet_pct: 100,
   })
@@ -119,6 +120,10 @@ it('Å4 rejects a two-row overview for a company with two known prior years', ()
   expect(report().issues.filter(issue => issue.code === 'MULTI_YEAR_DATA_MISSING')).toHaveLength(1)
   expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/flerårsöversikten/i)
   older.data_missing = false
+  expect(report().issues).toContainEqual(expect.objectContaining({
+    code: 'K2_OVERVIEW_HISTORY', severity: 'blocking', requires_reopen: false,
+  }))
+  data.framework_assessment!.overviewHistory = 'third'
   expect(report().blocking_issue_count).toBe(0)
 })
 
@@ -139,4 +144,47 @@ it.each([1, -1, 0.01, -0.01])('Å4 leaves a genuine %s kr discrepancy visible to
   expect.soft(model.br.Aktiekapital.current).toBe(25000)
   expect(runAnnualReportPreflight(data, state).issues.map(i => i.code))
     .toEqual(expect.arrayContaining(['K2_YEAR_RESULT_MISMATCH', 'K2_BALANCE_DIFFERENCE']))
+})
+
+it('Å4 blocks an unresolved K2 transition and a missing disclosure, preserving drafts', () => {
+  const data = comparative()
+  const check = () => runAnnualReportPreflight(data, state).issues.map(i => i.code)
+  delete data.framework_assessment!.priorK2
+  expect.soft(check()).toContain('K2_TRANSITION')
+  data.framework_assessment!.priorK2 = false
+  expect.soft(check()).toContain('K2_TRANSITION')
+  expect.soft(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/jämförbarhet/)
+  expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
+  data.framework_assessment!.priorK2 = true
+  expect(check()).not.toContain('K2_TRANSITION')
+})
+
+it.each(['previous', 'new'] as const)('Å4 checks a denied prior K2 application against the prior final report (%s)', async version => {
+  const { k2TransitionText } = await import('../k2-transition')
+  const data = comparative()
+  if (version === 'new') {
+    Object.assign(data.fiscal_period, { name: '2026', period_start: '2026-01-01', period_end: '2026-12-31' })
+    Object.assign(data.framework_assessment!, {
+      periodStart: '2026-01-01', periodEnd: '2026-12-31', foreignBranch: false,
+      shareBasedPurchases: false, compoundInstruments: false, crypto: 'none',
+    })
+    data.prior_period!.name = '2025'
+    data.forvaltningsberattelse.flerarsoversikt.forEach((row, i) => { row.year = String(2025 + i) })
+  }
+  data.framework_version = version
+  data.framework_assessment!.priorK2 = false
+  data.noter.unshift({
+    number: 1, title: 'Redovisnings- och värderingsprinciper',
+    body: k2TransitionText(data.framework_assessment, version)!,
+  })
+  const problem = () => runAnnualReportPreflight(data, state).issues.find(i => i.code === 'K2_TRANSITION')
+  expect(runAnnualReportPreflight(data, state).issues.map(i => i.code)).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
+  expect(problem()).toBeUndefined()
+  data.prior_period!.source_type = 'final_report_snapshot'
+  expect(problem()?.message).toMatch(/föregående.*slutversion/i)
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/föregående.*slutversion/i)
+  expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
+  data.framework_assessment!.priorK2 = true
+  data.noter[0].body = 'K2'
+  expect(problem()).toBeUndefined()
 })

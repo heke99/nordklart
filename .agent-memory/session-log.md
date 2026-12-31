@@ -1,5 +1,317 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med b0974a12
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Svensk standardregistrering aktiverad enbart i Stripe-testkontot. Alla 15 testpriser gav 25 procent moms. Samtliga 20 fakturaförhandsvisningar stämde på öret. Direktleverans och retur till en isolerad Nordklart-installation återstår.
+
+## 2026-12-31 — omprov till och med 3cf51707
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Migrering 612 avvisar fakturor och kassor med motstridiga uppgifter om bolag, kund eller abonnemang. En faktura för fel abonnemang gav tidigare HTTP 200 vid slutförd tilläggskassa. Efter rättningen förblir reservationen öppen utan tilläggsåtkomst. Direktprovet mot Stripe återstår.
+
+## 2026-12-31 — omprov till och med 112240a8
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Migrering 611 avvisar valutaavvikelser mellan kassa och faktura även vid samtidiga besked. Alla åtta tillägg och engångsköpet är provade lokalt med syntetisk moms. Stripe Tax visade not_collecting för samtliga 15 testpriser. Direktprovet återstår.
+
+## 2026-12-31 — omprov till och med de2563d1
+
+316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 lokalt verifierat. Efter begränsning av Auth i testmiljön klarade 4 000 läsningar innehållskontrollen. P95 för 250 samtidiga kundlistor med migrering 610 var 1 389–1 628 ms. Vid samtidig bokföring klarades 968 läsningar och fyra omförsök efter ändrad SIE-export. Å1 har rättad beloppskontroll och spärr för fel vid förnyelse. Direktprov mot Stripe återstår.
+
+## 2026-12-31 — omprov till och med 8cf7a980
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 i PR 31. Migrering 609 minskade antalet REST-anrop per kundlista från tio till sju. Vid 250 samtidiga kundlistor sjönk medianen av p95 från 2 322,5 till 1 998 ms. Två av fyra faser överskred två sekunder. Å1 kräver fortfarande direktprov i testmiljö.
+
+## 2026-12-31 — omprov till och med b355579d
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och KÖP-5 i PR 31. Kontrollerar nollköp och kräver bekräftad stängning av rätt obetalda kassa. F17 samlar tre menyläsningar. P95 sjönk från 2 537 till 2 406,5 ms vid 250 samtidiga kundlistor. Återanvändning av anslutningar räckte inte för att nå två sekunder.
+
+## 2026-12-31 — omprov till och med 866be068
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1, BET-3 och BET-4 i PR 31. Kontrollerar att ett nytt basabonnemang är aktivt eller i provperiod före bytet. F17 fick en samlad läsning av bolagsval, behörighet och språk. P95 sjönk från 2 771 till 2 400 ms vid 250 samtidiga kundlistor. Den summerade SQL-tiden steg med 10 procent.
+
+## 2026-12-31 — omprov till och med 91f5a752
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och BET-4 i PR 31. Webhooken verifierar att rätt abonnemang har avslutats även vid förlorat svar. F17 fick en gemensam medlemskontroll per villkor. P95 sjönk från 2 834,5 till 2 518 ms vid 250 samtidiga kundlistor.
+
+## 2026-12-31 — omprov till och med 912b6398
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 i PR 31. Samlade företagsuppgifter på kundlistan. 4 000 läsningar, 13 anrop per kundlista mot tidigare 16. P95 sjönk från 2,95 till 2,54 sekunder. Alla läsningar godkända efter 33 misslyckade vid lägre anslutningsgräns.
+
+## 2026-12-31 — omprov till och med f18b9280
+
+315 verifierade i test, en delvis verifierad och en blockerad. 2 återstår, varav en P0 och en P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F70 lokalt verifierat. 2 904 läsningar, 60 godkända blandade listmätningar på appmaskinen och 24 korrekta byten. Sex styrmätningar över två sekunder. F17 fick 12 korrekta SIE-filer efter avbrott vid bokning i 2025 respektive 2026. 250 samtidiga kundlistor återstår.
+
+## 2026-12-31 — omprov till och med cfa8d8ed
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. En respektive sex processer i test med åtta virtuella processorer. 5 000 godkända läsningar. Medianen för p95 vid 250 kundlistor sjönk från 5,96 till 2,94 sekunder. 20 av 20 blandade listmätningar med sex processer klarade två sekunder utan samtidig bokföring.
+
+## 2026-12-31 — omprov till och med c373aea6
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Migrering 604 samlar profil, team och plattformsmeny. 5 000 korrekta läsningar. Kundlistan använder 16 REST-anrop mot 18 tidigare. Två extra mätningar gav p95 5,72–6,02 sekunder mellan utskick och HTTP-hanterare. Å1 fortsatt utan skatteregistrering och mottagare i test.
+
+## 2026-12-31 — omprov till och med 5c9bb550
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Migrering 603 väljer ut åtta menyfunktioner samt sidans eventuella extra krav. Alla 4 000 läsningar godkända. Vid 250 kundlistor var medianen för p95 6,90 sekunder. Å1 saknar fortsatt direkt mottagare och skatteregistrering i test.
+
+## 2026-12-31 — omprov till och med dccb8e44
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Rollkontroll per frågedel i migrering 602. Alla 4 000 läsningar godkända och SQL-tid 32 procent kortare vid 250 kundlistor. Medianen för p95 steg från 6,77 till 6,95 sekunder. Båda fynden kvarstår.
+
+## 2026-12-31 — omprov till och med 527007cf
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. 6 156 kompletta läsningar, 36 korrekta byten, 18 stoppade exporter och 18 korrekta filer vid manuella omförsök. Vid 250 samtidiga konton och bokföring klarade inga listor tvåsekundersmålet med en eller två approcesser. Inloggning och Chromium låg på appmaskinen. Separat maskin startade läsningar.
+
+## 2026-12-31 — omprov till och med 77d7f64e
+
+314 verifierade i test, 2 delvis verifierade och en blockerad. 3 återstår, varav en P0 och två P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F09 verifierat på två separata testmaskiner. Samtliga 18 delserier klarade hälsomålet på 500 ms. Blandad last med 50 användare och två företag gav som högst p95 388,40 ms för hela hälsokontrollen.
+
+## 2026-12-31 — omprov till och med 43be228f
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. VIES bekräftade Trafexa Nordic AB och bolagets momsnummer för EU-handel. Kontrollbelopp för svensk företagskund med 25 procent moms finns för 15 testpriser. Produktklassning och externt slutprov återstår.
+
+## 2026-12-31 — omprov till och med 23a0befc
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Sex abonnemang provade från kassan till den första betalda fakturan efter provperioden i lokal PostgreSQL. Händelserna är syntetiska. Externt slutprov återstår.
+
+## 2026-12-31 — omprov till och med dca858c7
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F09, F17 och F70. Rätt bolag i 600 byten och 12 vid blandad last. P95 klarades för två konsulter men överskreds vid blandad last. Sex korrekta SIE-filer efter omförsök. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 12bae3a2
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och F70. Webhook och migrering 601 stoppar ofullständiga belopp även för äldre kassasessioner. Anslutningsfel mätta separat för kundlistan i lokal testmiljö. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med a3a063f2
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 och F70. Migrering 600 räknar synlig kundhistorik per byrå i samma fråga som raderna. Tidigare exakt räkning kvar som standard efter 4 800 svar. Den nya frågan sparar SQL-tid men gav längre väntan vid hög last. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med b3d1c54b
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1. Okänd moms efter rabatt skiljs från bekräftad nollmoms. Migrering 598 och 599 hindrar att senare besked raderar bekräftade belopp på betalda fakturor. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 011abc4a
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 597 samlar sju aktivitetskontroller på startsidan i en fråga med reservväg. Företagsbyten, kundlistor och SIE-filer omprovade med samtidig bokföring. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 5fe99fdb
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 596 kompletterar saknad kund på fakturor för bekräftat abonnemang och kundprofil. SIE-avvikelsen återskapades i felsökningsgränssnittet. Filen var korrekt i omprovet. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 086030c9
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+SIE-nedladdning i Chromium vid samtidig bokföring. Separat hantering av andra konflikter än ändrad bokföring. Migrering 595 kompletterar saknad abonnemangskoppling på fakturor efter ett senare matchande besked. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 6e905150
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Hela köphistoriken och perioderna kontrolleras före köpbeslut. Startsidan hämtar antal och matchningsförslag samtidigt. SIE-export under samtidig bokföring provades i separat databaskopia. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 172d97cc
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Fakturavyn visar nu även äldre fakturor och sorterar odaterade sist. 82 syntetiska fakturor i två företag provades i PostgreSQL. Startförsening redovisas separat vid blandad last med klient och server på olika kärnor. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med f72ef920
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Kundlistan mättes med växlande räknemetod i samma testbygge. Rätt knapp och företags-id kontrollerades för varje kund. Köphistoriken visar återbetalade belopp. Alla 15 testpriser stämmer med katalogen men kopplingar saknas. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 890acdcd
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 594 räknar och läser aktiva kunder i samma fråga för en byrå. SQL-medianen med 100 kunder sjönk från 48 till 26 ms. Betalningshistoriken skiljer läsfel från tomt resultat och visar tvister och återbetalningsbesked. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 2ba9cdd5
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Migrering 593 återanvänder företagslistan för registerläsningar. Kundlistans SQL-median med 100 kunder sjönk från 49 till 24 ms. Bolagsväljaren skickar färre fält. Äldre betalningsreturer stäms av mot sparat utfall. Externa slutprov kvarstår.
+
+## 2026-12-31 — omprov till och med 3b10348d
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Kassa och betalportal stoppar avvikande bolagsval. Parallella uppslag i kundlistan provades och togs bort efter mätning. Två ytterligare klienter för tjänsteanrop lämnar inga kvarvarande sessionstimers i proven. Inga av 15 aktiva prisversioner har prisreferens. F09, F17 och F70 behöver separat lastvärd och driftslik testdatabas.
+
+## 2026-12-31 — omprov till och med 0dd7faf4
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Hälsokontrollen lämnar inga nya sessionstimers efter tre hämtningar. Migrering 592 tillför en förseningsindikator för kundlistan. SQL-medianen i testet med 100 kunder sjönk från 101 till 59 ms. F09, F17 och F70 behöver fortfarande en separat lastvärd och driftslik testdatabas.
+
+## 2026-12-31 — omprov till och med a018daff
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Kundlistan delar den dekorativa pilen mellan knapparna. HTML för 100 kunder minskade med 29 900 byte. Tre jämförelser med 250 användare per version och nya prov av val, export och hälsa. F09, F17 och F70 behöver fortfarande en separat lastvärd och driftslik testdatabas.
+
+## 2026-12-31 — omprov till och med 868950e9
+
+313 lokalt verifierade, 3 delvis verifierade och en blockerad. 4 återstår, varav en P0 och tre P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å3 och Å4 är lokalt verifierade för de prövade fallen enligt 5.01 efter förnyade prov och oberoende kodgranskning. Företagsspecifik bedömning kvarstår. Å4 stoppar ofullständiga moderföretagsnoter och motstridiga uppgifter om föregående K2-slutversion. Å1 saknar fortfarande prisbindningar. F17 gav sex fullständiga nedladdningar efter avbrott, 111 570 poster vardera.
+
+## 2026-12-31 — omprov till och med d2ee5d80
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Utgångna länkar vid prisbyte kontrolleras mot ursprungligt pris före nytt köp. Å4 har upplysning om övergång till K2 i båda köpvägarna. F17 hämtar härledd ingående balans i en fråga. Två prov som gav 350 av 351 konton före rättningen ger nu samtliga konton. Sex SIE-filer var identiska.
+
+## 2026-12-31 — omprov till och med 5346da57
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Alla åtta tillägg omprovade med simulerad Stripe-leverans. Samtidiga reservationer för samma tillägg stoppas och avslutade kapacitetsköp tillåter påfyllning. Å4 skiljer tredje räkenskapsåret från en ofullständig fyraårsöversikt vid slutlig export. F70 hämtar vald arbetsyta och behörighet i en gemensam fråga. Med två konsulter klarade 12 av 12 byten tre sekunder. Vid blandad last klarade 0 av 12 målet. F09 och F17 kvarstår.
+
+## 2026-12-31 — omprov till och med 65140b67
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Alla sju grundplaner provade lokalt från prispublicering via kassa och simulerat Stripe-besked till aktivering. Å3 visar en kontrollupplysning vid avvikande koncernunderlag. Å4 kräver synlig kommentar även när avrundning döljer en ändring över 30 procent. Arbetslistan räknade 1 001 dokument i ett anrop. F70 gav 11 av 12 byten inom tre sekunder med två konsulter och 0 av 12 under blandad last. F09 och F17 kvarstår.
+
+## 2026-12-31 — omprov till och med f0b0481f
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 och Å4 i PR 31. Stopp för prisvalutor med oförenlig beloppsskala och glapp eller överlapp i K2:s flerårsöversikt. Banksaldot kräver fullständiga SEK-uppgifter och bokförda transaktioner med ogiltiga belopp stoppas före import. F70 delar period och kontoplan inom sidladdningen. 0 av tolv byten klarade tre sekunder. F09 och F17 gav 90 korrekta hälsosvar och sex korrekta SIE-filer.
+
+## 2026-12-31 — omprov till och med ee177081
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F70 i PR 31. Bolagsbyte gör fyra anrop i stället för sex. Menyn kan laddas medan kundlistan hämtas och startsidan slipper en extra summering samt visar 0 kr för tomma månader. Sex avbrottsprov godkända. Tolv korrekta byten men inget inom tre sekunder. F17 gav 252 korrekta registerläsningar och sex korrekta SIE-filer. F09 gav 90 korrekta svar men P95 före byte var 666 ms.
+
+## 2026-12-31 — omprov till och med b96b33d3
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17 i PR 31. Migrering 587 låter PostgreSQL återanvända bolagslistan vid läsning av verifikationsrader. 300 381 oförändrade rader. Median för SIE vid blandad last 6 441 ms mot tidigare 12 116 ms. F70 delar medlemsläsningen inom en sidladdning. Inget av tolv byten klarade tre sekunder i det separata databasprovet. F09 gav 90 korrekta hälsosvar men överskred tidsmålet före byten.
+
+## 2026-12-31 — omprov till och med 9374f1c4
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F70 och F17 i PR 31. Fortsätt till arbetsytan efter sparat bolagsval utan en ny skrivning. Sena flikkontroller avbryts. SIE-exportens kontroll av ändrade ingående saldon omfattar nu fel under sidläsningen. F09, F17 och F70 mättes tillsammans med 50 inloggade användare lokalt.
+
+## 2026-12-31 — omprov till och med aacfdac3
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Bankgiro som inväntar leverantören ska inte köpas igen. Nio lokala köpfall täcker alla sex grundabonnemang och åtta tillägg. Å3 bevarar decimaltecken vid tangentbordsinmatning. Å4 visar avstämning för ingående tillgångar separat i PDF och iXBRL.
+
+## 2026-12-31 — omprov till och med 752635dd
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Alla 15 testpriser stämde. Stripe tog inte ut moms i de 20 fakturaförhandsvisningarna. Två testabonnemang avslutades. Lokal uppspelning gav rätt användargräns. Å3 förklarar omräkning till tolv månader. Å4 visar avrundningsdifferens i tillgångsnoten för PDF och iXBRL och bevarar kontrollen på öresnivå.
+
+## 2026-12-31 — omprov till och med 6fa9039a
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+KÖP-6 lokalt verifierad i PR 31. Två betalda kassor och en återbetalning i Stripe-testläge. Händelserna gav samma saldo och ett aktivt köp vid lokal omvänd uppspelning. 586 rättar äldre misslyckanden efter ny återbetalning. Å3 kräver komplettering vid motstridig koncernstorlek före eliminering. Å1 har fortsatt köpstopp.
+
+## 2026-12-31 — omprov till och med ee545363
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1, Å4, BET-8, KÖP-6, F17 och F70 i PR 31. Valutakontroll i kassan och fakturauppslag efter Stripe Basil. Sparade jämförelsedatum och tydligare perioder för K2. Kontroll av byråkundantal per grupp. SIE-knappen visar väntan och fel. Bankimport visar fel vid bekräftelse och rensar kolumnval för nästa fil.
+
+## 2026-12-31 — omprov till och med f76aef5c
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1, F09, F17 och F70 i PR 31. SIE hämtar nycklar före avgränsade detaljfrågor och kontrollerar identitet och nummer. Företagsprofil delas under en rendering. Hälsa och priser har tidsgräns även om avbrott ignoreras.
+
+## 2026-12-31 — omprov till och med b81599be
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4 i PR 31. Aktiekapital, förfall efter fem år och resultatdisposition visas i hela kronor. Ett tidigare genererat förslag som avviker från det godkända stoppas vid slutexport. Den aktuella texten kan jämföras och väljas före sparning. Stripe saknar testleverans och Railway visar bara produktion.
+
+## 2026-12-31 — omprov till och med c893be7e
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+F17, Å3, Å4 och KÖP-6 i PR 31. Översikten räknar kundfordringar över flera sidor och skiljer förfallna belopp från samtliga obetalda. Koncernens personalunderlag jämförs med moderbolagets. K2-noten bevarar ören och kontrolleras mot båda årens belopp. Försenade Stripe-besked om en misslyckad återbetalning hanteras i ny migrering.
+
+## 2026-12-31 — omprov till och med 2b4e90ae
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4 i PR 31. Bokslut stoppas när tidigare saldon annars skulle utelämnas vid stängning. Avstämningar räknar överförda saldon en gång. Omföring utan utdelning provades i Chromium med engångsköp och abonnemang mot lokal PostgreSQL.
+
+## 2026-12-31 — omprov till och med 49424151
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4 i PR 31. Bokslutet erbjuder granskning och bekräftelse av en omföring mellan 2099 och 2098 vid verifierad ingående balans. Vinst och förlust provades med engångsköp och abonnemang. Samtidiga försök gav en enda bokning.
+
+## 2026-12-31 — omprov till och med 45c7ebc0
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4 och F17 i PR 31. Stängning stoppas när ingående resultat ligger kvar på 2099 i provade AB-perioder. K2 jämför tillgängliga ören före avrundning. En sen bokföring stoppade SIE-exporten och ett nytt försök gav alla 365 rader.
+
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å4, KÖP-6, F17 och F70 i PR 31. Historisk avstämning kontrolleras på öret. K2 kan återanvända en verifierad bokförd omföring. Bekräftad full återbetalning av extraköp kvitteras. Sen kontoändring stoppar SIE-export. Alla 282 listläsningar klarades. Inget av tolv företagsbyten nådde tre sekunder.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 310 lokalt verifierade, 6 delvis verifierade och en blockerad. 7 återstår, varav en P0 och sex P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

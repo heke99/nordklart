@@ -1,6 +1,7 @@
 import type { Extension, ExtensionContext } from '@/lib/extensions/types'
 import { NextResponse } from 'next/server'
 import {
+  InvalidBankTransactionAmount,
   startAuthorization,
   getASPSPs,
   deleteSession,
@@ -425,27 +426,33 @@ export const enableBankingExtension: Extension = {
           const syncedAt = new Date().toISOString()
           const partial =
             failedAccounts.length > 0 || totalRowErrors > 0 || totalArchiveErrors > 0
+          const allFailed = results.length === 0
+          const invalidAmount = settled.some(s =>
+            s.status === 'rejected' && s.reason instanceof InvalidBankTransactionAmount
+          )
+          const syncError = invalidAmount
+            ? `Banken skickade ett ogiltigt transaktionsbelopp. ${totalImported} transaktioner importerades. Försök synkronisera igen.`
+            : failedAccounts.length > 0
+              ? `${allFailed ? 'Synk misslyckades' : 'Delvis synk'}: ${failedAccounts.length} konto(n) misslyckades`
+              : partial ? `Delvis synk: ${totalRowErrors} radfel, ${totalArchiveErrors} arkiveringsfel` : null
           const { error: metadataError } = await supabase
             .from('bank_connections')
             .update({
-              accounts_data: allAccounts,
-              last_synced_at: syncedAt,
+              ...(!allFailed ? {
+                accounts_data: allAccounts,
+                last_synced_at: syncedAt,
+                consent_status: 'active',
+              } : {}),
               sync_status: partial ? 'error' : 'success',
-              consent_status: 'active',
-              last_sync_error: partial
-                ? `Delvis synk: ${failedAccounts.length} konto(n) misslyckades`
-                : null,
+              last_sync_error: syncError,
               // Structured per-account error state: cleared on a fully
               // successful sync, populated when some account failed.
-              error_message: partial
-                ? failedAccounts.length > 0
-                  ? `Delvis synk: ${failedAccounts.length} konto(n) misslyckades — ${failedAccounts
-                      .map(f => f.account_name || f.account_uid || 'okänt konto')
-                      .join(', ')}`
-                  : `Delvis synk: ${totalRowErrors} radfel, ${totalArchiveErrors} arkiveringsfel`
-                : null,
+              error_message: failedAccounts.length > 0
+                ? `${syncError} — ${failedAccounts.map(f => f.account_name || f.account_uid || 'okänt konto').join(', ')}`
+                : syncError,
             })
             .eq('id', connection.id)
+            .eq('company_id', companyId)
 
           // K13: a failed metadata commit must never produce a success event.
           if (metadataError) {
@@ -463,15 +470,11 @@ export const enableBankingExtension: Extension = {
           }
 
           await finishSyncRun(supabase, syncRunId, {
-            status: partial ? 'partial' : 'success',
+            status: allFailed ? 'failed' : partial ? 'partial' : 'success',
             accountsSynced: results.length,
             transactionsImported: totalImported,
             transactionsDeduplicated: totalDuplicates,
-            errorMessage: partial
-              ? failedAccounts.length > 0
-                ? `Delvis synk: ${failedAccounts.length} konto(n) misslyckades`
-                : `Delvis synk: ${totalRowErrors} radfel, ${totalArchiveErrors} arkiveringsfel`
-              : null,
+            errorMessage: syncError,
             details: {
               ...(failedAccounts.length > 0 ? { failed_accounts: failedAccounts } : {}),
               row_errors: totalRowErrors,
@@ -482,18 +485,25 @@ export const enableBankingExtension: Extension = {
 
           {
             const emit = ctx?.emit ?? (await import('@/lib/events/bus')).eventBus.emit.bind((await import('@/lib/events/bus')).eventBus)
-            await emit({
-              type: 'bank_sync.completed',
-              payload: {
-                connectionId: connection.id,
-                syncRunId,
-                accountsSynced: results.length,
-                transactionsImported: totalImported,
-                partial,
-                userId: user.id,
-                companyId,
-              },
-            })
+            if (allFailed && syncError) {
+              await emit({
+                type: 'bank_sync.failed',
+                payload: { connectionId: connection.id, syncRunId, error: syncError, userId: user.id, companyId },
+              })
+            } else {
+              await emit({
+                type: 'bank_sync.completed',
+                payload: {
+                  connectionId: connection.id,
+                  syncRunId,
+                  accountsSynced: results.length,
+                  transactionsImported: totalImported,
+                  partial,
+                  userId: user.id,
+                  companyId,
+                },
+              })
+            }
           }
 
           if (totalImported > 0) {
@@ -518,9 +528,10 @@ export const enableBankingExtension: Extension = {
           return NextResponse.json({
             imported: totalImported,
             duplicates: totalDuplicates,
-            last_synced_at: syncedAt,
+            ...(!allFailed ? { last_synced_at: syncedAt } : {}),
             ...(failedAccounts.length > 0 ? { failed_accounts: failedAccounts } : {}),
-          })
+            ...(invalidAmount || allFailed ? { error: syncError } : {}),
+          }, { status: invalidAmount || allFailed ? 502 : 200 })
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Sync failed'
           log.error('[enable-banking] Sync handler error', {

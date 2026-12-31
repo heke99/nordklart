@@ -1,0 +1,4 @@
+build	serie	nr_periods	nr_throttled	throttled_usec
+bfd3187e	a	821	319	22225951
+bfd3187e	b	662	269	18695908
+bfd3187e	c	768	333	23905342

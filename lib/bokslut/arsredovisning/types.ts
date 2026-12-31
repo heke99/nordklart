@@ -11,6 +11,8 @@ export interface FlerarsoversiktRow {
   /** True when the underlying data could not be loaded (R09) — the row's
    *  numbers are unavailable, NOT zero. Blocks the final document. */
   data_missing?: boolean
+  /** A verified comparison shows that a year before the first imported one is missing. */
+  earlier_year_missing?: boolean
   /** Fiscal-year name (e.g. "2025"). */
   year: string
   net_revenue: number
@@ -165,6 +167,9 @@ export interface ArsredovisningData {
   prior_period?: {
     id: string
     name: string
+    /** Reports saved before date capture have only the label and id. */
+    period_start?: string
+    period_end?: string
     source_type?: 'established_annual_report' | 'final_report_snapshot' | 'manually_verified' | null
     source_label?: string | null
     verified_at?: string | null
@@ -174,6 +179,8 @@ export interface ArsredovisningData {
    *  Non-empty blocks the FINAL document — standard texts asserting facts
    *  require active user confirmation. */
   unconfirmed_defaults: string[]
+  /** Current proposal for reviewing a saved narrative. Never replaces user text on load. */
+  generated_disposition_text?: string | null
   approved_disposition?: import('./disposition').DispositionAmounts | null
   /** Pre-download blockers / warnings the UI surfaces so the user knows the
    *  PDF is not yet Bolagsverket-fileable as-is. Examples: aktiekapital

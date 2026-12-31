@@ -1,5 +1,213 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med b0974a12
+
+Stripe Tax för 15 produkter och 20 fakturaförhandsvisningar verifierade med tests/audit/stripe-tax.py. Inga pengar har dragits.
+
+## 2026-12-31 — omprov till och med 3cf51707
+
+196 riktade PostgreSQL-prov godkända. Sju av dem kördes även separat. Migreringskontroll, typkontroll, ESLint, projektkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med 112240a8
+
+189 riktade PostgreSQL-prov godkända. Migreringskontroll, typkontroll, ESLint, projektkontroller, funktionspolicy och avstämning av 15 testpriser godkända.
+
+## 2026-12-31 — omprov till och med de2563d1
+
+232 enhetsprov för byråflöden, 624 enhetsprov för betalningar, 60 databasprov för byrå och bolagsval, 15 för kassan och 23 prov av lastverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med 8cf7a980
+
+133 layoutprov, 57 PostgreSQL-prov, åtta webbläsarprov och 23 prov av lastverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med b355579d
+
+583 betalningsprov, 101 layoutprov, 55 + 121 PostgreSQL-prov, sju webbläsarprov och 23 prov av lastverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med 866be068
+
+557 riktade betalningstester, 72 tester av Supabase-klienten och mellanprogrammet, 53 + 68 PostgreSQL-tester, 23 tester av lastverktygen samt typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med 91f5a752
+
+549 riktade betalningstester, 51 PostgreSQL-tester, 23 tester av lastverktygen samt typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med 912b6398
+
+101 riktade kodtester, 24 databastester, sju webbläsarprov och 22 prov av mätverktygen godkända. Typkontroll, kodkontroller och funktionspolicy godkända.
+
+## 2026-12-31 — omprov till och med f18b9280
+
+21 tester av lastverktygen godkända. Sex omgångar med 250 konton på sex approcesser, 12 överlappande bokningar och 60 sparade bolagsval. Chromium-filerna stämde med varje konteringsrad och förväntade saldon.
+
+## 2026-12-31 — omprov till och med cfa8d8ed
+
+21 tester av lastverktyg, tidsstämplar och beräkningar godkända. Testbygget med 604 migreringar slutfördes. Alla sparade mätserier kontrollerades mot tidssteg och styrmaskin.
+
+## 2026-12-31 — omprov till och med c373aea6
+
+18 PostgreSQL-test i fyra filer, 78 riktade enhetstest, 18 test av mätverktyg och sju navigationsprov i Chromium godkända. Typkontroll, ESLint för berörd TypeScript, skyddskontroller, funktionsregler och testbygge godkända.
+
+## 2026-12-31 — omprov till och med 5c9bb550
+
+26 PostgreSQL-test, 62 riktade enhetstest och sju Chromium-prov godkända. Navigationstestet gav först HTTP 500 när testdubbeln saknade dashboard_workspace. Efter rättning fungerade byrå, företag, plattform, historik, tangentbord och nekat byte. Typkontroll, ESLint för berörda appfiler, skyddskontroller och funktionsregler godkända.
+
+## 2026-12-31 — omprov till och med dccb8e44
+
+30 PostgreSQL-test i sju filer och 13 test av belastningsverktygen godkända. Typkontroll, migreringskontroller, ESLint och verifiering av mätserier godkända.
+
+## 2026-12-31 — omprov till och med 527007cf
+
+13 prov av testverktygen, typkontroll och projektkontroller godkända. Next-bygge och 601 migreringar i test. Båda maskinernas resultat, 16 SQL-mätningar och 139 verifikationer avstämda. Testmaskinerna stoppade.
+
+## 2026-12-31 — omprov till och med 77d7f64e
+
+1 990 godkända svar varav 760 hälsosvar. Båda resultattabellerna återskapade med tests/audit/health-separated.py. Kontroll av saknade och dubbla sidor godkänd. Inga produktionsändringar, skarpa betalningar eller inlämningar.
+
+## 2026-12-31 — omprov till och med 43be228f
+
+VIES, mervärdesskattelagen, Skatteverkets vägledning och Stripes kodlista kontrollerade. 15 kontrollbelopp omräknade med heltalsören och decimaler. Sju huvudpriser jämförda mot tidigare underlag. Inga betalningar eller inlämningar.
+
+## 2026-12-31 — omprov till och med 23a0befc
+
+203 PostgreSQL-prov godkända i nio filer efter utökningen av sex fall. Typkontroll, ESLint och projektkontroller godkända. Inga produktionsändringar, skarpa betalningar eller inlämningar.
+
+## 2026-12-31 — omprov till och med dca858c7
+
+16 prov av testverktygen godkända. Lokalt Next-bygge, typkontroll, ESLint och projektkontroller godkända. Tre serier med 200 företagsbyten och tre med blandad last. Avbrottsprov, SIE-filer och SQL kontrollerade. Ingen ändring i produktion, skarp betalning eller inlämning.
+
+## 2026-12-31 — omprov till och med 12bae3a2
+
+1128 riktade prov i Europe/Stockholm och 1081 i ett överlappande urval i UTC godkända. Elva prov av lastmätningen, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 203 PostgreSQL-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med a3a063f2
+
+1106 riktade prov i Europe/Stockholm och 1059 i ett överlappande urval i UTC godkända. Lokalt Next-bygge med testmarkör, fem prov av lastmätningen, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 9 PostgreSQL-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med b3d1c54b
+
+1093 riktade prov i Europe/Stockholm och 1046 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 132 PostgreSQL-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 011abc4a
+
+1075 riktade prov i Europe/Stockholm och 1028 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Lokalt Next-bygge, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 8 PostgreSQL-prov godkända. Blandad last med samtidig bokföring i isolerad databaskopia. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 5fe99fdb
+
+1061 riktade prov i Europe/Stockholm och 946 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 126 PostgreSQL-prov godkända. Blandad last med samtidig bokföring i isolerad databaskopia. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 086030c9
+
+1061 riktade prov i Europe/Stockholm och 946 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Lokalt Next-bygge, typkontroll, ESLint på ändrade filer och projektkontroller godkända. 122 PostgreSQL-prov samt separat körning av fem fakturaprov godkända. Blandad last med samtidig bokföring i isolerad databaskopia. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 6e905150
+
+972 riktade prov i Europe/Stockholm och 857 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Lokalt Next-bygge, typkontroll, ESLint på ändrade filer och projektkontroller godkända. Blandad last med samtidig bokföring i isolerad databaskopia. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 172d97cc
+
+936 riktade prov i Europe/Stockholm och 822 i ett överlappande urval i UTC godkända. Fem tester av hälsoprovets tider och kundlistans svar godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Blandad last med skilda CPU-kärnor för klient och server. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med f72ef920
+
+930 riktade prov i Europe/Stockholm och 816 i ett överlappande urval i UTC godkända. 118 PostgreSQL-prov och fyra tester av kundlistans svarskontroll godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Växlande mätning i isolerat bygge av byrålistan. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 890acdcd
+
+908 riktade prov i Europe/Stockholm och 794 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 43 riktade PostgreSQL-prov, bygge och lastprov i lokal testmiljö godkända avseende funktion. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 2ba9cdd5
+
+878 riktade prov i Europe/Stockholm och 764 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 42 riktade PostgreSQL-prov, bygge och lastprov i lokal testmiljö godkända avseende funktion. Separata svarstidskrav redovisas i omprovet. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 3b10348d
+
+842 riktade prov i Europe/Stockholm och 728 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. 83 PostgreSQL-prov för köp och återbetalningar samt 28 köpfall i Chromium godkända. Lokalt bygge och lastprov av försöksversionen. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 0dd7faf4
+
+276 riktade prov i Europe/Stockholm och 158 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Bygge, tre PostgreSQL-prov, navigeringsprov i Chromium och lastprov i lokal testmiljö genomförda. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med a018daff
+
+273 riktade prov i Europe/Stockholm och 156 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Bygge, navigeringsprov i Chromium och lastprov i lokal testmiljö genomförda. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 868950e9
+
+1105 riktade prov i Europe/Stockholm och 238 i ett överlappande urval i UTC godkända. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Sex fullständiga nedladdningar av behandlingshistorik. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med d2ee5d80
+
+1911 riktade enhetstester och 57 PostgreSQL-tester godkända. Databasen i migreringsprovet hade 591 migreringar. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Sex byteidentiska SIE-filer i en separat lokal testmiljö. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 5346da57
+
+1439 riktade enhetstester och 263 PostgreSQL-tester med 589 migreringar passerade. Efter migrering 590 passerade 25 riktade PostgreSQL-prov, varav 20 ingår även i det tidigare urvalet. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Inloggade Chromium-prov på 06f4a9b6. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 65140b67
+
+1187 riktade enhetstester och 75 PostgreSQL-tester i två sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer och projektkontroller godkända. Inloggade Chromium-prov på f80025e7 och separat PostgREST-prov av inkorgen. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med f0b0481f
+
+1253 riktade enhetstester och 243 PostgreSQL-tester i 43 sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 587 filer godkända. Lokalt Next-bygge och inloggade Chromium-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med ee177081
+
+290 riktade enhetstester och 115 PostgreSQL-tester i 22 sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 587 filer godkända. Lokalt Next-bygge och inloggade Chromium-prov godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med b96b33d3
+
+462 riktade enhetstester och 115 PostgreSQL-tester i 22 sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 587 filer godkända. Separat prov med Reacts serverrenderare godkänt. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 9374f1c4
+
+450 riktade enhetstester och 81 PostgreSQL-tester i fjorton sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Separat prov av kundlistans innehåll och lokalt Next-bygge godkända. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med aacfdac3
+
+1018 riktade enhetstester och 172 PostgreSQL-tester i tio sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Nio kombinationer av basabonnemang och tillägg prövades med lokalt signerade besked. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 752635dd
+
+904 riktade enhetstester och 164 PostgreSQL-tester i tio sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Katalogproven gav 23 verifierade rader och tre återställda transaktioner. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
+## 2026-12-31 — omprov till och med 6fa9039a
+
+901 riktade enhetstester och 163 PostgreSQL-tester i tio PG-sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister godkända. Två genomförda Stripe-testbetalningar och en full återbetalning stämde mot lokala saldon efter omvänd uppspelning. Direkt webhookleverans och webbläsarretur återstår under Å1.
+
+## 2026-12-31 — omprov till och med ee545363
+
+1 247 riktade tester i 46 filer passerade. Delsviterna ingår i totalsiffran. Typkontroll, ESLint på ändrade filer, projektkontroller och bygge av 365 sidor passerade. Chromium på ee545363 visade fel och återhämtning för banklistan, avgränsade kolumnval till rätt fil och hämtade SIE-filen på 66 809 ms med samma 14 588 971 jämförda byte. Bankimportens svar simulerades. SIE-exporten gick mot lokal PostgreSQL.
+
+## 2026-12-31 — omprov till och med f76aef5c
+
+579 tester i 49 filer passerade. Separat volymkörning med SIE_VOLUME_ROWS=100000 gav 25 godkända tester. Den inloggade exporten av 100 000 verifikationer och 300 000 rader gav en byteidentisk PC8-fil på 14 589 062 byte. Tolv av tolv företagsbyten efter ändringen tog högst tre sekunder. Typkontroll, ESLint på ändrade filer, projektkontroller och bygge av 365 sidor passerade. Lastproven gäller den lokala miljön.
+
+## 2026-12-31 — omprov till och med b81599be
+
+514 tester i 29 filer passerade. Chromium vid 390 och 1 280 px provade K2-val och jämförelse av resultatdisposition i isolerade formulär. Förhandsvisning, låst formulär, tangentbordsval, belopp och utebliven automatisk sparning kontrollerades. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. Kör `python3 tests/audit/forms.py formsars3 formsdisposition` för formulärproven.
+
+## 2026-12-31 — omprov till och med c893be7e
+
+490 tester av årsredovisning, formella rapporter och iXBRL i 28 filer, 18 tester av översikt och betalningsurval samt 115 PostgreSQL-tester i fem köpsviter passerade. Beloppen i anläggningsnoten har provats i PDF och iXBRL i hela kronor. ESLint för ändrade filer och projektkontroller passerade. Registret omfattar 585 migreringar.
+
+## 2026-12-31 — omprov till och med 2b4e90ae
+
+56 av 56 riktade PostgreSQL-prov i sex filer passerade. Testdatabasen verifierade 584 migreringsfiler. Båda inloggade Chromiumproven klarade avbryt, bekräftelse, kontroll av verifikationsrader och omläsning av huvudbokssaldot. Bygget genererade 365 av 365 sidor och rutter. ESLint och projektkontroller passerade.
+
+## 2026-12-31 — omprov till och med 49424151
+
+22 av 22 PostgreSQL-prov av bokslut och 94 av 94 riktade enhetsprov, däribland 32 nya API-prov, godkändes. Chromiumprovet med simulerade svar, typkontroll, ESLint på ändrade filer samt projektkontroller passerade. Testdatabasen verifierade 582 migreringsfiler.
+
+## 2026-12-31 — omprov till och med 45c7ebc0
+
+19 av 19 prov av bokslutsstängning och 474 av 474 rapportprov i 27 filer passerade. Migreringskontrollen i lokal PostgreSQL verifierade 581 filer. ESLint på berörda filer och projektkontroller passerade. Båda SIE-omproven gav fullständiga filer efter ett kontrollerat stopp.
+
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+Bygget av 2a4432da skapade 365 av 365 sidor och rutter. 8 993 av 8 993 enhetsprov i 684 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. På den senare koden passerade 146 riktade årsredovisningsprov och 74 webhookprov. GitHub verifierade ac5e1a4d med 1 097 av 1 097 PostgreSQL-prov i 170 filer. Lastproven kördes lokalt på en delad maskin. Inga nya migreringar. Inga skarpa betalningar eller inlämningar.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 Bygget av 6a1dd735 skapade 365 av 365 sidor och rutter. 8 945 av 8 945 enhetsprov i 681 filer godkändes. Typkontroll, ESLint på ändrade filer och projektkontroller passerade. 1 091 av 1 091 separata PostgreSQL-prov godkända. Lastproven kördes lokalt på en delad maskin. Produktionsdatabasen har 580 verifierade migreringsposter. Inga skarpa betalningar eller inlämningar.

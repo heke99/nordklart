@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { getPool } from '@/tests/pg/setup'
+import { getPool, withServiceRole } from '@/tests/pg/setup'
 import {
   insertAuthUser,
   insertCompany,
@@ -13,7 +13,7 @@ import {
 
 // Local seed with a PAST fiscal period (2025) — the close requires the
 // period to have ended.
-async function seedCompany(overrides: { isClosed?: boolean } = {}): Promise<{
+async function seedCompany(overrides: { isClosed?: boolean; shortYear?: boolean } = {}): Promise<{
   userId: string
   companyId: string
   fiscalPeriodId: string
@@ -29,7 +29,7 @@ async function seedCompany(overrides: { isClosed?: boolean } = {}): Promise<{
     companyId,
     isClosed: overrides.isClosed,
     periodStart: '2025-01-01',
-    periodEnd: '2025-12-31',
+    periodEnd: overrides.shortYear ? '2025-06-30' : '2025-12-31',
     name: '2025',
   })
 
@@ -161,6 +161,134 @@ async function stageAdjustmentGroup(
 }
 
 describe('execute_year_end_closing (atomic close)', () => {
+  it.each([1000, -1000, 0.01, -0.01, 123.45, -123.45])('keeps prior result %s out of the next closing entry (Å4)', async net => {
+    const { userId, companyId, fiscalPeriodId } = await seedCompany({ shortYear: true })
+    const pool = getPool()
+    const book = async (period: string, type: string, date: string, debit: string, credit: string, amount: number) => {
+      const id = randomUUID()
+      await pool.query(
+        `INSERT INTO public.journal_entries
+           (id,user_id,company_id,fiscal_period_id,voucher_number,voucher_series,entry_date,description,source_type,status)
+         VALUES ($1,$2,$3,$4,0,'A',$5,'Test',$6,'draft')`,
+        [id,userId,companyId,period,date,type],
+      )
+      await pool.query(
+        `INSERT INTO public.journal_entry_lines (journal_entry_id,account_number,debit_amount,credit_amount)
+         VALUES ($1,$2,$4,0), ($1,$3,0,$4)`, [id,debit,credit,amount],
+      )
+      await pool.query('SELECT public.commit_journal_entry($1,$2)', [companyId,id])
+    }
+    await book(fiscalPeriodId, 'manual', '2025-03-01', net > 0 ? '1930' : '5010',
+      net > 0 ? '3001' : '2990', Math.abs(net))
+    const first = await closePeriodViaRpc(companyId, fiscalPeriodId, userId, 'first')
+    const next = String(first.next_period_id)
+    const confirm = (amount: string | null, date: string | null, actor = userId) =>
+      withServiceRole(async db => (await db.query(
+        'SELECT public.year_end_prior_result($1,$2,$3,$4,$5) AS result',
+        [companyId, next, actor, amount, date],
+      )).rows[0].result)
+    const amount = net.toFixed(2)
+    const date = '2025-07-01'
+    // Entitlement for the closed year alone must never pay for its successor.
+    await expect(confirm(null, null)).rejects.toThrow('PRIOR_RESULT_DENIED')
+    if (Math.abs(net) === 123.45) {
+      await pool.query(
+        `INSERT INTO public.company_subscriptions
+          (company_id,plan_id,plan_version_id,status,external_provider,external_subscription_id)
+         SELECT $1,pv.plan_id,pv.id,'active','stripe',$2 FROM public.platform_plan_versions pv
+         JOIN public.platform_price_plans pp ON pp.id=pv.plan_id
+         WHERE pp.code='company_plus' AND pv.status='active' ORDER BY pv.version_number DESC LIMIT 1`,
+        [companyId, 'sub_' + randomUUID()],
+      )
+    } else {
+      await pool.query(
+        `INSERT INTO public.one_time_purchases
+           (company_id,product_id,purchase_type,status,fiscal_period_id,permanent_access,access_starts_at,paid_at,created_by)
+         SELECT company_id,product_id,purchase_type,'active',$2,true,now(),now(),created_by
+         FROM public.one_time_purchases WHERE company_id=$1 AND fiscal_period_id=$3`,
+        [companyId,next,fiscalPeriodId],
+      )
+    }
+    await book(next, 'manual', '2025-09-01', '1930', '3001', 500)
+    const blocked = async () => (await pool.query(
+      `SELECT code FROM public.year_end_db_blockers($1,$2) WHERE code='prior_result_on_2099'`,
+      [companyId,next],
+    )).rowCount
+    expect(await blocked()).toBe(1)
+    await expect(closePeriodViaRpc(companyId, next, userId, 'second')).rejects.toThrow(/YE_READINESS_BLOCKED: prior_result_on_2099/)
+    if (Math.abs(net) === 1000) {
+      // The period-bound purchase permits the workflow, but the prior year
+      // is never inferred from an already partially transferred balance.
+      const transfer = (value: number) => book(next, 'result_appropriation', '2025-09-02',
+        net > 0 ? '2099' : '2098', net > 0 ? '2098' : '2099', value)
+      await transfer(Math.abs(net) - 0.01)
+      expect(await blocked()).toBe(1)
+      await expect(confirm(amount, date)).rejects.toThrow('PRIOR_RESULT_REVIEW')
+      await transfer(0.01)
+    } else {
+      await expect(confirm(null, null, await insertAuthUser())).rejects.toThrow('PRIOR_RESULT_DENIED')
+      expect(await confirm(null, null)).toEqual({ amount, date })
+      await pool.query('UPDATE public.company_settings SET bookkeeping_locked_through=$2 WHERE company_id=$1', [companyId, date])
+      await expect(confirm(amount, date)).rejects.toThrow('PRIOR_RESULT_UNAVAILABLE')
+      await pool.query('UPDATE public.company_settings SET bookkeeping_locked_through=NULL WHERE company_id=$1', [companyId])
+      const request = await pool.query(
+        `INSERT INTO public.fiscal_period_reopen_requests
+          (company_id,fiscal_period_id,reason,requested_changes,annual_report_already_filed,
+           tax_return_already_filed,designated_approver_name,requested_by,period_snapshot)
+         VALUES ($1,$2,'Test av omföring','[]',false,false,'Test AB',$3,'{}') RETURNING id`,
+        [companyId, fiscalPeriodId, userId],
+      )
+      await expect(confirm(amount, date)).rejects.toThrow('PRIOR_RESULT_REVIEW')
+      await pool.query("UPDATE public.fiscal_period_reopen_requests SET status='rejected' WHERE id=$1", [request.rows[0].id])
+      await expect(confirm(amount, '2025-07-02')).rejects.toThrow('PRIOR_RESULT_CHANGED')
+      await expect(confirm('0.00', date)).rejects.toThrow('PRIOR_RESULT_CHANGED')
+      await expect(confirm(null, date)).rejects.toThrow('PRIOR_RESULT_CHANGED')
+      expect(await blocked()).toBe(1)
+      const attempts = await Promise.allSettled([confirm(amount, date), confirm(amount, date)])
+      expect(attempts.filter(r => r.status === 'fulfilled')).toHaveLength(1)
+      expect(attempts.find(r => r.status === 'rejected')?.reason.message).toBe('PRIOR_RESULT_REVIEW')
+      const entry = attempts.find(r => r.status === 'fulfilled')?.value.entry_id
+      const events = await pool.query(
+        `SELECT e.journal_entry_id, e.created_by, e.amount::text, j.status, j.source_type,
+                to_char(j.entry_date, 'YYYY-MM-DD') AS date
+         FROM public.year_end_equity_events e JOIN public.journal_entries j ON j.id=e.journal_entry_id
+         WHERE e.company_id=$1 AND e.fiscal_period_id=$2 AND e.event_type='prior_year_result_transfer'`,
+        [companyId, next],
+      )
+      expect(events.rows).toEqual([{ journal_entry_id: entry, created_by: userId, amount: Math.abs(net).toFixed(2),
+        status: 'posted', source_type: 'result_appropriation', date }])
+      await expect(confirm(amount, date)).rejects.toThrow('PRIOR_RESULT_REVIEW')
+    }
+    expect(await blocked()).toBe(0)
+    // Prior activity is already contained in the next period's linked opening.
+    // Count that opening once, including the transfer made on its first day.
+    const snapshots = await pool.query(
+      `SELECT eq.ledger_balance::float8 AS equity, wp.ledger_amount::float8 AS workpaper,
+              cash.ledger_balance::float8 AS cash
+       FROM public.__year_end_control_ledger_snapshot($1,'equity_accounts','2026-06-30') eq
+       CROSS JOIN public.__year_end_workpaper_category_snapshot($1,$2,'equity') wp
+       CROSS JOIN public.__year_end_cash_ledger_snapshot($1,'1930','2026-06-30') cash`, [companyId, next],
+    )
+    expect(snapshots.rows).toEqual([{ equity: net, workpaper: net, cash: 500 + Math.max(net, 0) }])
+    const preview = await pool.query(
+      `SELECT public.create_year_end_preview($1,$2,$3,'{}'::jsonb) AS result`, [companyId,next,userId],
+    )
+    // The year-end route uses a service client with a separately verified
+    // actor. Subscription features depend on that role in company_feature_access.
+    const closed = await withServiceRole(async db => (await db.query(
+      `SELECT public.execute_year_end_closing($1,$2,$3,'resolved',NULL,$4,$5) AS result`,
+      [companyId, next, userId, preview.rows[0].result.preview_id, randomUUID()],
+    )).rows[0].result)
+    expect(closed.status).toBe('closed')
+    const { rows } = await pool.query(
+      `SELECT l.account_number, sum(l.credit_amount-l.debit_amount)::float8 AS balance
+       FROM public.journal_entries j JOIN public.journal_entry_lines l ON l.journal_entry_id=j.id
+       WHERE j.company_id=$1 AND j.fiscal_period_id=$2 AND j.status='posted'
+         AND l.account_number IN ('2098','2099') GROUP BY 1 ORDER BY 1`, [companyId,next],
+    )
+    expect(rows).toEqual([{ account_number: '2098', balance: net }, { account_number: '2099', balance: 500 }])
+  })
+
   it('posts disposition, tax and accrual separately before one canonical closing entry', async () => {
     const { userId, companyId, fiscalPeriodId } = await seedCompany()
     await postSimpleActivity({ userId, companyId, fiscalPeriodId })

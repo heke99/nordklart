@@ -29,19 +29,6 @@ export const NEEDS_DOC_SOURCE_TYPES = [
   'import',
 ] as const
 
-/**
- * Upper bound on the unconsumed-inbox scan in countInboxDocuments. An inbox
- * with more than this many unhandled items is pathological; the count clamps
- * there rather than scanning unbounded rows on every badge render.
- */
-const INBOX_SCAN_CAP = 1000
-
-/**
- * Max ids per PostgREST .in() filter. Ids travel in the GET query string;
- * 150 UUIDs ≈ 5.6 KB, comfortably under common 8 KB proxy URL limits.
- */
-const IN_CLAUSE_CHUNK = 150
-
 function logAndZero(
   category: string,
   companyId: string,
@@ -85,62 +72,72 @@ export async function countInboxDocuments(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<number> {
-  const { data: rows, error } = await supabase
-    .from('invoice_inbox_items')
-    .select('id, document_id')
-    .eq('company_id', companyId)
-    .not('document_id', 'is', null)
-    .is('created_supplier_invoice_id', null)
-    .is('created_journal_entry_id', null)
-    .is('matched_transaction_id', null)
-    .limit(INBOX_SCAN_CAP)
-  if (error) return logAndZero('inbox_document', companyId, error)
-
-  const docIds = [
-    ...new Set(
-      (rows ?? [])
-        .map((r) => r.document_id as string | null)
-        .filter((id): id is string => !!id),
-    ),
-  ]
-  if (docIds.length === 0) return 0
-
-  // PostgREST serialises .in() into the GET query string — chunk the id list
-  // so a large inbox can't push the URL past proxy limits (HTTP 414, which
-  // would silently zero the badge via the error branch).
-  let total = 0
-  for (let i = 0; i < docIds.length; i += IN_CLAUSE_CHUNK) {
-    const { count, error: docError } = await supabase
+  // Start from the documents so several inbox items referencing one
+  // attachment count once. The empty embed with not.is.null is an EXISTS
+  // condition. Exact count is evaluated before the response row limit.
+  try {
+    const { count, error } = await supabase
       .from('document_attachments')
-      .select('id', { count: 'exact', head: true })
+      .select('id,inbox:invoice_inbox_items!invoice_inbox_items_document_id_fkey()', {
+        count: 'exact', head: true,
+      })
       .eq('company_id', companyId)
-      .in('id', docIds.slice(i, i + IN_CLAUSE_CHUNK))
-      .is('journal_entry_id', null)
       .eq('is_current_version', true)
-    if (docError) return logAndZero('inbox_document', companyId, docError)
-    total += count ?? 0
+      .is('journal_entry_id', null)
+      .eq('inbox.company_id', companyId)
+      .is('inbox.created_supplier_invoice_id', null)
+      .is('inbox.created_journal_entry_id', null)
+      .is('inbox.matched_transaction_id', null)
+      .not('inbox', 'is', null)
+      .limit(1)
+    if (error || count == null) {
+      return logAndZero('inbox_document', companyId, error ?? { message: 'Missing exact count' })
+    }
+    return count
+  } catch (error) {
+    return logAndZero('inbox_document', companyId, error instanceof Error ? error : null)
   }
-  return total
 }
 
-/** Shared predicate for transactions carrying a match hint. */
-const SUGGESTED_MATCH_OR =
-  'potential_invoice_id.not.is.null,potential_supplier_invoice_id.not.is.null'
+/** The badge and preview count the same hints, before limit and invoice lookup. */
+function suggestedTransactions(
+  supabase: SupabaseClient,
+  companyId: string,
+  mode: 'count' | 'list' | 'both',
+) {
+  const transactions = supabase.from('transactions')
+  const query = mode === 'count'
+    ? transactions.select('id', { count: 'exact', head: true })
+    : transactions.select(
+        'id, date, description, amount, currency, potential_invoice_id, potential_supplier_invoice_id',
+        mode === 'list' ? {} : { count: 'exact', head: false },
+      )
+  return query
+    .eq('company_id', companyId)
+    .is('is_business', null)
+    .eq('is_ignored', false)
+    .or('potential_invoice_id.not.is.null,potential_supplier_invoice_id.not.is.null')
+}
+
+// PostgREST may return an unknown total ("*"), which the SDK parses as NaN.
+function validMatchCount(count: number | null, rows = 0): count is number {
+  return count != null && Number.isSafeInteger(count) && count >= rows
+}
 
 /** Unbooked transactions with an invoice/supplier-invoice match hint. */
 export async function countSuggestedMatches(
   supabase: SupabaseClient,
   companyId: string,
 ): Promise<number> {
-  const { count, error } = await supabase
-    .from('transactions')
-    .select('id', { count: 'exact', head: true })
-    .eq('company_id', companyId)
-    .is('is_business', null)
-    .eq('is_ignored', false)
-    .or(SUGGESTED_MATCH_OR)
-  if (error) return logAndZero('suggested_match', companyId, error)
-  return count ?? 0
+  try {
+    const { count, error } = await suggestedTransactions(supabase, companyId, 'count')
+    if (error || !validMatchCount(count)) {
+      return logAndZero('suggested_match', companyId, error ?? { message: 'Missing exact count' })
+    }
+    return count
+  } catch (error) {
+    return logAndZero('suggested_match', companyId, error instanceof Error ? error : null)
+  }
 }
 
 /** Supplier invoices awaiting approval ("attestera"). */
@@ -268,23 +265,48 @@ export async function listSuggestedMatches(
   companyId: string,
   limit = 20,
 ): Promise<SuggestedMatch[]> {
-  const { data: txRows, error } = await supabase
-    .from('transactions')
-    .select(
-      'id, date, description, amount, currency, potential_invoice_id, potential_supplier_invoice_id',
-    )
-    .eq('company_id', companyId)
-    .is('is_business', null)
-    .eq('is_ignored', false)
-    .or(SUGGESTED_MATCH_OR)
-    .order('date', { ascending: false })
-    .limit(limit)
-  if (error) {
-    log.error('worklist listSuggestedMatches failed', { reason: error.message })
-    return []
-  }
+  const { rows } = await readMatchHints(supabase, companyId, limit, 'list')
+  return resolveMatches(supabase, companyId, rows)
+}
 
-  const txs = (txRows ?? []) as SuggestedMatchTxRow[]
+export async function listSuggestedMatchesWithCount(
+  supabase: SupabaseClient,
+  companyId: string,
+  limit: number,
+) {
+  const { rows, count } = await readMatchHints(supabase, companyId, limit, 'both')
+  // Missing Content-Range or a failed read must not shrink the badge to
+  // the preview size. Run the fallback alongside any usable invoice lookups.
+  const [matches, exactCount] = await Promise.all([
+    resolveMatches(supabase, companyId, rows),
+    validMatchCount(count, rows.length) ? count : countSuggestedMatches(supabase, companyId),
+  ])
+  return { matches, count: exactCount }
+}
+
+async function readMatchHints(
+  supabase: SupabaseClient,
+  companyId: string,
+  limit: number,
+  mode: 'list' | 'both',
+): Promise<{ rows: SuggestedMatchTxRow[]; count: number | null }> {
+  try {
+    const { data, count, error } = await suggestedTransactions(supabase, companyId, mode)
+      .order('date', { ascending: false })
+      .limit(limit)
+    if (!error) return { rows: (data ?? []) as SuggestedMatchTxRow[], count }
+    log.error('worklist listSuggestedMatches failed', { reason: error.message })
+  } catch (error) {
+    log.error('worklist listSuggestedMatches failed', { reason: error instanceof Error ? error.message : undefined })
+  }
+  return { rows: [], count: null }
+}
+
+async function resolveMatches(
+  supabase: SupabaseClient,
+  companyId: string,
+  txs: SuggestedMatchTxRow[],
+): Promise<SuggestedMatch[]> {
   const invoiceIds = txs.map((t) => t.potential_invoice_id).filter((x): x is string => !!x)
   const supplierInvoiceIds = txs
     .map((t) => t.potential_supplier_invoice_id)

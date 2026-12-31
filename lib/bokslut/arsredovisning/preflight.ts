@@ -81,6 +81,11 @@ export function runAnnualReportPreflight(
         [{ id: 'regenerate_report', label: 'Generera om rapporten' }]))
       continue
     }
+    if (problem.code === 'K2_OVERVIEW_HISTORY') {
+      add(issue(problem.code, 'blocking', 'annual_report', problem.message,
+        [{ id: 'confirm_overview_history', label: 'Kontrollera antal år' }]))
+      continue
+    }
     if (problem.code === 'MULTI_YEAR_DATA_MISSING') {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'complete_multi_year_overview', label: 'Komplettera flerårsöversikten' }]))
@@ -90,8 +95,8 @@ export function runAnnualReportPreflight(
       add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
       continue
     }
-    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED',
-      'LIQUIDATION_STATUS_REQUIRED','LIQUIDATION_MANUAL_REVIEW'].includes(problem.code)) {
+    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED','K2_TRANSITION',
+      'PARENT_DISCLOSURE','LIQUIDATION_STATUS_REQUIRED','LIQUIDATION_MANUAL_REVIEW'].includes(problem.code)) {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))
       continue

@@ -18,7 +18,7 @@ const mocks={
   '@/lib/supabase/server':'export const createClient=async()=>window.db, createServiceClient=()=>window.db',
   '@/lib/auth/platform':'export const requirePlatformRole=async()=>{}',
   '@/lib/company/actions':'export const switchCompany=async()=>({error:"offline"})',
-  '@/lib/access/company':'export const resolveCompanyAccess=async()=>{throw Error("Unexpected company lookup")},listAccessibleCompanies=async()=>{window.directoryReads++;return window.owned}',
+  '@/lib/access/company':'export const normalizeAccess=()=>{throw Error("Unexpected normalization")},resolveCompanyAccess=async()=>{throw Error("Unexpected company lookup")},listAccessibleCompanies=async()=>{window.directoryReads++;return window.owned}',
   '@/lib/agency/commercial':'export const AGENCY_ADMIN_ROLES=["agency_owner","agency_admin"]',
   '@/lib/email/invite-templates':'export const AGENCY_INVITE_ROLE_LABELS={accountant:"Redovisningskonsult"}',
 }
@@ -45,7 +45,13 @@ window.tables={
 window.db={
   auth:{getUser:async()=>window.failure==='session'?{data:{user:null},error:{status:503}}:{data:{user:{id:'me'}}}},
   from(table){
+    const directory=table==='agency_active_directory_v'
+    if(directory)table='agency_client_overview_v'
     let rows=tables[table],from=0,to=999
+    if(directory){
+      rows=rows.filter(r=>r.agency_client_status==='active')
+      rows=rows.map(r=>({...r,agency_total:rows.length}))
+    }
     const query={
       select(){return query},order(){return query},
       is(k,v){rows=rows.filter(r=>r[k]===v);return query},

@@ -51,6 +51,27 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
   })
 
   it.each([
+    ['2025-01-01', '2025-12-31', 'previous'],
+    ['2026-01-01', '2026-09-30', 'new'],
+  ] as const)('Å4 saves overview history independently of K2 eligibility for %s to %s', async (periodStart, periodEnd, version) => {
+    const figures = { employees: 1, balance: 25150, turnover: 21300 }
+    const base = { ...first, periodStart, periodEnd, foreignBranch: false,
+      history: 'established', previous: figures, penultimate: figures } as const
+    const eligibility = assessFramework(base)
+    expect(eligibility).toMatchObject({ status: 'eligible', auditRequired: false, version })
+    for (const overviewHistory of [undefined, 'third', 'fourth_or_later'] as const) {
+      const answers = { ...base, ...(overviewHistory && { overviewHistory }) }
+      const response = await post({ report_framework: 'k2', framework_assessment: answers },
+        { period_start: periodStart, period_end: periodEnd }, false, 2)
+      expect(response.status).toBe(200)
+      const { data } = await response.json()
+      expect(data.framework_assessment).toEqual(answers)
+      expect(assessFramework(data.framework_assessment)).toEqual(eligibility)
+      expect(data.framework_version).toBe(version)
+    }
+  })
+
+  it.each([
     ['2025-01-01', '2025-12-31', 'previous', 'eligible'],
     ['2025-07-01', '2026-12-31', 'new', 'ineligible'],
     ['2026-01-01', '2026-12-31', 'new', 'ineligible'],
@@ -126,7 +147,7 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
   const both = { ...limit, balance: 1_500_000.01, turnover: 3_000_000.01 }
   const changed = { ...limit, employees: 3.01, turnover: 3_000_000.01 }
   const parent = {
-    groupRole: 'parent', groupHistory: 'established', groupRegulatedMarket: false, groupSpecialRegulated: false,
+    groupRole: 'parent', hasConsolidatingParent: false, groupHistory: 'established', groupRegulatedMarket: false, groupSpecialRegulated: false,
     groupConsolidated: true, groupPrevious: limit, groupPenultimate: limit, preparesGroupAccounts: false,
     auditGroupPrevious: both,
   }
@@ -198,6 +219,27 @@ describe.each(['feature_entitlement', 'one_time_purchase'])('annual review for %
     expect(check()).toBe(true)
     report.framework_assessment = { ...answers, voluntaryAuditorForYear: false }
     expect(check()).toBe(false)
+  })
+
+  it('Å3 saves disputed gross assets for correction but blocks finalization and preserves the audit warning', async () => {
+    const own = { ...limit, balance: 48_000_001 }
+    const gross = { ...own, employees: 51 }
+    const net = { ...gross, balance: 40_000_000 }
+    const answers = {
+      ...first, ...parent, history: 'established', previous: own, penultimate: own,
+      groupConsolidated: false, groupPrevious: { ...gross, balance: 48_000_000 }, groupPenultimate: gross,
+      auditGroupPrevious: net, auditGroupPenultimate: net,
+    }
+    const response = await post({ report_framework: 'k2', framework_assessment: answers }, year, false, 2)
+    expect(response.status).toBe(200)
+    const { data } = await response.json()
+    expect(data.framework_assessment).toEqual(answers)
+    const report = validData()
+    report.framework_assessment = data.framework_assessment
+    const state = { period_closed: true, ledger_locked: true, closing_entry_id: 'closed' }
+    const issues = runAnnualReportPreflight(report, state).issues
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'AUDIT_REPORT_EXTERNAL', severity: 'warning' }))
+    expect(issues).toContainEqual(expect.objectContaining({ code: 'FRAMEWORK_ASSESSMENT_REQUIRED', severity: 'blocking' }))
   })
 
   it('rejects first year with a linked earlier period', async () => {

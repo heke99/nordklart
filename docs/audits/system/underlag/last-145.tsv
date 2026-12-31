@@ -1,0 +1,19 @@
+build	serie	profil	vy	antal	godkända	median_ms	p95_ms	max_ms	utfall	commit	rollback	temp_byte
+bfd3187e	a	byrå	Kundbolag	250	250	37355	37614	37659	{'ok': 250}	8682	0	0
+bfd3187e	a	blandad	Kundfakturor	50	50	4403	8305	8448	{'ok': 50}	3102	0	0
+bfd3187e	a	blandad	Leverantörsfakturor	50	50	4447	8329	8494	{'ok': 50}	–	–	–
+bfd3187e	a	blandad	Kontoplan	50	50	4473	8213	8494	{'ok': 50}	–	–	–
+bfd3187e	a	blandad	Verifikationer	50	50	4616	8384	8544	{'ok': 50}	–	–	–
+bfd3187e	a	blandad	Kundbolag	50	50	4925	8556	8667	{'ok': 50}	–	–	–
+bfd3187e	b	byrå	Kundbolag	250	250	27021	27811	27881	{'ok': 250}	8795	0	0
+bfd3187e	b	blandad	Kundfakturor	50	50	5852	9502	9851	{'ok': 50}	3425	0	0
+bfd3187e	b	blandad	Leverantörsfakturor	50	50	5868	9605	9906	{'ok': 50}	–	–	–
+bfd3187e	b	blandad	Kontoplan	50	50	5963	9597	9924	{'ok': 50}	–	–	–
+bfd3187e	b	blandad	Verifikationer	50	50	5992	9687	10000	{'ok': 50}	–	–	–
+bfd3187e	b	blandad	Kundbolag	50	50	6613	10056	10098	{'ok': 50}	–	–	–
+bfd3187e	c	byrå	Kundbolag	250	250	25588	32378	32655	{'ok': 250}	8088	0	0
+bfd3187e	c	blandad	Kundfakturor	50	50	11461	11611	11746	{'ok': 50}	4207	0	0
+bfd3187e	c	blandad	Leverantörsfakturor	50	50	10725	11599	11737	{'ok': 50}	–	–	–
+bfd3187e	c	blandad	Kontoplan	50	50	10729	11568	11577	{'ok': 50}	–	–	–
+bfd3187e	c	blandad	Verifikationer	50	50	11469	11620	11746	{'ok': 50}	–	–	–
+bfd3187e	c	blandad	Kundbolag	50	50	14706	14765	14782	{'ok': 50}	–	–	–

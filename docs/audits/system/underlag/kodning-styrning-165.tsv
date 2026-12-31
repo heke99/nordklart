@@ -1,0 +1,5 @@
+steg	lista	antal	godkända	p50	p95	max	steg_ms
+0	Kundbolag	250	250	3052	3680	3693	3791
+1	Kundbolag	250	250	2393	3019	3154	3206
+2	Kundbolag	250	250	2326	2838	2863	2968
+3	Kundbolag	250	250	2268	2878	2906	2997

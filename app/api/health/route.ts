@@ -1,3 +1,4 @@
+import { withReadDeadline } from '@/lib/http/read-deadline'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { createLogger } from '@/lib/logger'
@@ -80,16 +81,18 @@ async function runHealthCheck(): Promise<CheckResult> {
     }
   }
 
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
   try {
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
-    const { error } = await supabase
+    // This probe has no user session. The SDK's default refresh interval
+    // would otherwise keep a new client alive after every cache miss.
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    })
+    const { error } = await withReadDeadline(PROBE_TIMEOUT_MS, signal => supabase
       .from('fiscal_periods')
       // Probe reachability only. An exact count scans every fiscal period.
       .select('id', { head: true })
-      .abortSignal(controller.signal)
-      .limit(1)
+      .abortSignal(signal)
+      .limit(1))
 
     if (error) {
       // PostgrestError is a plain object: { code, message, details, hint }.
@@ -123,7 +126,5 @@ async function runHealthCheck(): Promise<CheckResult> {
       body: { status: 'unhealthy', timestamp: new Date().toISOString(), version: '1.0.0' },
       status: 503,
     }
-  } finally {
-    clearTimeout(timer)
   }
 }

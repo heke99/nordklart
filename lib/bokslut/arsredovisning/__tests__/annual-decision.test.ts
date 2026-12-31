@@ -190,18 +190,18 @@ it('F140 rejects a future signature and omits the invalid day in the draft PDF',
   expect(text).toContain('ogiltig underskriftsdag')
 })
 
-it('Å4 links generated notes to the same statement rows and amounts in PDF and iXBRL', async () => {
+it.each([0, 0.4])('Å4 links generated notes to the same statement rows and amounts in PDF and iXBRL (fraction %s)', async fraction => {
   const account = (number: string, value: number) => ({
     ...line(number), closing_credit: Math.max(0, -value), closing_debit: Math.max(0, value),
   })
-  const balance = [account('1930', 32100), account('1220', 3200), account('1229', -200), shares, account('2350', -10000)]
+  const balance = [account('1930', 32100 - fraction), account('1220', 3200 + fraction), account('1229', -200), shares, account('2350', -10000)]
   const report = buildK2FormalReportModel({
     preClosing: [...balance, account('3001', -1800), account('7010', 1500), account('7832', 200)],
     full: [...balance, line('2099')],
   }, null)
   const assets = [{
-    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: 3200, avgaende: 0,
-    ubAnskaffning: 3200, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000,
+    category: 'equipment', account: '1220', ibAnskaffning: 0, tillkommande: fraction ? 3200.7 : 3200, avgaende: fraction ? 0.3 : 0,
+    ubAnskaffning: 3200 + fraction, ibAck: 0, aretsAvskrivning: 200, avgaendeAck: 0, ubAck: 200, ubRedovisat: 3000 + fraction,
   }]
   const notes = prepareGeneratedNotes([
     { number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'K2.' },
@@ -255,6 +255,13 @@ it('Å4 links generated notes to the same statement rows and amounts in PDF and 
   for (const fragment of ['Medelantalet anställda är 1.', 'Efter fem år förfaller 4 000 kr.', 'Aktiekapitalet är 25 000 kr.']) {
     expect(text).toContain(fragment)
     expect(xhtml).toContain(fragment)
+  }
+  for (const output of [text, xhtml]) {
+    const body = output.replace(/\s+/g, ' ')
+    expect(body).toContain('Utgående redovisat värde: 3 000 kr')
+    expect(body).not.toContain('3 000,40 kr')
+    if (fraction) expect(body).toContain('Avrundningsdifferens: -1 kr')
+    else expect(body).not.toContain('Avrundningsdifferens:')
   }
 })
 
@@ -499,7 +506,7 @@ it('Å4 preserves opposite half-kronor in both statements and both years without
     ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
     balansrakning: formalBalanceSheetLines(report),
     prior_period: { id: 'prior', name: '2024', source_type: 'manually_verified' as const },
-    framework_assessment: { ...data.framework_assessment!, history: 'second' as const },
+    framework_assessment: { ...data.framework_assessment!, priorK2: true, history: 'second' as const },
     forvaltningsberattelse: {
       ...data.forvaltningsberattelse,
       flerarsoversikt: [{ ...fb.flerarsoversikt[0], year: '2024' }, ...fb.flerarsoversikt],
@@ -582,7 +589,7 @@ async function netZeroComparison(mode: 'ok' | 'missing' | 'switched' | 'wrong-en
     ...data, formal_report: report, resultatrakning: formalIncomeStatementLines(report),
     balansrakning: formalBalanceSheetLines(report),
     prior_period: { id: previous.id, name: previous.name, source_type: 'manually_verified' },
-    framework_assessment: { ...data.framework_assessment!, history: 'second' },
+    framework_assessment: { ...data.framework_assessment!, priorK2: true, history: 'second' },
     forvaltningsberattelse: {
       ...data.forvaltningsberattelse,
       turnover_comment: 'Försäljningen startade under året.',
@@ -633,6 +640,23 @@ it.each(['missing', 'switched', 'wrong-end', 'ambiguous', 'renamed', 'padded'] a
   expect(runPreflightChecks(ix, todayIso).errors.map(issue => issue.code)).toContain('K2_COMPARATIVE_PERIOD')
   expect(() => generateK2IxbrlDocument(ix)).toThrow(/jämförelseperiod/i)
   expect(generateK2IxbrlDocument(ix, { isDraft: true }).xhtml).toContain('UTKAST')
+})
+
+it('Å4 distinguishes two fiscal years ending in the same year in the iXBRL staff note', async () => {
+  const { ix } = await netZeroComparison()
+  ix.period = { start: '2025-07-01', end: '2025-12-31' }
+  ix.previousPeriod = { start: '2024-07-01', end: '2025-06-30' }
+  ix.forvaltningsberattelse.flerarsPerioder = [ix.period, ix.previousPeriod]
+  ix.forvaltningsberattelse.flerarsoversikt[0].year = '2025 andra halvåret'
+  ix.forvaltningsberattelse.flerarsoversikt[1].year = '2024/25'
+  ix.noter.push({ number: 2, title: 'Medelantal anställda', body: 'Medelantalet anställda är 1.', staff_average: 1 })
+  ix.medelantalAnstallda = { current: 1, previous: 2 }
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  const staff = xhtml.split('id="not-2"')[1].split('</table>')[0]
+  expect(staff).toMatch(/contextRef="period0"[^>]*>1</)
+  expect(staff).toMatch(/contextRef="period1"[^>]*>2</)
+  expect(staff).toContain('2025-07-01 – 2025-12-31')
+  expect(staff).toContain('2024-07-01 – 2025-06-30')
 })
 
 it('Å4 checks zero-net comparison contexts again at the time of generation', async () => {
@@ -699,7 +723,7 @@ it.each(['documented', 'missing', 'transfer'] as const)('Å3/Å4 checks a first-
     { event_type: 'shareholder_contribution', amount: 1500 },
     { event_type: 'shareholder_contribution_repayment', amount: 500 },
   ] : mode === 'transfer' ? [{ event_type: 'prior_year_result_transfer', amount: 1000 }] : []
-  const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+  const query = { select: () => query, eq: () => query, order: () => ({ data: events, count: events.length }) }
   const equity = await buildK2EquityRollforward({ from: () => query } as never, 'c', 'p', report, { firstYear: true })
   const annualReport = {
     ...data, formal_report: report, ...expectedK2PdfStatements(report),

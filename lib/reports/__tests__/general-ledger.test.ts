@@ -18,7 +18,10 @@ function makeBuilder(tableName: string) {
     return queue.shift()!
   }
   b.single = vi.fn().mockImplementation(async () => consume())
-  b.then = (resolve: (v: unknown) => void) => resolve(consume())
+  b.then = (resolve: (v: unknown) => void) => {
+    const page = consume()
+    resolve({ count: Array.isArray(page.data) ? page.data.length : null, ...page })
+  }
   return b
 }
 
@@ -129,7 +132,7 @@ describe('generateGeneralLedger', () => {
       fiscal_periods: [
         { data: { period_start: '2025-01-01', period_end: '2025-12-31', opening_balance_entry_id: null }, error: null },
       ],
-      'rpc:compute_prior_opening_balances': [
+      'rpc:compute_prior_opening_balances_snapshot': [
         {
           data: [{ account_number: '1930', debit: 10000, credit: 0 }],
           error: null,

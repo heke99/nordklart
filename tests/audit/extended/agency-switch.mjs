@@ -1,3 +1,4 @@
+import { agencyLogin } from './agency-login.mjs'
 // Local agency fixture. Two consultants open different clients, then return
 // to the original company. Check both rendered names and committed preferences.
 import { pathToFileURL } from 'node:url'
@@ -13,9 +14,11 @@ async function localStages(response, click) {
   const headers = Number(await response.headerValue('x-audit-headers'))
   assert(received && headers >= received, 'Preload local-http-timing.cjs on the loopback Next server')
   const gateway = await response.headerValue('x-audit-gateway')
+  const traceId = await response.headerValue('x-audit-destination')
   const timing = response.request().timing()
   assert(timing.startTime > 0 && timing.responseStart >= 0)
   return {
+    ...(traceId && { traceId: Number(traceId) }),
     ...(gateway && { gateway: JSON.parse(gateway) }),
     dispatched: Math.round(timing.startTime - click),
     received: received - click,
@@ -51,11 +54,7 @@ async function check(browser, width, actor, client, gates, round) {
   })
   page.setDefaultTimeout(45000)
   try {
-    await page.goto(origin + '/login?next=/agency/clients')
-    await page.locator('[name=email]').fill(email)
-    await page.locator('[name=password]').fill(process.env.NKPW)
-    await page.locator('form button[type=submit]').last().click()
-    await page.waitForURL(u => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
+    await agencyLogin(page, origin, email, '/agency/clients')
     const targets = round
       ? Array.from({ length: 99 }, (_, i) => names[1 + (names.indexOf(client) - 1 + 31 * (round - 1) + (mobile ? 98 : 1) * i) % 99])
       : [client]
@@ -72,6 +71,14 @@ async function check(browser, width, actor, client, gates, round) {
       assert.deepEqual(labels, names.map(n => 'Öppna ' + n).sort())
       const button = page.getByRole('button', { name: 'Öppna ' + name, exact: true })
       await button.scrollIntoViewIfNeeded()
+      if (index === 0) {
+        const arrow = await button.evaluate(element => {
+          const style = getComputedStyle(element, '::before')
+          return style.content === '""' && style.maskImage.includes('image/svg+xml') &&
+            parseFloat(style.width) > 0 && parseFloat(style.height) > 0
+        })
+        assert(arrow, 'Missing workspace arrow')
+      }
       const returnMs = Math.round(performance.now() - returning)
       if (gates[index]) await gates[index].ready()
       const start = performance.now()
@@ -197,7 +204,7 @@ export async function runSwitchTest(load = async () => {}, round = 0, bothDirect
       await check(browser, ...args, gates, round)
     } catch (error) {
       // Release a waiting peer if a browser never reaches the barrier.
-      for (const gate of gates) gate.release(bothDirections ? error : undefined)
+      for (const gate of gates) gate.release(error)
       throw error
     }
   }

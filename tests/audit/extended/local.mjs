@@ -54,6 +54,10 @@ export async function provision(name) {
   if (error) throw Error('Local test account creation failed ' + error.status)
   return uuid(data.user.id)
 }
+const dispatch = process.env.AUDIT_AGENCY_TIMING === '1'
+  ? (await import('./agency-dispatch.mjs')).observeDispatch(origin) : null
+let agencySequence = 0
+
 export async function login(name = 'owner') {
   const jar = new Map()
   const client = createServerClient(url, anon, {
@@ -79,21 +83,35 @@ export async function login(name = 'owner') {
     const form = body instanceof FormData
     if (body && !form) headers['content-type'] = 'application/json'
     const start = performance.now()
-    const response = await fetch(origin + path, {
+    const timed = process.env.AUDIT_AGENCY_TIMING === '1' && method === 'GET' && path === '/agency/clients'
+    if (timed) {
+      headers['x-audit-agency-id'] = String(++agencySequence)
+      headers['x-audit-start'] = String(Date.now())
+    }
+    const trace = {}
+    const request = () => fetch(origin + path, {
       method,
       headers,
       body: form ? body : JSON.stringify(body),
       redirect: 'manual',
       signal: AbortSignal.timeout(path.startsWith('/api/reports/sie-export?') ? 240000 : 90000),
     })
+    const response = timed ? await dispatch(trace, request) : await request()
     const bytes = Buffer.from(await response.arrayBuffer())
     const ms = Math.round(performance.now() - start)
+    const agencyTiming = timed ? {
+      id: Number(headers['x-audit-agency-id']), ...trace, start: Number(headers['x-audit-start']), end: Date.now(),
+    } : undefined
+    if (timed && response.headers.get('x-audit-agency-id') !== headers['x-audit-agency-id']) {
+      throw Error('Missing agency timing confirmation')
+    }
     const type = response.headers.get('content-type')?.split(';')[0]
     const json = type?.includes('json') ? JSON.parse(bytes.toString('utf8')) : null
     const target = response.headers.get('location')
     const redirect = target ? new URL(target, origin).pathname.replace(/[0-9a-f-]{36}/g, '[id]') : undefined
     return {
       bytes,
+      agencyTiming,
       ms,
       type,
       json,

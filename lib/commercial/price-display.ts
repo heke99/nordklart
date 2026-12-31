@@ -1,10 +1,17 @@
-// Plan prices are stored with two decimal places. Show both decimals if
-// either is significant, without rounding fractional amounts to whole kronor.
-export function planMoney(value: number, currency: string) {
-  const decimals = Number.isInteger(value) ? 0 : 2
+function priceFormatter(currency: string, decimals: number) {
   return new Intl.NumberFormat('sv-SE', {
     style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals,
-  }).format(value)
+  })
+}
+
+// Keep the two common display formats, never a catalogue value or plan.
+const wholeSek = priceFormatter('SEK', 0)
+const fractionalSek = priceFormatter('SEK', 2)
+
+export function planMoney(value: number, currency: string) {
+  const whole = Number.isInteger(value)
+  if (currency === 'SEK') return (whole ? wholeSek : fractionalSek).format(value)
+  return priceFormatter(currency, whole ? 0 : 2).format(value)
 }
 
 export function planIntervalSuffix(interval: string) {

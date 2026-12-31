@@ -60,8 +60,8 @@ await suite(
       err,
       [400, true],
     )
-    await post('Leverantör saknas för kassa', '/api/billing/checkout', { planVersionId: v }, err, [503, true])
-    await post('Leverantör saknas för kundportal', '/api/billing/portal', {}, err, [503, true])
+    await post('Leverantör saknas för kassa', '/api/billing/checkout', { companyId: company, planVersionId: v }, err, [503, true])
+    await post('Leverantör saknas för kundportal', '/api/billing/portal', { companyId: company }, err, [503, true])
     const change = '/api/billing/subscription-changes'
     const request = { subscriptionId: sub, requestType: 'change_plan' }
     await post('Planbyte kräver målnivå', change, request, code, 422)

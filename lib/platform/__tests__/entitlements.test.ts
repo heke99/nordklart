@@ -33,6 +33,49 @@ describe('F17 feature reads during temporary transport failures', () => {
   const companyId = 'c636c7a6-6020-457c-a18c-c08449be5c35'
   const feature = 'invoicing.core'
 
+  it('sends menu features as one PostgreSQL text array and preserves both decisions', async () => {
+    const rows = [{ feature_code: feature, enabled: true }, { feature_code: 'bank.automation', enabled: false }]
+    const { client, attempts } = syntheticClient(() => Response.json(rows))
+    const catalog = await listCompanyFeatureAccess(client, companyId, [feature, 'bank.automation'])
+    expect(catalog).toMatchObject(rows.map(row => ({ ...row, degraded: false })))
+    expect(attempts).toHaveLength(1)
+    const [{ method, url }] = attempts
+    expect(method).toBe('GET')
+    expect(url.pathname).toBe('/rest/v1/rpc/company_menu_feature_access_catalog')
+    expect(url.searchParams.get('p_company_id')).toBe(companyId)
+    expect(url.searchParams.get('p_feature_codes')).toBe('{invoicing.core,bank.automation}')
+  })
+
+  it.each(['PGRST202', '42883'])('reads the full catalogue when the menu RPC is missing (%s)', async code => {
+    const { client, attempts } = syntheticClient(attempt => attempt === 1
+      ? Response.json({ code, message: 'unknown function company_menu_feature_access_catalog' }, { status: 404 })
+      : Response.json([{ feature_code: feature, enabled: false }]))
+    const catalog = await listCompanyFeatureAccess(client, companyId, [feature])
+    expect(catalog).toMatchObject([{ feature_code: feature, enabled: false, degraded: false }])
+    expect(attempts.map(({ url }) => url.pathname)).toEqual([
+      '/rest/v1/rpc/company_menu_feature_access_catalog', '/rest/v1/rpc/company_feature_access_catalog',
+    ])
+    expect(Object.fromEntries(attempts[1].url.searchParams)).toEqual({ p_company_id: companyId })
+  })
+
+  it('accepts an empty menu result without asking another catalogue for access', async () => {
+    const { client, attempts } = syntheticClient(() => Response.json([]))
+    expect(await listCompanyFeatureAccess(client, companyId, [feature])).toEqual([])
+    expect(attempts.map(({ url }) => url.pathname)).toEqual(['/rest/v1/rpc/company_menu_feature_access_catalog'])
+  })
+
+  it('keeps the view degraded on a menu read error and skips the full catalogue', async () => {
+    const { client, attempts } = syntheticClient(attempt => attempt === 1
+      ? Response.json({ code: '57014', message: 'cancelled' }, { status: 400 })
+      : Response.json([{ feature_code: feature, enabled: true }]))
+    const catalog = await listCompanyFeatureAccess(client, companyId, [feature])
+    expect(catalog).toMatchObject([{ feature_code: feature, enabled: true, degraded: true }])
+    expect(attempts.map(({ url }) => url.pathname)).toEqual([
+      '/rest/v1/rpc/company_menu_feature_access_catalog', '/rest/v1/company_feature_access_v',
+    ])
+    expect(attempts[1].url.searchParams.get('company_id')).toBe('eq.' + companyId)
+  })
+
   it.each([true, false])('recovers a closed socket and honours the returned decision (allowed=%s)', async allowed => {
     const { client, attempts } = syntheticClient(attempt => {
       if (attempt === 1) throw new TypeError('fetch failed', { cause: { code: 'UND_ERR_SOCKET' } })

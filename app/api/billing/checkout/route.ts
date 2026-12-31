@@ -1,3 +1,5 @@
+import { equivalentAddonCodes, isFeatureAddon } from '@/lib/billing/addon-offer'
+import { bankgiroPurchaseProblem, isBankgiroOffer } from '@/lib/billing/bankgiro-offer'
 import { isDeepStrictEqual } from 'node:util'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { ADDON_SHORT_WINDOW_MESSAGE, addonPeriodEnd, addonWindowTooShort, allowsAddonPurchase, validTrialDays, type AddonBasePeriod } from '@/lib/billing/trial'
@@ -18,6 +20,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const CheckoutRequest = z.object({
+  companyId: z.string().uuid(),
   planVersionId: z.string().uuid(),
   externalCompletion: z.literal(true).optional(),
   frameworkAssessment: FrameworkAssessmentSchema.optional(),
@@ -70,6 +73,11 @@ function paymentReviewRequired() {
   return jsonError('En tidigare betalning för räkenskapsåret behöver stämmas av. Kontakta Nordklart innan du köper på nytt.', 409)
 }
 
+function confirmedExpiry(session: Awaited<ReturnType<typeof expireStripeCheckoutSession>>, sessionId: string, customerId: string) {
+  return Boolean(sessionId && customerId) && session?.id === sessionId && session.customer === customerId &&
+    session.status === 'expired' && session.payment_status === 'unpaid'
+}
+
 function billingAppOrigin(request: Request) {
   const configured = process.env.NEXT_PUBLIC_APP_URL?.trim() || process.env.APP_URL?.trim()
   if (configured) {
@@ -96,10 +104,15 @@ export async function POST(request: Request) {
   if (!isStripeConfigured()) return jsonError('Betalning är inte konfigurerad ännu. Kontakta Nordklart.', 503)
 
   const parsed = CheckoutRequest.safeParse(await request.json().catch(() => ({})))
-  if (!parsed.success) return jsonError('Kontrollera vald plan och försök igen.', 422)
+  if (!parsed.success) return jsonError('Kontrollera valt företag och vald plan. Ladda om sidan och försök igen.', 422)
 
   const companyId = await getActiveCompanyId(supabase, user.id)
   if (!companyId) return jsonError('Välj ett företag innan du startar betalning.', 409)
+  // The same owner can switch active company on another device. The
+  // submitted id is a precondition, never a way to select the billing target.
+  if (parsed.data.companyId !== companyId) {
+    return jsonError('Du har bytt aktivt företag. Ladda om sidan och kontrollera företaget innan du fortsätter.', 409)
+  }
   if (!await canManageCompanyBilling(supabase, user.id, companyId)) {
     return jsonError('Endast företagets ägare eller administratör kan hantera abonnemang.', 403)
   }
@@ -135,6 +148,29 @@ export async function POST(request: Request) {
     : product.product_type === 'addon'
       ? 'addon'
       : 'one_time'
+
+  if (checkoutKind === 'addon' && isBankgiroOffer(plan.code)) {
+    const problem = bankgiroPurchaseProblem(await checkFeatureAccess(supabase, companyId, 'bankgiro.operations'))
+    if (problem) return jsonError(problem.message, problem.status)
+  }
+
+  // A new price version cannot make an existing feature add-on stackable.
+  // Check the contract even when its entitlement has temporarily lapsed.
+  const featureAddon = checkoutKind === 'addon' && isFeatureAddon(plan.code)
+  const addonPurchaseProblem = async () => {
+    const { data: item, error } = await service.from('company_subscription_items')
+      .select('id,platform_plan_versions!inner(platform_price_plans!inner(code))')
+      .eq('company_id', companyId).eq('item_type', 'addon')
+      .in('platform_plan_versions.platform_price_plans.code', equivalentAddonCodes(plan.code))
+      .in('status', ['trialing', 'active', 'past_due', 'paused']).limit(1).maybeSingle()
+    if (error) return jsonError('Företagets tillägg kunde inte kontrolleras. Försök igen senare.', 503)
+    if (item) return jsonError('Företaget har redan ett avtal för det här tillägget. Kontrollera tilläggen på faktureringssidan eller kontakta Nordklart.', 409)
+    return null
+  }
+  if (featureAddon) {
+    const problem = await addonPurchaseProblem()
+    if (problem) return problem
+  }
 
   // Same rule as the billing page: base plans are sold only when public and
   // meant for this buyer (an agency's own company buys agency plans).
@@ -255,8 +291,7 @@ export async function POST(request: Request) {
         const ended = ['expired', 'cancelled'].includes(parent.status) || (end != null && end <= Date.now())
         if (!ended && !overlong) return pending()
         const result = await expireStripeCheckoutSession(prior.id)
-        if (result.id !== prior.id || result.status !== 'expired' || result.payment_status !== 'unpaid' ||
-            result.customer !== row.stripe_customer_id) return pending()
+        if (!confirmedExpiry(result, prior.id, row.stripe_customer_id)) return pending()
       }
       const saved = await service.from('billing_checkout_sessions')
         .update({ status: 'expired', stripe_checkout_session_id: prior.id })
@@ -446,15 +481,27 @@ export async function POST(request: Request) {
 
   // One open payment per service. For base plans that means any base plan:
   // two parallel checkouts for different plans would both bill the company.
-  let openCheckoutQuery = service
-    .from('billing_checkout_sessions')
-    .select('id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency,metadata')
-    .eq('company_id', companyId)
+  const reservationFields = 'id,created_by,updated_at,status,checkout_kind,stripe_checkout_session_id,stripe_customer_id,plan_version_id,parent_subscription_id,fiscal_period_id,amount_excl_vat,currency,metadata' as const
+  const sessions = service.from('billing_checkout_sessions')
+  const reservations = checkoutKind === 'addon'
+    ? sessions.select(`${reservationFields},platform_plan_versions!inner(platform_price_plans!inner(code))`)
+    : sessions.select(reservationFields)
+  let openCheckoutQuery = reservations.eq('company_id', companyId)
     .in('status', ['created', 'open'])
     .limit(1)
-  openCheckoutQuery = checkoutKind === 'subscription'
-    ? openCheckoutQuery.eq('checkout_kind', 'subscription')
-    : openCheckoutQuery.eq('plan_version_id', version.id)
+  if (checkoutKind === 'subscription') {
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'subscription')
+  } else if (checkoutKind === 'addon') {
+    // Older links may predate metadata.plan_code. Never send a new payment
+    // link while a different price version of the same offer is still open.
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'addon')
+      .in('platform_plan_versions.platform_price_plans.code', equivalentAddonCodes(plan.code))
+  } else if (fiscalPeriodId) {
+    // The unique reservation covers the year, including retired prices.
+    openCheckoutQuery = openCheckoutQuery.eq('checkout_kind', 'one_time')
+  } else {
+    openCheckoutQuery = openCheckoutQuery.eq('plan_version_id', version.id)
+  }
   if (checkoutKind !== 'subscription') {
     openCheckoutQuery = fiscalPeriodId
       ? openCheckoutQuery.eq('fiscal_period_id', fiscalPeriodId)
@@ -466,18 +513,40 @@ export async function POST(request: Request) {
   if (existingCheckout) {
     const pending = () => jsonError('Det finns en pågående betalning. Kontrollera status på faktureringssidan eller kontakta Nordklart innan du försöker igen.', 409)
     if (existingCheckout.created_by !== user.id || existingCheckout.checkout_kind !== checkoutKind ||
-        existingCheckout.plan_version_id !== version.id || existingCheckout.stripe_customer_id !== stripeCustomerId ||
-        existingCheckout.fiscal_period_id !== fiscalPeriodId || existingCheckout.parent_subscription_id !== parentSubscriptionId ||
-        Number(existingCheckout.amount_excl_vat) !== Number(version.price_excl_vat) ||
-        existingCheckout.currency !== version.currency) return pending()
+        existingCheckout.stripe_customer_id !== stripeCustomerId || existingCheckout.fiscal_period_id !== fiscalPeriodId ||
+        existingCheckout.parent_subscription_id !== parentSubscriptionId) return pending()
+
+    const differentVersion = existingCheckout.plan_version_id !== version.id
+    const quote = existingCheckout.metadata?.checkout_quote
+    let reservedPriceId = version.stripe_price_id
+    if (differentVersion) {
+      // A missed expiry webhook must not strand the reservation indefinitely.
+      // Compare against the original offer. Never reissue its URL as today's offer.
+      if (!existingCheckout.plan_version_id || !existingCheckout.id || !existingCheckout.updated_at ||
+          !['created', 'open'].includes(existingCheckout.status)) return pending()
+      const { data: original, error } = await service.from('platform_plan_versions')
+        .select('id,price_excl_vat,vat_rate,currency,billing_interval,stripe_price_id,stripe_tax_behavior')
+        .eq('id', existingCheckout.plan_version_id).maybeSingle()
+      if (error) return jsonError('Det tidigare prisunderlaget kunde inte kontrolleras. Försök igen senare.', 503)
+      if (!original || original.id !== existingCheckout.plan_version_id || !original.stripe_price_id?.trim() ||
+          (original.billing_interval === 'one_time') !== (checkoutKind === 'one_time') ||
+          existingCheckout.currency !== original.currency ||
+          Number(existingCheckout.amount_excl_vat) !== Number(original.price_excl_vat) ||
+          !matchesReservedPrice(quote, original)) return pending()
+      reservedPriceId = original.stripe_price_id
+    } else if (Number(existingCheckout.amount_excl_vat) !== Number(version.price_excl_vat) ||
+               existingCheckout.currency !== version.currency) return pending()
     try {
       const prior = await reconcileCheckout({
         checkoutId:existingCheckout.id, sessionId:existingCheckout.stripe_checkout_session_id,
-        customerId:stripeCustomerId, companyId, planVersionId:version.id, periodId:fiscalPeriodId,
-        priceId:version.stripe_price_id, currency:version.currency, kind:checkoutKind, parentSubscriptionId,
+        customerId:stripeCustomerId, companyId, planVersionId:existingCheckout.plan_version_id, periodId:fiscalPeriodId,
+        priceId:reservedPriceId, currency:existingCheckout.currency, kind:checkoutKind, parentSubscriptionId,
+        ...(differentVersion && { requireExpiredPrice: true }),
       })
       if (!prior) return pending()
-      const quote = existingCheckout.metadata?.checkout_quote
+      if (differentVersion && prior.status === 'open') {
+        return jsonError('Den tidigare betalningslänken gäller en annan plan eller prisversion. Vänta tills länken löpt ut eller kontakta Nordklart innan du beställer igen.', 409)
+      }
       if (prior.status === 'open' && !matchesReservedPrice(quote, version)) {
         return jsonError('Det sparade prisunderlaget stämmer inte med den valda planen. Använd inte den tidigare betalningslänken. Kontakta Nordklart innan du försöker igen.', 409)
       }
@@ -529,6 +598,7 @@ export async function POST(request: Request) {
       const {data:saved,error} = await service.from('billing_checkout_sessions')
         .update({status:prior.status, stripe_checkout_session_id:prior.id})
         .eq('company_id',companyId).eq('id',existingCheckout.id)
+        .eq('plan_version_id',existingCheckout.plan_version_id)
         .eq('status',existingCheckout.status).eq('updated_at',existingCheckout.updated_at)
         .select('id').maybeSingle()
       if (error) return jsonError('Betalningsstatus kunde inte sparas. Försök igen senare.',503)
@@ -582,11 +652,14 @@ export async function POST(request: Request) {
   }
   if (checkoutInsertError) return jsonError('Betalningen kunde inte förberedas.', 500)
 
-  if (addonBase && (!allowsAddonPurchase(addonBase) || addonWindowTooShort(baseEnd))) {
+  // A previous payment could have settled between the first read and
+  // obtaining our own reservation. Recheck before sending it to Stripe.
+  const addonProblem = featureAddon ? await addonPurchaseProblem() : null
+  if (addonProblem || (addonBase && (!allowsAddonPurchase(addonBase) || addonWindowTooShort(baseEnd)))) {
     // This local reservation has never been sent to Stripe.
     await service.from('billing_checkout_sessions').update({ status: 'failed' })
       .eq('company_id', companyId).eq('id', checkoutId).eq('status', 'created').is('stripe_checkout_session_id', null)
-    return allowsAddonPurchase(addonBase) ? shortWindow() : addonUnavailable()
+    return addonProblem ?? (addonBase && allowsAddonPurchase(addonBase) ? shortWindow() : addonUnavailable())
   }
 
   const origin = billingAppOrigin(request)
@@ -595,8 +668,9 @@ export async function POST(request: Request) {
     const stripeSession = await createStripeCheckoutSession({
       customerId: stripeCustomerId,
       priceId: version.stripe_price_id,
+      currency: version.currency,
       mode: checkoutKind === 'one_time' ? 'payment' : 'subscription',
-      successUrl: `${origin}/settings/billing?checkout=success`,
+      successUrl: `${origin}/settings/billing?checkout=success&checkout_id=${checkoutId}`,
       // A browser return does not establish that the payment expired.
       cancelUrl: `${origin}/settings/billing?checkout=cancelled&checkout_id=${checkoutId}`,
       clientReferenceId: checkoutId,
@@ -648,7 +722,7 @@ export async function POST(request: Request) {
       }
       // Only a confirmed expiry releases this attempt for another checkout.
       const expired = await expireStripeCheckoutSession(stripeSession.id)
-      if (expired.status === 'expired') {
+      if (confirmedExpiry(expired, stripeSession.id, stripeCustomerId)) {
         await service.from('billing_checkout_sessions').update({ status: 'expired', stripe_checkout_session_id: stripeSession.id })
           .eq('company_id', companyId).eq('id', checkoutId).in('status', ['created', 'open'])
       }

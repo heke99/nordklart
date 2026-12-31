@@ -75,6 +75,23 @@ describe('middleware MFA enforcement', () => {
     listFactors.mockResolvedValue({ data: { totp: [{ status: 'verified' }] } })
   })
 
+  it.each([
+    ['challenge', 'aal1', 'aal2', '/mfa/verify'],
+    ['enroll', 'aal1', 'aal1', '/mfa/enroll'],
+    ['verified', 'aal2', 'aal2', null],
+    ['pending terms', 'aal2', 'aal2', '/villkor/godkann'],
+  ])('F70 preserves the %s decision for an explicit switch', async (mode, currentLevel, nextLevel, redirect) => {
+    getAuthenticatorAssuranceLevel.mockResolvedValue({ data: { currentLevel, nextLevel }, error: null })
+    if (mode === 'enroll') listFactors.mockResolvedValue({ data: { totp: [] } })
+    if (mode === 'pending terms') rpc.mockResolvedValue({ data: [{ id: 'terms' }], error: null })
+    const response = await updateSession(new NextRequest('https://app.nordklart.se/agency/clients/switch', { method: 'POST' }))
+    if (redirect) expect(response.headers.get('location')).toContain(redirect)
+    else expect(response.status).toBe(200)
+    if (mode === 'verified') expect(listFactors).toHaveBeenCalledTimes(1)
+    expect(rpc.mock.calls.every(([name]) => name === 'pending_legal_documents')).toBe(true)
+    expect(response.cookies.has('nordklart-company-id')).toBe(false)
+  })
+
   it('redirects an AAL1 session to /mfa/verify', async () => {
     getAuthenticatorAssuranceLevel.mockResolvedValue({
       data: { currentLevel: 'aal1', nextLevel: 'aal2' },

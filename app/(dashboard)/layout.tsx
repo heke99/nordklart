@@ -18,17 +18,20 @@ import { MaintenanceBanner } from '@/components/dashboard/MaintenanceBanner'
 import { getMaintenanceMode, getMaintenanceMessage } from '@/lib/ops/maintenance'
 import { getExtensionNavItems } from '@/lib/extensions/sectors'
 import { CompanyProvider } from '@/contexts/CompanyContext'
-import { legacyRoleFromEffectiveRole, resolveCompanyAccess } from '@/lib/access/company'
+import { legacyRoleFromEffectiveRole, normalizeAccess, resolveCompanyAccess, type AccessibleCompany } from '@/lib/access/company'
 import { getBranding } from '@/lib/branding/service'
-import { ensureSandboxAgentProfile } from '@/lib/sandbox/ensure-agent'
+import { dashboardAgentIdentity, resolveDashboardAgentIdentity } from '@/lib/dashboard/agent-identity'
 import { countPendingOperations, countUnbookedTransactions } from '@/lib/worklist'
 import { PLATFORM_ROLES } from '@/lib/auth/platform'
 import { checkFeatureAccess, listCompanyFeatureAccess } from '@/lib/platform/entitlements'
 import { hasActiveOneTimePurchase, type OneTimePurchaseRow } from '@/lib/year-end/period-access'
 import { featureForDashboardPath, purchaseHrefForFeature } from '@/lib/navigation/feature-access-routing'
+import { buildNavGroups } from '@/lib/navigation/nav-builder'
 import { resolveWorkspaceType } from '@/lib/workspace/resolve'
 import { isAiConfigured } from '@/lib/agent/availability'
-import type { CompanyRole, Team } from '@/types'
+import type { Company, CompanyRole } from '@/types'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { z } from 'zod'
 
 /**
  * Routes inside the dashboard group that must remain reachable when the
@@ -36,6 +39,191 @@ import type { CompanyRole, Team } from '@/types'
  * no-company allowlist.
  */
 const NO_COMPANY_ALLOWED_PATHS = ['/settings/account']
+
+// The same layout can become a company menu after client-side navigation.
+// Derive the possible locks once from the menus, without any user data.
+const menuFeatureCodes = new Set<string>()
+for (const workspaceType of ['company', 'agency', 'platform'] as const) {
+  const groups = buildNavGroups({
+    workspaceType, hasCompany: true, canManageAgency: true, canManagePlatform: true, enabledFeatures: null,
+  })
+  for (const { items } of groups) {
+    for (const { feature } of items) if (feature) menuFeatureCodes.add(feature)
+  }
+}
+
+// Only the selected company has a full record. The switcher needs a label
+// and a role for each choice, even when a consultant has hundreds of clients.
+function switcherCompanies(directory: AccessibleCompany[], active?: Pick<Company, 'id' | 'name'>) {
+  return directory.map(item => ({
+    company: { id: item.companyId, name: active?.id === item.companyId ? active.name : item.name },
+    role: legacyRoleFromEffectiveRole(item.effectiveRole),
+  }))
+}
+
+const teamRow = z.object({
+  id: z.guid(), name: z.string(), created_by: z.guid(),
+  created_at: z.iso.datetime({ offset: true }), updated_at: z.iso.datetime({ offset: true }),
+})
+const actorRow = z.object({
+  user_id: z.string().min(1), full_name: z.string().nullable(), can_manage_platform: z.boolean(),
+  team_id: z.guid().nullable(), team: teamRow.nullable(),
+})
+const userRows = z.tuple([actorRow])
+
+function dashboardActor(row: z.infer<typeof actorRow>, userId: string) {
+  if (row.user_id !== userId || (row.team && row.team.id !== row.team_id)) return null
+  return {
+    isTeamMember: row.team_id !== null,
+    team: row.team,
+    profile: { fullName: row.full_name, canManagePlatform: row.can_manage_platform },
+  }
+}
+
+async function readDashboardUser(supabase: SupabaseClient, userId: string) {
+  const read = async () => supabase.rpc('dashboard_user_context', {}, { get: true })
+  const response = await read().catch(() => ({ error: true, data: null }))
+  if (!response?.error) {
+    const parsed = userRows.safeParse(response?.data)
+    if (!parsed.success) return null
+    return dashboardActor(parsed.data[0], userId)
+  }
+
+  // Keep the old reads for deployments without the RPC and for transport
+  // errors. The profile and role still wait for a verified company below.
+  const { data: membership } = await supabase.from('team_members').select('team_id')
+    .eq('user_id', userId).order('joined_at').order('team_id').limit(1).maybeSingle()
+  const teamId = membership?.team_id
+  const team = teamId
+    ? teamRow.safeParse((await supabase.from('teams').select('*').eq('id', teamId).single()).data)
+    : null
+  return { isTeamMember: Boolean(teamId), team: team?.success && team.data.id === teamId ? team.data : null, profile: null }
+}
+
+async function readLegacyProfile(supabase: SupabaseClient, userId: string) {
+  const [profile, platform] = await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle(),
+    supabase.from('platform_roles').select('role').eq('user_id', userId).in('role', PLATFORM_ROLES)
+      .is('revoked_at', null).limit(1).maybeSingle(),
+  ])
+  return {
+    fullName: typeof profile.data?.full_name === 'string' ? profile.data.full_name : null,
+    canManagePlatform: !platform.error && PLATFORM_ROLES.includes(platform.data?.role),
+  }
+}
+
+const agencySummary = z.object({
+  company_id: z.string(),
+  settings: z.object({
+    company_name: z.string().nullable(),
+    is_sandbox: z.boolean().nullable(),
+    ore_rounding: z.boolean().nullable(),
+  }).nullable(),
+  agent: z.object({
+    display_name: z.string().nullable(),
+    avatar_id: z.string().nullable(),
+    verified_at: z.iso.datetime({ offset: true }).nullable(),
+  }).nullable(),
+  unbooked: z.int().nonnegative(),
+  pending: z.int().nonnegative(),
+})
+const agencySummaryRows = z.tuple([agencySummary])
+const purchaseTime = z.iso.datetime({ offset: true }).nullable()
+const navigationRow = agencySummary.extend({
+  features: z.array(z.object({ feature_code: z.string(), enabled: z.boolean() })),
+  purchases: z.array(z.object({
+    id: z.uuid(),
+    fiscal_period_id: z.uuid().nullable(),
+    status: z.enum(['paid', 'active', 'fulfilled']),
+    permanent_access: z.boolean().nullable(),
+    paid_at: purchaseTime,
+    access_starts_at: purchaseTime,
+    access_expires_at: purchaseTime,
+    access_revoked_at: purchaseTime,
+  })),
+})
+const navigationRows = z.tuple([navigationRow])
+
+function checkedNavigation(row: z.infer<typeof navigationRow>, companyId: string, codes: string[]) {
+  const remaining = new Set(codes)
+  if (row.company_id !== companyId || row.features.some(f => !remaining.delete(f.feature_code))) return null
+  return row
+}
+
+const clientContextRows = z.tuple([z.object({
+  workspace: z.object({
+    user_id: z.string(),
+    active_company_id: z.string().min(1),
+    active_workspace_type: z.enum(['company', 'agency', 'platform']),
+    active_agency_id: z.string().nullable(),
+    company_access: z.object({
+      company_id: z.string(),
+      access_source: z.enum(['direct', 'agency', 'platform']),
+      agency_id: z.string().nullable(),
+      effective_role: z.enum(['platform_admin', 'company_owner', 'company_admin', 'accountant',
+        'reviewer', 'client_user', 'read_only', 'auditor']),
+      can_read: z.literal(true), can_write: z.boolean(), can_review: z.boolean(),
+      can_manage_company: z.boolean(), can_manage_agency: z.boolean(), can_manage_platform: z.boolean(),
+    }),
+  }),
+  actor: actorRow,
+  company: z.looseObject({ id: z.string(), name: z.string(), entity_type: z.enum(['aktiebolag', 'enskild_firma']) }),
+  navigation: navigationRow,
+})])
+
+// A missing selection can legitimately require the default-company flow.
+// Inconsistent responses must never choose another company.
+async function readClientContext(supabase: SupabaseClient, userId: string) {
+  const codes = [...menuFeatureCodes]
+  const read = async () => supabase.rpc('agency_client_context', { p_feature_codes: codes }, { get: true })
+  const response = await read().catch(() => null)
+  if (!response) return null
+  if (response.error) return ['PGRST202', '42883'].includes(response.error.code) ? undefined : null
+  if (Array.isArray(response.data) && response.data.length === 0) return undefined
+
+  const result = clientContextRows.safeParse(response.data)
+  if (!result.success) return null
+  const [{ workspace, actor, company, navigation }] = result.data
+  const companyId = workspace.active_company_id
+  const access = normalizeAccess(workspace.company_access)
+  const dashboardUser = dashboardActor(actor, userId)
+  const menu = checkedNavigation(navigation, companyId, codes)
+  if (!dashboardUser || !menu || workspace.user_id !== userId ||
+      company.id !== companyId || access.companyId !== companyId) return null
+  return { selected: { companyId, access, workspacePrefs: workspace }, dashboardUser, company, menu }
+}
+
+async function readAgencyNavigation(supabase: SupabaseClient, companyId: string, codes: string[]) {
+  const read = async () => supabase.rpc('agency_navigation', {
+    p_company_id: companyId, p_feature_codes: codes,
+  }, { get: true })
+  const response = await read().catch(() => null)
+  if (!response || response.error) return null
+  const rows = navigationRows.safeParse(response.data)
+  if (!rows.success) return null
+  return checkedNavigation(rows.data[0], companyId, codes)
+}
+
+async function readDashboardSummary(supabase: SupabaseClient, companyId: string, useAgencySummary: boolean) {
+  if (useAgencySummary) {
+    const read = async () => supabase.rpc('agency_dashboard_summary', { p_company_id: companyId }, { get: true })
+    const response = await read().catch(() => null)
+    if (response && !response.error) {
+      const rows = agencySummaryRows.safeParse(response.data)
+      if (rows.success && rows.data[0].company_id === companyId) return rows.data[0]
+    }
+  }
+
+  // Other pages share these reads with the layout. Keep their individual
+  // error handling if the directory's combined query is unavailable.
+  const [settings, unbooked, pending, agent] = await Promise.all([
+    dashboardSettings(supabase, companyId),
+    countUnbookedTransactions(supabase, companyId),
+    countPendingOperations(supabase, companyId),
+    dashboardAgentIdentity(supabase, companyId),
+  ])
+  return { settings, unbooked, pending, agent }
+}
 
 export default async function DashboardLayout({
   children,
@@ -55,10 +243,11 @@ export default async function DashboardLayout({
     redirect('/login')
   }
 
-  // The directory, agency layout and shell share a single request-scoped
-  // membership read. Other pages need only the first active agency.
+  // All agency routes render AgencyLayout, which needs the full list too.
+  // Other routes only need the first active agency.
+  const isAgencyRoute = pathname === '/agency' || pathname.startsWith('/agency/')
   const readAgency = async () => {
-    if (pathname === '/agency/clients') {
+    if (isAgencyRoute) {
       const memberships = await agencyMemberships(supabase, user.id)
       return { data: memberships?.[0], error: memberships === null }
     }
@@ -66,41 +255,42 @@ export default async function DashboardLayout({
       .eq('user_id', user.id).eq('status', 'active').order('agency_id').limit(1).maybeSingle()
   }
 
-  // Team membership is user-scoped and independent of the selected company.
+  const requiredRouteFeature = featureForDashboardPath(pathname)
+  const useClientContext = pathname === '/agency/clients' && !requiredRouteFeature
+  // The switcher is user-scoped. It does not depend on the selected
+  // company. Observe its failure even if the context prevents rendering.
+  const earlyDirectory = useClientContext ? Promise.allSettled([dashboardCompanies(supabase)]) : null
+  const [context, membership] = useClientContext
+    ? await Promise.all([readClientContext(supabase, user.id), readAgency()])
+    : [undefined, null] as const
+  if (context === null) return <SessionUnavailable />
+  if (membership?.error || (context && !membership?.data)) return <AgencyUnavailable />
+
+  // The user context and the active company are independent reads.
   const [
     { companyId, access, workspacePrefs },
-    { data: teamMembership },
+    dashboardUser,
   ] = await Promise.all([
-    dashboardCompany(supabase, user.id),
-    supabase.from('team_members').select('team_id, role').eq('user_id', user.id).limit(1).maybeSingle(),
+    context?.selected ?? dashboardCompany(supabase, user.id),
+    context?.dashboardUser ?? readDashboardUser(supabase, user.id),
   ])
+  if (!dashboardUser) return <SessionUnavailable />
+  const { isTeamMember, team } = dashboardUser
 
   // Read the pathname forwarded by middleware so we can branch on it.
   const isNoCompanyAllowed = NO_COMPANY_ALLOWED_PATHS.some((p) =>
     pathname.startsWith(p)
   )
 
-  let team: Team | null = null
-  if (teamMembership?.team_id) {
-    const { data: teamRow } = await supabase
-      .from('teams')
-      .select('*')
-      .eq('id', teamMembership.team_id)
-      .single()
-    team = teamRow
-  }
-
-  const isTeamMember = !!teamMembership
-
   // No companies — redirect to onboarding, except for allowed escape-hatch
   // routes (so the user can still reach /settings/account to delete their
   // account after archiving their last company).
   if (!companyId) {
-    const { data: agencyMembership, error: membershipError } = await readAgency()
+    const { data: agencyMembership, error: membershipError } = membership ?? await readAgency()
     if (membershipError && !isNoCompanyAllowed) return <AgencyUnavailable />
     if (!isNoCompanyAllowed) {
       if (!agencyMembership) redirect('/onboarding')
-      if (!pathname.startsWith('/agency')) redirect('/agency')
+      if (!isAgencyRoute) redirect('/agency')
     }
 
     return (
@@ -147,41 +337,36 @@ export default async function DashboardLayout({
     )
   }
 
+  // The directory can span several pages. Start it with the company check
+  // but don't hold up the verified company's menu. Observe early failures
+  // even when an access error prevents us from rendering the directory.
+  const directory = earlyDirectory ?? Promise.allSettled([dashboardCompanies(supabase)])
+  async function readDirectory() {
+    const [result] = await directory
+    if (result.status === 'rejected') throw result.reason
+    return result.value
+  }
+
   // Resolve company access centrally. Agency staff and platform admins are
   // legitimate company contexts even when they do not have a direct
   // company_members row.
   const [
     { data: companyRow },
     activeAccess,
-    accessibleCompanies,
-    directoryMembership,
+    routeMembership,
   ] = await Promise.all([
-    supabase.from('companies').select('*').eq('id', companyId).single(),
+    context ? { data: context.company } : supabase.from('companies').select('*').eq('id', companyId).single(),
     access ?? resolveCompanyAccess(supabase, companyId),
-    dashboardCompanies(supabase),
-    pathname === '/agency/clients' ? readAgency() : null,
+    isAgencyRoute ? membership ?? readAgency() : null,
   ])
 
   if (!companyRow || !activeAccess) {
+    const accessibleCompanies = await readDirectory()
     const companyContextValue = {
       company: null,
       role: null,
       canWrite: false,
-      companies: accessibleCompanies.map((item) => ({
-        company: {
-          id: item.companyId,
-          name: item.name,
-          org_number: item.orgNumber,
-          entity_type: item.entityType,
-          accounting_framework: 'k2',
-          created_by: '',
-          team_id: null,
-          archived_at: item.archivedAt,
-          created_at: '',
-          updated_at: '',
-        } as import('@/types').Company,
-        role: legacyRoleFromEffectiveRole(item.effectiveRole),
-      })),
+      companies: switcherCompanies(accessibleCompanies),
       isTeamMember,
       team,
       isSandbox: false,
@@ -215,13 +400,15 @@ export default async function DashboardLayout({
     )
   }
 
-  if (directoryMembership?.error) return <AgencyUnavailable />
+  if (routeMembership?.error) return <AgencyUnavailable />
 
   // Feature-aware navigation: enabled feature codes drive which sidebar items
   // render locked (with an upgrade CTA). Year-end additionally honours
   // fiscal-period-bound one-time purchases, which the feature view cannot see.
+  const featureCodes = [...menuFeatureCodes]
+  if (requiredRouteFeature && !menuFeatureCodes.has(requiredRouteFeature)) featureCodes.push(requiredRouteFeature)
   const loadMenuAccess = () => Promise.all([
-    listCompanyFeatureAccess(supabase, companyId),
+    listCompanyFeatureAccess(supabase, companyId, featureCodes),
     supabase
       .from('one_time_purchases')
       .select('id, fiscal_period_id, permanent_access, access_starts_at, access_expires_at, paid_at, access_revoked_at, status')
@@ -230,43 +417,38 @@ export default async function DashboardLayout({
       .in('status', ['paid', 'active', 'fulfilled']),
   ])
 
+  const useAgencySummary = pathname === '/agency/clients' && activeAccess.canRead && Boolean(routeMembership?.data)
+  // The compact flags are for navigation only. A gated destination still
+  // needs the complete resolver result, including its degradation state.
+  const navigation = async () => {
+    if (useAgencySummary && !requiredRouteFeature) {
+      const row = context?.menu ?? await readAgencyNavigation(supabase, companyId, featureCodes)
+      if (row) return {
+        summary: row,
+        menu: [row.features.map(f => ({ ...f, degraded: false })), { data: row.purchases }] as const,
+      }
+    }
+    const [summary, menu] = await Promise.all([
+      readDashboardSummary(supabase, companyId, useAgencySummary),
+      routeMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
+    ])
+    return { summary, menu }
+  }
   const [
-    settings,
-    uncategorizedCount,
-    pendingOpsCount,
-    { data: agentProfileIdentity },
-    { data: userProfile },
-    { data: platformRole },
+    { summary, menu },
+    { fullName, canManagePlatform },
     { data: agencyMembership },
-    menuAccess,
+    accessibleCompanies,
   ] = await Promise.all([
-    dashboardSettings(supabase, companyId),
-    // Shared worklist predicates (lib/worklist) — the badge must show the
-    // same number as every other "att göra" surface. Notably this excludes
-    // is_ignored rows, which the old inline query here did not.
-    countUnbookedTransactions(supabase, companyId),
-    countPendingOperations(supabase, companyId),
-    // Agent identity — name + avatar — surfaced on the FAB and chat
-    // surfaces. Null when no agent_profile exists yet (banner CTA path).
-    supabase
-      .from('agent_profiles')
-      .select('display_name, avatar_id, verified_at')
-      .eq('company_id', companyId)
-      .maybeSingle(),
-    // The signed-in user's profile — shown in the bottom-left account
-    // popover (full_name + initial) so it's clear which user is logged
-    // in, distinct from the active company shown at the top.
-    supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    supabase.from('platform_roles').select('role').eq('user_id', user.id).in('role', PLATFORM_ROLES).is('revoked_at', null).limit(1).maybeSingle(),
-    directoryMembership ?? readAgency(),
-    // Both the directory and the destination after a client switch need
-    // the company menu. Access is verified above, independently of settings.
-    directoryMembership?.data || pathname === '/app' ? loadMenuAccess() : null,
+    navigation(),
+    dashboardUser.profile ?? readLegacyProfile(supabase, user.id),
+    routeMembership ?? readAgency(),
+    readDirectory(),
   ])
 
+  const { settings, unbooked: uncategorizedCount, pending: pendingOpsCount, agent: agentProfileIdentity } = summary
   const isSandbox = settings?.is_sandbox === true
-
-  const [featureAccessList, { data: yearEndPurchaseRows }] = menuAccess ?? await loadMenuAccess()
+  const [featureAccessList, { data: yearEndPurchaseRows }] = menu ?? await loadMenuAccess()
   const enabledFeatures = featureAccessList.length > 0
     ? featureAccessList.filter((f) => f.enabled).map((f) => f.feature_code)
     : null
@@ -283,7 +465,6 @@ export default async function DashboardLayout({
   // missing feature is routed to a purchase surface that knows which exact
   // plan, add-on or one-time product contains the requested feature. Full
   // Access is resolved by company_feature_access(), so it never needs a plan.
-  const requiredRouteFeature = featureForDashboardPath(pathname)
   if (!isSandbox && requiredRouteFeature) {
     const periodBoundYearEndRoute = requiredRouteFeature === 'year_end.projects'
       || pathname === '/import'
@@ -323,24 +504,10 @@ export default async function DashboardLayout({
 
   const entityType = companyEntityTypeFromRow(companyId, companyRow.entity_type)
 
-  // Backfill a verified agent_profile for sandbox sessions that pre-date the
-  // seed change. Without this an old anonymous session shows the "Bygg din
-  // bokföringsassistent" CTA in multiple places (dashboard hero and /chat
-  // layout redirect) and the user can still kick off a build
-  // flow that the server now 403s. Best-effort; doesn't block the layout
-  // even if the insert fails.
-  let resolvedAgentIdentity = agentProfileIdentity
-  if (isSandbox && !agentProfileIdentity?.verified_at) {
-    await ensureSandboxAgentProfile(supabase, companyId)
-    const { data: refreshed } = await supabase
-      .from('agent_profiles')
-      .select('display_name, avatar_id, verified_at')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    resolvedAgentIdentity = refreshed ?? agentProfileIdentity
-  }
+  const resolvedAgentIdentity = await resolveDashboardAgentIdentity(
+    supabase, companyId, isSandbox, agentProfileIdentity,
+  )
 
-  const canManagePlatform = Boolean(platformRole)
   const canManageAgency = Boolean(agencyMembership)
   // URL wins over the saved preference: company-only routes always render the
   // company sidebar (see lib/workspace/resolve.ts for the full rule).
@@ -355,21 +522,7 @@ export default async function DashboardLayout({
     company: companyWithName,
     role: legacyRoleFromEffectiveRole(activeAccess.effectiveRole) as CompanyRole,
     canWrite: activeAccess.canWrite,
-    companies: accessibleCompanies.map((item) => {
-      const c = {
-        id: item.companyId,
-        name: item.companyId === companyId ? displayName : item.name,
-        org_number: item.orgNumber,
-        entity_type: item.entityType,
-        accounting_framework: 'k2',
-        created_by: '',
-        team_id: null,
-        archived_at: item.archivedAt,
-        created_at: '',
-        updated_at: '',
-      } as import('@/types').Company
-      return { company: c, role: legacyRoleFromEffectiveRole(item.effectiveRole) as CompanyRole }
-    }),
+    companies: switcherCompanies(accessibleCompanies, { id: companyId, name: displayName }),
     isTeamMember,
     team,
     isSandbox,
@@ -414,7 +567,7 @@ export default async function DashboardLayout({
             pendingOperationsCount={pendingOpsCount}
             isSandbox={isSandbox}
             extensionNavItems={getExtensionNavItems()}
-            userName={userProfile?.full_name ?? null}
+            userName={fullName}
             userEmail={user.email ?? null}
             enabledFeatures={enabledFeatures}
             hasYearEndAccess={hasYearEndAccess}

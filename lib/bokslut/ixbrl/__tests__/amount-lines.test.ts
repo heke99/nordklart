@@ -5,6 +5,7 @@ import { ArsredovisningPDF } from '../../arsredovisning/arsredovisning-pdf'
 import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
 import { buildK2EquityRollforward } from '../../arsredovisning/equity-rollforward'
 import { validData } from '../../arsredovisning/__tests__/annual-fixture'
+import { runAnnualReportPreflight } from '../../arsredovisning/preflight'
 import { attachAnnualAnnotations } from '../../arsredovisning/note-references'
 import { applyVerifiedComparativeSnapshot } from '../../formal-report/k2-model'
 import { GET } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route'
@@ -156,6 +157,7 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 keeps company disclos
   report.fiscal_period = periods[0]
   report.prior_period = { ...periods[1], source_type: 'manually_verified' }
   report.framework_assessment!.history = 'second'
+  report.framework_assessment!.priorK2 = true
   report.forvaltningsberattelse.flerarsoversikt.unshift({
     ...report.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
   })
@@ -227,7 +229,7 @@ it.each(['one_time_purchase', 'feature_entitlement'].flatMap(source =>
       { event_type: 'dividend_decision', amount: 100 },
       { event_type: 'dividend_decision', amount: 200 },
     ]
-    const query = { select: () => query, eq: () => query, order: () => ({ data: events }) }
+    const query = { select: () => query, eq: () => query, order: () => ({ data: events, count: events.length }) }
     const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
     expect(equity.reconciled).toBe(true)
     const report = validData()
@@ -235,6 +237,7 @@ it.each(['one_time_purchase', 'feature_entitlement'].flatMap(source =>
     report.fiscal_period = periods[0]
     report.prior_period = { ...periods[1], source_type: 'manually_verified' }
     report.framework_assessment!.history = 'second'
+    report.framework_assessment!.priorK2 = true
     report.resultatrakning = formalIncomeStatementLines(model)
     report.balansrakning = formalBalanceSheetLines(model)
     report.forvaltningsberattelse.egen_kapital_changes = equity.rows
@@ -292,7 +295,7 @@ it.each([5000, -5000])('Å4 never identifies an unexplained share capital change
     preClosing: [],
   })
   const model = buildK2FormalReportModel(year(25000 + delta), year(25000))
-  const query = { select: () => query, eq: () => query, order: () => ({ data: [] }) }
+  const query = { select: () => query, eq: () => query, order: () => ({ data: [], count: 0 }) }
   const equity = await buildK2EquityRollforward({ from: () => query } as never, 'company', '2025', model)
   expect(equity.reconciled).toBe(false)
   const report = validData()
@@ -300,6 +303,7 @@ it.each([5000, -5000])('Å4 never identifies an unexplained share capital change
   report.fiscal_period = periods[0]
   report.prior_period = { ...periods[1], source_type: 'manually_verified' }
   report.framework_assessment!.history = 'second'
+  report.framework_assessment!.priorK2 = true
   report.resultatrakning = formalIncomeStatementLines(model)
   report.balansrakning = formalBalanceSheetLines(model)
   report.forvaltningsberattelse.egen_kapital_changes = equity.rows
@@ -376,4 +380,257 @@ it.each([true, false, null, undefined])('Å4 requires a confirmed no for final K
     expect(output).toContain('Fastställelseintyg')
     expect(output).not.toMatch(/likvidation|UTKAST/i)
   }
+})
+
+it.each([
+  { value: 1000.50, shown: '1 001', difference: -1, total: 2001 },
+  { value: 1000.40, shown: '1 000', difference: 1, total: 2001 },
+  { value: 1000, shown: '1 000', difference: 0, total: 2000 },
+])('Å4 reconciles categories rounded separately within one asset post ($value)', async ({ value, shown, difference, total }) => {
+  const { buildAnlaggningstillgangarNote } = await import('../../arsredovisning/anlaggningstillgangar-note')
+  const report = validData()
+  const balance = (account_number: string, value: number) => ({
+    account_number, account_name: account_number, closing_debit: Math.max(value, 0), closing_credit: Math.max(-value, 0),
+  })
+  const model = buildK2FormalReportModel({
+    preClosing: [balance('3001', -21300), balance('6110', 1456)],
+    full: [balance('1930', 25150 - 2 * value), balance('1220', value), balance('1250', value),
+      balance('2099', -19844), balance('2091', -5306)],
+  }, null)
+  report.formal_report = model
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.noter = [buildAnlaggningstillgangarNote({
+    noteNumber: 1, periodStart: '2025-01-01', periodEnd: '2025-12-31',
+    assets: ['equipment', 'computer'].map((category, i) => ({
+      category, bas_asset_account: i ? '1250' : '1220', acquisition_date: '2025-12-01',
+      acquisition_cost: value, salvage_value: 0, useful_life_months: 60,
+      disposed_at: null, postedDepreciation: { opening: 0, current: 0 },
+    })),
+  })!]
+  report.noter[0].generated = true
+  const source = { from: (table: string) => Object.assign(db.from(table), { single: () => ({ data: report.fiscal_period }) }) }
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(source as never, 'company', 'period', { annualReport: report, todayIso: '2026-06-01' })
+  const xhtml = generateK2IxbrlDocument(input).xhtml
+  const bytes = await renderToBuffer(ArsredovisningPDF({ data: report, isDraft: false }))
+  const pdfText = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' })
+  expect(model.br.InventarierVerktygInstallationer.current).toBe(total)
+  for (const raw of [pdfText, xhtml.split('id="not-1"')[1].split('id="ar-page-6"')[0].replace(/<[^>]+>/g, ' ')]) {
+    const text = raw.replace(/\s+/g, ' ')
+    expect(text.split('Utgående redovisat värde: ' + shown + ' kr')).toHaveLength(3)
+    if (!difference) expect(text).not.toContain('Avrundningsdifferens')
+    else {
+      expect.soft(text).toContain('Avrundningsdifferens: ' + difference + ' kr')
+      expect.soft(text).toContain('Summa 2025-12-31: 2 001 kr')
+    }
+  }
+  // The rounded totals remain identical after a one-öre edit.
+  const { assetRollforwardBody } = await import('../../arsredovisning/anlaggningstillgangar-note')
+  const rows = structuredClone(input.noter[0].asset_rollforward!)
+  rows[0].tillkommande = rows[0].ubAnskaffning = rows[0].ubRedovisat = value + 0.01
+  input.noter[0] = { ...input.noter[0], asset_rollforward: rows, body: assetRollforwardBody(rows) }
+  expect(runPreflightChecks(input).errors.map(issue => issue.code)).toContain('K2_ASSET_BALANCE_MISMATCH')
+  expect(() => generateK2IxbrlDocument(input)).toThrow(/före avrundning/)
+})
+
+it.each([
+  { cost: 1000.50, depreciation: 0, count: 2, printed: 2002, diff: -1, total: 2001 },
+  { cost: 1000.40, depreciation: 0, count: 2, printed: 2000, diff: 1, total: 2001 },
+  { cost: 1000.50, depreciation: 100.40, count: 1, printed: 901, diff: -1, total: 900 },
+  { cost: 1000.40, depreciation: 100.50, count: 1, printed: 899, diff: 1, total: 900 },
+  { cost: 1000.50, depreciation: 100.50, count: 1, printed: 900, diff: 0, total: 900 },
+])('Å4 reconciles the prior balance date after disposal ($cost, $depreciation, $count)', async ({
+  cost, depreciation, count, printed, diff, total,
+}) => {
+  const { buildAnlaggningstillgangarNote } = await import('../../arsredovisning/anlaggningstillgangar-note')
+  const { formatAnnualReportAmount: fmt } = await import('../../arsredovisning/format')
+  const report = validData()
+  // The shortened current year and its predecessor end in the same calendar year.
+  const current = { ...periods[0], name: 'Hösten 2025', period_start: '2025-07-01' }
+  const prior = { ...periods[1], name: '2024/25', period_start: '2024-07-01', period_end: '2025-06-30' }
+  report.fiscal_period = current
+  report.prior_period = { ...prior, source_type: 'manually_verified' }
+  report.framework_assessment = { ...report.framework_assessment!, priorK2: true, history: 'second', periodStart: current.period_start }
+  report.forvaltningsberattelse.turnover_comment = 'Bolaget har börjat sälja tjänster.'
+  report.forvaltningsberattelse.flerarsoversikt[0].year = current.name
+  report.forvaltningsberattelse.flerarsoversikt.unshift({
+    year: prior.name, net_revenue: 0, result_after_financial: 0, soliditet_pct: 100,
+  })
+  const balance = (account_number: string, value: number) => ({
+    account_number, account_name: account_number, closing_debit: Math.max(value, 0), closing_credit: Math.max(-value, 0),
+  })
+  const assets = ['equipment', 'computer'].slice(0, count).map((category, i) => ({
+    category, bas_asset_account: i ? '1250' : '1220', acquisition_date: '2025-01-01',
+    acquisition_cost: cost, salvage_value: 0, useful_life_months: 60,
+    disposed_at: '2025-08-01', postedDepreciation: { opening: depreciation, current: 0 },
+  }))
+  const snapshot = buildK2FormalReportModel({
+    preClosing: [],
+    full: [balance('1930', 5306 - count * (cost - depreciation)), balance('2091', -5306),
+      ...assets.map(asset => balance(asset.bas_asset_account, cost)), balance('1229', -depreciation * count)],
+  }, null)
+  const model = applyVerifiedComparativeSnapshot(report.formal_report!, snapshot)
+  report.formal_report = model
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.noter = [buildAnlaggningstillgangarNote({
+    noteNumber: 1, periodStart: current.period_start, periodEnd: current.period_end, assets,
+  })!]
+  report.noter[0].generated = true
+  const source = {
+    from: (table: string) => table !== 'fiscal_periods' ? db.from(table) : Object.assign(db.from(table), {
+      single: () => ({ data: current }), maybeSingle: () => ({ data: prior }), order: () => ({ data: [current, prior] }),
+    }),
+  }
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(source as never, 'company', '2025', { annualReport: report, todayIso: '2026-06-01' })
+  const xhtml = generateK2IxbrlDocument(input).xhtml
+  const bytes = await renderToBuffer(ArsredovisningPDF({ data: report, isDraft: false }))
+  const pdf = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: bytes, encoding: 'utf8' })
+  const compact = (value: string) => value.replace(/\s+/g, ' ')
+  const tagged = xhtml.match(/<ix:nonFraction contextRef="balans1" name="[^"]+:InventarierVerktygInstallationer"[^>]*>([^<]*)</)?.[1]
+  expect(tagged).toBe(compact(fmt(total)))
+  expect(model.br.InventarierVerktygInstallationer).toMatchObject({ current: 0, previous: total })
+  for (const raw of [pdf.split('Not 1 - Anläggningstillgångar')[1],
+    xhtml.split('id="not-1"')[1].split('id="ar-page-6"')[0].replace(/<[^>]+>/g, ' ')]) {
+    const text = compact(raw)
+    expect(text).toContain('Utgående redovisat värde: 0 kr')
+    expect(text).not.toContain('Summa 2025-12-31:')
+    if (diff === 0) expect(text).not.toContain('Avrundningsdifferens')
+    else {
+      expect.soft(text).toContain('Summa avrundade delposter: ' + compact(fmt(printed)) + ' kr')
+      expect.soft(text).toContain('Avrundningsdifferens: ' + diff + ' kr')
+      expect.soft(text).toContain('Summa 2025-06-30: ' + compact(fmt(total)) + ' kr')
+    }
+  }
+  // The same whole-SEK balance must not conceal a one-öre discrepancy
+  // between the verified comparison and the opening register.
+  const basis = input.assetBasis!.InventarierVerktygInstallationer
+  basis.previous = Math.round(basis.previous! * 100 + 1) / 100
+  expect(() => generateK2IxbrlDocument(input)).toThrow(/ingående värde.*före avrundning/)
+  expect(generateK2IxbrlDocument(input, { isDraft: true }).xhtml).not.toContain('Summa 2025-06-30:')
+  const altered = { ...report, formal_report: { ...model, assetBasis: input.assetBasis } }
+  expect(() => ArsredovisningPDF({ data: altered, isDraft: false })).toThrow(/ingående värde.*före avrundning/)
+})
+
+it.each([
+  { ore: 0, comment: null, blocked: false },
+  { ore: 0.01, comment: null, blocked: true },
+  { ore: 0.01, comment: '\u200B', blocked: true },
+  { ore: 0.01, comment: ' \u200D\u00AD ', blocked: true },
+  { ore: 0.01, comment: 'Försäljningen ökade tack vare ett nytt avtal.', blocked: false },
+])('Å4 applies the turnover threshold to a whole-krona overview plus $ore with comment "$comment"', async ({ ore, comment, blocked }) => {
+  const report = validData()
+  const row = (account_number: string, value: number) => ({
+    account_number, account_name: account_number, closing_debit: Math.max(value, 0), closing_credit: Math.max(-value, 0),
+  })
+  // 16 400 * 1.30 = 21 320. With no comment only the model retains the extra öre.
+  const model = buildK2FormalReportModel({
+    preClosing: [row('3001', -21320 - ore), row('6110', 1476 + ore)],
+    full: [row('1930', 25150), row('2099', -19844), row('2091', -5306)],
+  }, {
+    preClosing: [row('3001', -16400), row('6110', 16400)],
+    full: [row('1930', 5306), row('2091', -5306)],
+  })
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment!.history = 'second'
+  report.framework_assessment!.priorK2 = true
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  report.forvaltningsberattelse.turnover_comment = comment
+  report.forvaltningsberattelse.flerarsoversikt = [
+    { year: '2024', net_revenue: 16400, result_after_financial: 0, soliditet_pct: 100 },
+    { year: '2025', net_revenue: 21320, result_after_financial: 19844, soliditet_pct: 100,
+      ...(comment !== null && { net_revenue_before_rounding: 21320 + ore }) },
+  ]
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const input = await buildIxbrlInput(db as never, 'company', '2025', { annualReport: report, todayIso: '2026-06-01' })
+  const pdfCheck = runAnnualReportPreflight(report, {
+    ledger_locked: true, period_closed: true, closing_entry_id: 'entry',
+    final_pdf_requested: true, pdf_ixbrl_match: true, pdf_text_contains_draft: false,
+  })
+  const expected = blocked ? ['TURNOVER_COMMENT_REQUIRED'] : []
+  expect.soft(pdfCheck.issues.filter(p => p.severity === 'blocking').map(p => p.code)).toEqual(expected)
+  expect.soft(runPreflightChecks(input, '2026-06-01').errors.map(p => p.code)).toEqual(expected)
+  for (const generate of [
+    () => ArsredovisningPDF({ data: report, isDraft: false }),
+    () => generateK2IxbrlDocument(input, { isDraft: false }),
+  ]) {
+    if (blocked) expect.soft(generate).toThrow(/nettoomsättningen/)
+    else expect.soft(generate).not.toThrow()
+  }
+})
+
+it.each(['one_time_purchase', 'feature_entitlement'])('Å4 carries the K2 transition disclosure into both documents via %s', async source => {
+  const { k2TransitionText } = await import('../../arsredovisning/k2-transition')
+  const report = validData()
+  const model = applyVerifiedComparativeSnapshot(report.formal_report!, report.formal_report!)
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment = { ...report.framework_assessment!, history: 'second', priorK2: false }
+  report.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...report.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  const disclosure = k2TransitionText(report.framework_assessment, report.framework_version)!
+  report.noter = [{ number: 1, title: 'Redovisnings- och värderingsprinciper', body: 'BFNAR 2016:10.\n\n' + disclosure }]
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  const read = async (handler: typeof GET) => {
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    loadReport.mockResolvedValueOnce(report)
+    const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
+    expect(result.status).toBe(200)
+    return result
+  }
+  const input = Buffer.from(await (await read(pdf)).arrayBuffer())
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain(disclosure)
+  const xhtml = await (await read(GET)).text()
+  expect(xhtml.match(/:RedovisningsVarderingsprinciper"[^>]*>([\s\S]*?)<\/ix:nonNumeric>/)?.[1]).toContain(disclosure)
+  signatures.mockResolvedValueOnce(report.signatures.map(s => ({ ...s, signer_name: s.name })))
+  const ix = await buildIxbrlInput(db as never, 'company', '2025', { annualReport: report, todayIso: '2026-06-01' })
+  expect(runPreflightChecks(ix, '2026-06-01').errors).toEqual([])
+  ix.noter[0].body = 'BFNAR 2016:10.'
+  expect(runPreflightChecks(ix, '2026-06-01').errors.map(error => error.code)).toContain('K2_TRANSITION')
+  expect(() => generateK2IxbrlDocument(ix, { isDraft: false })).toThrow(/jämförbarhet/)
+})
+
+it.each(['one_time_purchase', 'feature_entitlement'])('Å4 tags the same parent disclosure shown in PDF via %s', async source => {
+  const report = validData()
+  const model = applyVerifiedComparativeSnapshot(report.formal_report!, report.formal_report!)
+  report.formal_report = model
+  report.fiscal_period = periods[0]
+  report.prior_period = { ...periods[1], source_type: 'manually_verified' }
+  report.framework_assessment = { ...report.framework_assessment!, history: 'second', priorK2: true, groupRole: 'subsidiary', hasConsolidatingParent: true }
+  report.forvaltningsberattelse.flerarsoversikt.unshift({
+    ...report.forvaltningsberattelse.flerarsoversikt[0], year: '2024',
+  })
+  report.resultatrakning = formalIncomeStatementLines(model)
+  report.balansrakning = formalBalanceSheetLines(model)
+  Object.assign(report.disclosures, {
+    parent_company_name: 'Holding AB', parent_company_org_number: '556012-5790', parent_company_city: 'Lund',
+  })
+  const disclosure = 'Moderföretag: Holding AB. Organisationsnummer: 556012-5790. Säte: Lund.'
+  report.noter.push({ number: 2, title: 'Koncernförhållanden', body: disclosure })
+  proposal = { current_year_result: 19844, free_equity: 25150, carried_forward: 25150 }
+  const read = async (handler: typeof GET) => {
+    rpc.mockResolvedValueOnce({ data: [{ allowed: true, access_source: source }] })
+    loadReport.mockResolvedValueOnce(report)
+    const result = await handler(new Request('http://localhost/annual'), { params: Promise.resolve({ id: '2025' }) })
+    expect(result.status).toBe(200)
+    return result
+  }
+  const file = Buffer.from(await (await read(pdf)).arrayBuffer())
+  const text = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input: file, encoding: 'utf8' }).replace(/\s+/g, ' ')
+  expect(text).toContain(disclosure)
+  const xhtml = await (await read(GET)).text()
+  expect(xhtml.match(/:NotUpplysningModerforetag"[^>]*>([\s\S]*?)<\/ix:nonNumeric>/)?.[1]).toContain(disclosure)
 })

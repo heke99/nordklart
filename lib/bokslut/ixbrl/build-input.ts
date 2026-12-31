@@ -6,6 +6,8 @@ import { annualPeriodLabel, normalizeAnnualReportText, roundAnnualReportAmount }
 import { unnotedSubsequentEvent } from '../arsredovisning/disclosure-checks'
 import { validSignatureDay } from '../arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { parentNoteBody } from '../arsredovisning/parent-disclosure'
+import { k2TransitionText } from '../arsredovisning/k2-transition'
 import { annualIntegrityProblems } from '../arsredovisning/k2-integrity'
 /**
  * Assemble IxbrlArsredovisningInput for a fiscal period.
@@ -160,8 +162,13 @@ export async function buildIxbrlInput(
     const match = periodByName.get(annualPeriodLabel(name))
     return match?.name === name ? match : null
   }
-  const previous = pdfData.prior_period && findPeriod(pdfData.prior_period.name)
-  const priorMismatch = priorId !== (period.previous_period_id ?? null) ||
+  const savedPrior = pdfData.prior_period
+  const previous = savedPrior && findPeriod(savedPrior.name)
+  // Two live queries can agree with one another even after the linked
+  // period was edited. Compare them to the dates retained by the report.
+  const datesChanged = savedPrior && (savedPrior.period_start !== undefined || savedPrior.period_end !== undefined) &&
+    (savedPrior.period_start !== previousPeriod?.start || savedPrior.period_end !== previousPeriod?.end)
+  const priorMismatch = datesChanged || priorId !== (period.previous_period_id ?? null) ||
     (priorId !== null && (!previous || previous.id !== priorId ||
       previous.period_start !== previousPeriod?.start || previous.period_end !== previousPeriod?.end))
   if (priorMismatch) previousPeriod = null
@@ -198,6 +205,15 @@ export async function buildIxbrlInput(
   // Never rewrite the verified annual overview only in iXBRL. Inconsistent
   // source amounts must remain visible in drafts and block both final files.
   const sourceProblems = annualIntegrityProblems(pdfData)
+  // Older history can arrive after the PDF data was built. A saved third-year
+  // answer cannot explain an extra fiscal year in the company's current list.
+  if (pdfData.framework_assessment?.history === 'established' &&
+      pdfData.framework_assessment.overviewHistory === 'third' &&
+      pdfData.forvaltningsberattelse.flerarsoversikt.length === 3 &&
+      ((allPeriods ?? []) as Period[]).filter(p => p.period_end < period.period_start).length >= 3) {
+    sourceProblems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Det finns ett tidigare räkenskapsår som saknas i flerårsöversikten. Läs in årsredovisningen igen och kontrollera historiken.' })
+  }
   if (priorMismatch) {
     sourceProblems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Jämförelseperioden i PDF-underlaget stämmer inte med iXBRL. Kontrollera föregående räkenskapsår och dess datum.' })
   }
@@ -409,10 +425,13 @@ export async function buildIxbrlInput(
     previousPeriod,
     isFirstFiscalYear: pdfData.framework_assessment?.history === 'first' && previousPeriod === null,
     sourceProblems,
+    parentDisclosure: parentNoteBody(pdfData.disclosures, pdfData.framework_assessment?.hasConsolidatingParent),
+    k2Transition: k2TransitionText(pdfData.framework_assessment, pdfData.framework_version),
     formalReportModelVersion: mapping.modelVersion,
     formalReportMappingVersion: mapping.mappingVersion,
     rr: mapping.rr,
     br: mapping.br,
+    assetBasis: mapping.assetBasis,
     totals: mapping.totals,
     forvaltningsberattelse: {
       allmantOmVerksamheten: allmant,

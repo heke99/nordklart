@@ -98,8 +98,8 @@ it('Å4 reads the approved proposal and a distinct AGM decision back from both f
   const pdf = await readPdf(data)
   const { xhtml } = generateK2IxbrlDocument(ix)
   for (const body of [pdf, xhtml.replace(/\s+/g, ' ')]) {
-    expect(body).toContain('5 000,00 kr delas ut')
-    expect(body).toContain('20 150,00 kr balanseras')
+    expect(body).toContain('5 000 kr delas ut')
+    expect(body).toContain('20 150 kr balanseras')
     expect(body).toContain('Likviditeten täcker planerade inköp.')
     expect(body).toContain(decision)
   }
@@ -149,9 +149,9 @@ it('Å4 separates unrestricted share premium on 2097 from retained earnings in b
   const { xhtml } = generateK2IxbrlDocument(ix)
   expect(xhtml).toMatch(/:Overkursfond"[^>]*>1 000</)
   expect(xhtml).toMatch(/:BalanseratResultat"[^>]*>4 306</)
-  expect(pdf).not.toContain('balanserat resultat 5 306,00')
-  expect(pdf).toMatch(/överkursfond 1 000,00/i)
-  expect(pdf).toMatch(/balanserat resultat 4 306,00/i)
+  expect(pdf).not.toContain('balanserat resultat 5 306')
+  expect(pdf).toMatch(/överkursfond 1 000, årets/i)
+  expect(pdf).toMatch(/balanserat resultat 4 306, fri/i)
 })
 
 it('Å4 carries a loss forward without warning that zero dividend exceeds free equity', async () => {
@@ -159,7 +159,7 @@ it('Å4 carries a loss forward without warning that zero dividend exceeds free e
     current_year_result: -1000, free_equity: -1000, proposed_dividend: 0, carried_forward: -1000,
   }, undefined, 'loss')
   const pdf = await readPdf(data)
-  expect(pdf).toContain('-1 000,00 kr balanseras')
+  expect(pdf).toContain('-1 000 kr balanseras')
   const { xhtml } = generateK2IxbrlDocument(ix)
   expect(xhtml).not.toContain(':ForslagDispositionUtdelning"')
   expect(xhtml).toMatch(/:ForslagDispositionBalanserasINyRakning"[^>]*sign="-"[^>]*>1 000</)
@@ -173,10 +173,86 @@ it('Å4 compares the approved proposal before rounding monetary facts to whole S
   expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBe(0)
   expect(runPreflightChecks(ix).errors).toEqual([])
   expect(ix.forvaltningsberattelse.resultatdisposition.balanserasINyRakning).toBe(20150)
+  expect(data.approved_disposition?.carried_forward).toBe(20150.41)
+  for (const text of [await readPdf(data), generateK2IxbrlDocument(ix).xhtml.replace(/\s+/g, ' ')]) {
+    expect(text).toContain('årets resultat 19 844, totalt 25 150.')
+    expect(text).toContain('20 150 kr balanseras')
+  }
 })
 
 it('Å4 blocks a different dividend approved between PDF and iXBRL reads', async () => {
   const { ix } = await fixture({ proposed_dividend: 4999.99, carried_forward: 20150.01 }, undefined, 'changed')
   expect(runPreflightChecks(ix).errors.some(error => error.message.includes('Utdelningsförslaget'))).toBe(true)
   expect(() => generateK2IxbrlDocument(ix)).toThrow()
+})
+
+it.each([
+  ['previous dividend', 4000, 21150, 19844],
+  ['withdrawn dividend', 0, 25150, 19844],
+  ['previous annual result', 5000, 20150, 19845],
+] as const)('Å4 stops a saved generated proposal with a %s in both final documents', async (_, dividend, carriedForward, currentYearResult) => {
+  const saved = formatProfitDispositionText({
+    currentYearResult, availableFunds: 25150, dividend, carriedForward,
+    amountPerShare: null, boardStatement: null,
+  })
+  const { data, ix } = await fixture({}, saved)
+  expect.soft(runAnnualReportPreflight(data, state).blocking_issue_count).toBeGreaterThan(0)
+  expect.soft(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/disposition|förslag/i)
+  expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/disposition|förslag/i)
+  expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
+  expect(() => generateK2IxbrlDocument(ix, { isDraft: true })).not.toThrow()
+})
+
+it('Å4 preserves an approved proposal with a per-share amount and a separate board statement', async () => {
+  const saved = formatProfitDispositionText({
+    currentYearResult: 19844, availableFunds: 25150, dividend: 5000, carriedForward: 20150,
+    amountPerShare: 10, boardStatement: 'Likviditeten täcker planerade inköp.',
+  })
+  const { data, ix } = await fixture({}, saved)
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBe(0)
+  expect(runPreflightChecks(ix).errors).toEqual([])
+})
+
+it('Å4 refuses a generated proposal without its approved row while keeping the draft readable', async () => {
+  const { data } = await fixture()
+  data.approved_disposition = null
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBeGreaterThan(0)
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/disposition|förslag/i)
+  expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()
+})
+
+it('Å4 rejects a positive dividend lost to presentation rounding', async () => {
+  const { data, ix } = await fixture({ proposed_dividend: 0.49, carried_forward: 25149.51 })
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBeGreaterThan(0)
+  expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/utdelning|disposition/i)
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/utdelning|disposition/i)
+})
+
+it('Å4 checks a previously saved per-share amount against the current proposal', async () => {
+  const { data } = await fixture()
+  const current = data.forvaltningsberattelse.resultatdisposition.replace(' kr delas ut', ' kr (10 kr per aktie) delas ut')
+  expect(current).toContain('10 kr per aktie')
+  data.generated_disposition_text = current
+  data.forvaltningsberattelse.resultatdisposition = current.replace('10 kr per aktie', '15 kr per aktie')
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBeGreaterThan(0)
+  data.forvaltningsberattelse.resultatdisposition = current
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBe(0)
+})
+
+it('Å4 makes the displayed dividend and carry sum to free equity in the PDF, iXBRL text and tagged facts', async () => {
+  const { data, ix } = await fixture({
+    current_year_result: 19844.41, free_equity: 25150.41,
+    proposed_dividend: 5000.50, carried_forward: 20149.91,
+  }, undefined, 'ore')
+  expect(data.approved_disposition?.carried_forward).toBe(20149.91)
+  expect(runAnnualReportPreflight(data, state).blocking_issue_count).toBe(0)
+  expect(runPreflightChecks(ix).errors).toEqual([])
+  const { xhtml } = generateK2IxbrlDocument(ix)
+  for (const body of [await readPdf(data), xhtml.replace(/\s+/g, ' ')]) {
+    expect(body).toContain('totalt 25 150.')
+    expect(body).toContain('5 001 kr delas ut')
+    expect(body).toContain('20 149 kr balanseras')
+  }
+  expect(xhtml).toMatch(/:ForslagDispositionUtdelning"[^>]*>5 001</)
+  expect(xhtml).toMatch(/:ForslagDispositionBalanserasINyRakning"[^>]*>20 149</)
 })

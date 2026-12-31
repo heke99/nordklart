@@ -5,7 +5,9 @@ import { z } from 'zod'
 // company/group, never the number of years imported into the application.
 const history = z.enum(['first', 'second', 'established']).nullish()
 const flag = z.boolean().nullish()
-const amount = z.number().nonnegative().finite().nullish()
+// Keep decimal averages and annualised turnover, but reject integers that
+// cannot be represented reliably by the browser or a JSON number.
+const amount = z.number().nonnegative().finite().max(Number.MAX_SAFE_INTEGER).nullish()
 const figures = z.object({
   employees: amount, // annual average
   balance: amount,   // SEK
@@ -17,11 +19,15 @@ export const FrameworkAssessmentSchema = z.object({
   periodEnd: z.iso.date(),
   entity: z.enum(['private_ab', 'public_ab', 'sole_trader', 'estate', 'housing', 'other']).nullish(),
   history,
+  // K2 5.5 needs one more year than the two-year size and audit tests.
+  // Optional for drafts, purchase reviews and assessments saved before this field.
+  overviewHistory: z.enum(['third', 'fourth_or_later']).nullish(),
   regulatedMarket: flag, // includes equivalent markets outside the EEA
   specialRegulated: flag, // entities subject to ÅRKL or ÅRFL
   previous: figures,
   penultimate: figures,
   groupRole: z.enum(['standalone', 'parent', 'subsidiary']).nullish(),
+  hasConsolidatingParent: flag, // ÅRL 5:21, disclosure only, independent of K2 eligibility
   groupHistory: history,
   groupRegulatedMarket: flag, // parent or any subsidiary
   groupSpecialRegulated: flag, // subsidiary subject to ÅRKL or ÅRFL
@@ -38,6 +44,7 @@ export const FrameworkAssessmentSchema = z.object({
   materialDeferredTax: flag,
   buildingRevenuePercent: z.number().min(0).max(100).nullish(),
   priorK2: flag,
+  firstK2Application: flag,
   normallyOutside1B: flag,
   articlesRequireAudit: flag, // false only when the articles allow opting out
   registeredAuditorAtYearEnd: flag,
@@ -193,21 +200,47 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
   }
   const i = parsed.data
   const missing: string[] = []
+  const reminders: string[] = []
   // ÅRL 1:3 and ABL 9:1 have different monetary eliminations, but use
   // the same average headcount for the same group and comparison year.
   // On the parsed copy only, set disputed counts aside in both tests.
   // Independent grounds (e.g. two financial criteria) still apply.
   if (i.groupRole === 'parent' && i.groupHistory === 'established') {
-    for (const [sizeYear, auditYear, label] of [
-      ['groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
-      ['groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
+    for (const [companyYear, sizeYear, auditYear, label] of [
+      ['previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
+      ['penultimate', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
     ] as const) {
+      // BFNAR 2006:11, 12A b. Before eliminations, group assets
+      // include the parent's full balance. The separate ABL figures and
+      // the net method (12 b) can legitimately be lower.
+      const parentBalance = i[companyYear]?.balance
+      const groupBalance = i[sizeYear]?.balance
+      if (i.groupConsolidated === false && parentBalance != null && groupBalance != null && groupBalance < parentBalance) {
+        missing.push(`Koncernens balansomslutning före eliminering för ${label} är lägre än moderföretagets. Kontrollera beloppen och vald metod.`)
+        i[sizeYear] = { ...i[sizeYear], balance: undefined }
+      }
+      // ABL 9:1 and BFNAR 2006:11, 12A b use different bases. A larger
+      // audit amount warrants a review, not a ruling on consolidation
+      // adjustments. Never compare two net amounts or alter either test.
+      const auditBalance = i[auditYear]?.balance
+      if (i.groupConsolidated === false && groupBalance != null && auditBalance != null && auditBalance > groupBalance) {
+        reminders.push(`Kontrollera koncernens balansomslutning för ${label}. Beloppet efter eliminering i revisionsprövningen är högre än beloppet före eliminering i storleksprövningen. Kontrollera att båda avser samma år och koncern.`)
+      }
       const sizeCount = i[sizeYear]?.employees
       const auditCount = i[auditYear]?.employees
-      if (sizeCount == null || auditCount == null || sizeCount === auditCount) continue
-      missing.push(`Koncernens medelantal anställda för ${label} skiljer sig åt. Kontrollera antalet i både storleksprövningen och revisionsprövningen.`)
-      i[sizeYear] = { ...i[sizeYear], employees: undefined }
-      i[auditYear] = { ...i[auditYear], employees: undefined }
+      // Even two matching entries can omit the parent. Check the same
+      // comparison year only. Do not equate financial amounts across methods.
+      const parentCount = i[companyYear]?.employees
+      const groupCount = sizeCount ?? auditCount
+      if (sizeCount != null && auditCount != null && sizeCount !== auditCount) {
+        missing.push(`Koncernens medelantal anställda för ${label} skiljer sig åt. Kontrollera antalet i både storleksprövningen och revisionsprövningen.`)
+      } else if (parentCount != null && groupCount != null && groupCount < parentCount) {
+        missing.push(`Koncernens medelantal anställda för ${label} är lägre än moderföretagets. Kontrollera att moderföretaget ingår i koncernens underlag.`)
+      } else {
+        continue
+      }
+      if (i[sizeYear]) i[sizeYear] = { ...i[sizeYear], employees: undefined }
+      if (i[auditYear]) i[auditYear] = { ...i[auditYear], employees: undefined }
     }
   }
   const { version, versionReason } = selectVersion(i)
@@ -276,5 +309,5 @@ export function assessFramework(input: FrameworkAssessmentInput): FrameworkAsses
     reasons.push('Mindre företag enligt ÅRL 1 kap. 3 § utan tillämpligt K2-hinder.')
     if (exception) reasons.push(exception)
   }
-  return { status, version, versionReason, size, groupSize, auditRequired, reasons, missing }
+  return { status, version, versionReason, size, groupSize, auditRequired, reasons: [...reasons, ...reminders], missing }
 }

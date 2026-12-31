@@ -39,6 +39,8 @@ export type StripePrice = {
 
 export type StripeCheckoutSession = {
   payment_status?: string
+  currency?: string | null
+  adaptive_pricing?: { enabled: boolean } | null
   expires_at?: number
   id: string
   url: string | null
@@ -280,6 +282,25 @@ function catalogueUnitAmount(net: number | string, behavior: string, rate?: numb
   return minor + Number(tax)
 }
 
+// Price publication and the settlement RPC both use hundredths. A price
+// returned by Stripe can match our integer exactly but charge 100 times the
+// offer for a zero-decimal currency. ISK and UGX retain the ×100 wire
+// format for whole units only (https://docs.stripe.com/currencies).
+function supportsCheckoutAmount(currency: string, unitAmount?: number) {
+  if (!/^[a-z]{3}$/i.test(currency)) return false
+  const code = currency.toUpperCase()
+  if (code === 'SEK') return true
+  if (code === 'ISK' || code === 'UGX') return unitAmount === undefined || unitAmount % 100 === 0
+  return new Intl.NumberFormat('sv-SE', { style: 'currency', currency: code })
+    .resolvedOptions().maximumFractionDigits === 2
+}
+
+function requireCheckoutAmount(currency: string, unitAmount?: number) {
+  if (!supportsCheckoutAmount(currency, unitAmount)) {
+    throw new StripeRequestError('Priset kan inte anges med rätt antal decimaler för den valda valutan.', 422)
+  }
+}
+
 export async function createStripePrice(input: {
   productId: string
   amountExclVat: number | string
@@ -292,6 +313,7 @@ export async function createStripePrice(input: {
 }) {
   const unitAmount = catalogueUnitAmount(input.amountExclVat, input.taxBehavior, input.vatRate)
   if (unitAmount == null) throw new StripeRequestError('Ogiltig moms för Stripe-priset.', 422)
+  requireCheckoutAmount(input.currency, unitAmount)
   return stripeRequest<StripePrice>('/v1/prices', {
     product: input.productId,
     currency: input.currency.toLowerCase(),
@@ -328,10 +350,9 @@ export function stripeCataloguePrice(input: StripePlanPrice) {
   if (!input.productId?.trim() || !input.priceId?.trim() || !input.taxCode?.trim() ||
       !['exclusive', 'inclusive'].includes(input.taxBehavior) ||
       !['month', 'year', 'one_time'].includes(input.interval) ||
-      !/^[A-Za-z]{3}$/.test(input.currency) ||
       !/^\d+(?:\.\d{1,2})?$/.test(String(input.amount))) return null
   const unitAmount = catalogueUnitAmount(input.amount, input.taxBehavior, input.vatRate)
-  if (unitAmount == null) return null
+  if (unitAmount == null || !supportsCheckoutAmount(input.currency, unitAmount)) return null
   return { unitAmount, vat: catalogueVat(input.amount, input.taxBehavior, input.vatRate) }
 }
 
@@ -384,6 +405,7 @@ function addonCheckoutExpiry(endMs: number | undefined) {
 export async function createStripeCheckoutSession(input: {
   customerId: string
   priceId: string
+  currency: string
   mode: 'subscription' | 'payment'
   successUrl: string
   cancelUrl: string
@@ -395,8 +417,14 @@ export async function createStripeCheckoutSession(input: {
   idempotencyKey?: string
 }) {
   const tax = getStripeTaxSettings()
-  return stripeRequest<StripeCheckoutSession>('/v1/checkout/sessions', {
+  requireCheckoutAmount(input.currency)
+  const currency = input.currency.toLowerCase()
+  const session = await stripeRequest<StripeCheckoutSession>('/v1/checkout/sessions', {
     mode: input.mode,
+    // A multi-currency Price can otherwise select a different local amount.
+    // Adaptive Pricing can separately convert what the customer sees.
+    currency,
+    adaptive_pricing: { enabled: false },
     expires_at: input.mode === 'subscription' && input.metadata.nordklart_checkout_kind === 'addon'
       ? addonCheckoutExpiry(input.addonPeriodEnd) : undefined,
     customer: input.customerId,
@@ -416,6 +444,15 @@ export async function createStripeCheckoutSession(input: {
         }
       : undefined,
   }, { idempotencyKey: input.idempotencyKey })
+  if (session.url && (session.currency?.toLowerCase() !== currency || session.adaptive_pricing?.enabled === true)) {
+    // The provider may already have created a payable link. Retain the
+    // reservation so a retry reconciles it instead of creating another.
+    throw new StripeRequestError(
+      'Betalningslänkens valuta kunde inte bekräftas. Kontrollera status på faktureringssidan eller kontakta Nordklart.',
+      502, 'checkout_currency_mismatch',
+    )
+  }
+  return session
 }
 
 export async function createStripePortalSession(input: {
@@ -546,11 +583,30 @@ export function expireStripeCheckoutSession(sessionId: string) {
   )
 }
 
-export async function retrieveStripeChargeInvoice(chargeId: string) {
-  const charge = await stripeRequest<{ invoice?: string | { id: string } | null }>(
+export async function retrieveStripeChargeInvoice(chargeId: string, expectedIntent?: string | null) {
+  type Reference = string | { id: string } | null
+  const reference = (value?: Reference) => typeof value === 'string' ? value : value?.id ?? null
+  const charge = await stripeRequest<{ id: string; invoice?: Reference; payment_intent?: Reference }>(
     `/v1/charges/${encodeURIComponent(chargeId)}`,
   )
-  return typeof charge.invoice === 'string' ? charge.invoice : charge.invoice?.id ?? null
+  const intent = reference(charge.payment_intent)
+  if (charge.id !== chargeId || (expectedIntent && expectedIntent !== intent)) return null
+  if ('invoice' in charge) return reference(charge.invoice)
+  // Basil removed Charge.invoice. A PaymentIntent may now cover several
+  // invoices. Only one unambiguous paid allocation can identify a credit.
+  if (!intent) return null
+  const query = new URLSearchParams({
+    'payment[type]': 'payment_intent', 'payment[payment_intent]': intent, status: 'paid', limit: '2',
+  })
+  const result = await stripeRequest<{
+    has_more: boolean
+    data: { status: string; invoice: Reference; payment?: { type: string; payment_intent?: Reference } }[]
+  }>(`/v1/invoice_payments?${query}`)
+  if (result.has_more !== false || result.data?.length !== 1) return null
+  const [row] = result.data
+  if (row.status !== 'paid' || row.payment?.type !== 'payment_intent' ||
+      reference(row.payment.payment_intent) !== intent) return null
+  return reference(row.invoice)
 }
 
 // A lost response from Checkout can leave a local reservation without a
@@ -568,6 +624,7 @@ export async function reconcileCheckout(input: {
   priceId: string
   currency: string
   forAddonExpiry?: boolean
+  requireExpiredPrice?: boolean
 }) {
   type Snapshot = StripeCheckoutSession & {
     client_reference_id: string
@@ -612,16 +669,17 @@ export async function reconcileCheckout(input: {
   if (session.payment_status !== 'unpaid') return null
   if (input.kind === 'addon' && meta.nordklart_parent_subscription_id != null &&
       meta.nordklart_parent_subscription_id !== input.parentSubscriptionId) return null
-  if (session.status === 'expired' && input.kind !== 'addon') return {id,status:'expired' as const}
+  if (session.status === 'expired' && input.kind !== 'addon' && !input.requireExpiredPrice) return {id,status:'expired' as const}
   if (session.currency?.toLowerCase() !== input.currency.toLowerCase() ||
       session.line_items?.has_more !== false || session.line_items.data.length !== 1 ||
       session.line_items.data[0].quantity !== 1 || session.line_items.data[0].price?.id !== input.priceId) return null
   if (session.status === 'expired') return {id,status:'expired' as const}
   if (session.status !== 'open' || !session.url) return null
-  // Only resume links with the tax settings required for a new checkout.
+  // Only resume links with the currency and tax settings of a new checkout.
   // An obsolete add-on link must still be identifiable for cancellation.
   if (!(input.kind === 'addon' && input.forAddonExpiry) &&
-      (session.automatic_tax?.enabled !== true || session.automatic_tax.status === 'failed' ||
+      (session.adaptive_pricing?.enabled === true ||
+       session.automatic_tax?.enabled !== true || session.automatic_tax.status === 'failed' ||
        session.tax_id_collection?.enabled !== true || session.billing_address_collection !== 'required')) return null
   const expiresAt = input.kind === 'addon' && session.expires_at != null && Number.isSafeInteger(session.expires_at)
     ? session.expires_at * 1000 : undefined

@@ -3,7 +3,7 @@
 import { announceCompanySwitch } from '@/lib/company/switch-channel'
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
 import { createWorkspaceSwitch, selectWorkspaceCompany } from '@/lib/agency/workspace-switch'
-import { ArrowUpRight, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from '@/components/ui/use-toast'
 
 type SwitchWarning = { companyId: string; message: string }
@@ -33,6 +33,7 @@ export function WorkspaceSwitchGroup({ children }: { children: ReactNode }) {
 export function OpenClientWorkspaceButton({ companyId, companyName }: { companyId: string; companyName?: string }) {
   const group = useContext(WorkspaceContext)
   const warningId = useId()
+  const [confirmed, setConfirmed] = useState(false)
   if (!group) throw new Error('WorkspaceSwitchGroup saknas.')
   const { open, pending, warning, setWarning } = group
   const message = warning?.companyId === companyId ? warning.message : null
@@ -52,21 +53,32 @@ export function OpenClientWorkspaceButton({ companyId, companyName }: { companyI
       })
       return
     }
+    // A canceled navigation (e.g. a dismissed beforeunload dialog) can
+    // leave the directory mounted after a successful write. Keep the row
+    // lock and offer a plain GET without repeating the switch or broadcast.
+    setConfirmed(true)
     announceCompanySwitch(companyId)
-    window.location.assign('/app')
+    try {
+      window.location.assign('/app')
+    } catch {
+      // The confirmed row also provides a way forward if assign throws.
+    }
   }
 
   return (
     <>
-      <button type="button" aria-label={companyName ? `Öppna ${companyName}` : undefined}
+      <button type="button" aria-label={companyName ? `${confirmed ? 'Valt' : 'Öppna'} ${companyName}` : undefined}
         aria-describedby={message ? warningId : undefined} onClick={openWorkspace} disabled={pending !== null}>
-        {pending === companyId ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <ArrowUpRight />
-        )}
-        Öppna
+        {pending === companyId && !confirmed && <Loader2 className="animate-spin" />}
+        {confirmed ? 'Valt' : 'Öppna'}
       </button>
+      {confirmed && (
+        <p role="status" className="mt-2 max-w-xs whitespace-normal text-left text-sm">
+          Bolagsbytet bekräftades. Kontrollera aktivt företag när arbetsytan öppnas.{' '}
+          {/* Full navigation clears company-specific state and cached routes. */}
+          <a className="underline" href="/app">Fortsätt till aktiv arbetsyta</a>
+        </p>
+      )}
       {message && <p id={warningId} role="alert" className="mt-2 max-w-xs whitespace-normal text-left text-sm text-destructive">{message}</p>}
     </>
   )

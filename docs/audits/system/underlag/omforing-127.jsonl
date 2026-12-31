@@ -1,0 +1,2 @@
+{"kind":"Vinst","width":1280,"calls":[["runs",200],["bokslut-readiness",200],["prior-result",200],["prior-result",200],["prior-result",201],["bokslut-readiness",200],["runs",200],["bokslut-readiness",200]],"equity":123.45,"entries":1,"lines":2,"events":1}
+{"kind":"Förlust","width":390,"calls":[["runs",200],["bokslut-readiness",200],["prior-result",200],["prior-result",200],["prior-result",201],["bokslut-readiness",200],["runs",200],["bokslut-readiness",200]],"equity":-123.45,"entries":1,"lines":2,"events":1}

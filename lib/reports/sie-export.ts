@@ -8,23 +8,83 @@ import { getBranding } from '@/lib/branding/service'
 import { getOpeningBalances } from './opening-balances'
 import type { SIEExportOptions, JournalEntry, JournalEntryLine, BASAccount } from '@/types'
 
-type SieEntry = JournalEntry & { line_count: { count: number }[] }
+// The whole current year stays in memory during export. Keep the two
+// line projections in sync, including extra dimensions from SIE imports.
+const lineFields = 'account_number,debit_amount,credit_amount,line_description,cost_center,project,dimensions'
+type SieLine = Pick<JournalEntryLine, 'account_number' | 'debit_amount' | 'credit_amount' |
+  'line_description' | 'cost_center' | 'project' | 'dimensions'>
+type SieEntry = Pick<JournalEntry, 'id' | 'entry_date' | 'voucher_series' | 'voucher_number' |
+  'description' | 'source_type' | 'reverses_id'> & {
+  lines: SieLine[]
+  line_count: { count: number }[]
+}
+
+type VoucherKey = Pick<SieEntry, 'id' | 'voucher_series' | 'voucher_number'>
+
+async function readVoucherPages(supabase: SupabaseClient, companyId: string, periodId: string) {
+  const keys = await countedRows<VoucherKey>(({ from, to }) => supabase
+    .from('journal_entries')
+    .select('id,voucher_series,voucher_number', { count: 'exact' })
+    .eq('company_id', companyId).eq('fiscal_period_id', periodId)
+    .in('status', ['posted', 'reversed'])
+    .order('voucher_series').order('voucher_number').order('id')
+    .range(from, to))
+
+  const entries: SieEntry[] = []
+  for (let start = 0; start < keys.length;) {
+    const first = keys[start]
+    // Positive voucher numbers are unique within a company, period and
+    // series. Use the indexed interval even when there are gaps. Fall back
+    // to short ID lists for unnumbered entries, keeping request URLs small.
+    const numbered = !!first.voucher_series && first.voucher_number > 0
+    let end = start + 1
+    if (numbered) {
+      while (end < keys.length && end - start < 1000 &&
+        keys[end].voucher_series === first.voucher_series && keys[end].voucher_number > 0) end++
+    } else {
+      end = Math.min(start + 100, keys.length)
+    }
+    const group = keys.slice(start, end)
+    const page = await countedRows<SieEntry>(({ from, to }) => {
+      let query = supabase.from('journal_entries')
+        .select(
+          `id,entry_date,voucher_series,voucher_number,description,source_type,reverses_id,lines:journal_entry_lines(${lineFields}),line_count:journal_entry_lines(count)`,
+          { count: 'exact' },
+        )
+        .eq('company_id', companyId).eq('fiscal_period_id', periodId)
+        .in('status', ['posted', 'reversed'])
+      query = numbered
+        ? query.eq('voucher_series', first.voucher_series)
+          .gte('voucher_number', first.voucher_number).lte('voucher_number', keys[end - 1].voucher_number)
+        : query.in('id', group.map(key => key.id))
+      return query.order('voucher_series').order('voucher_number').order('id').range(from, to)
+    })
+    if (page.length !== group.length || page.some((row, i) =>
+      row.id !== group[i].id || row.voucher_series !== group[i].voucher_series ||
+      row.voucher_number !== group[i].voucher_number)) throw new SieExportConflict()
+    entries.push(...page)
+    start = end
+  }
+  return entries
+}
 
 // A change can leave row counts unchanged, e.g. correcting the opening
 // voucher reference. Use the existing company audit triggers to detect
 // changes between the independent reads. Keep PostgreSQL's full precision.
-// This is not a transaction snapshot: an older transaction can commit late.
-async function auditStart(supabase: SupabaseClient, companyId: string): Promise<string | null> {
-  const { data, error } = await supabase.from('audit_log').select('created_at')
+// Read the count and marker in the SAME snapshot. The count covers the
+// entire append-only company log so Postgres can use the company index.
+async function auditStart(supabase: SupabaseClient, companyId: string) {
+  const { data, count, error } = await supabase.from('audit_log').select('created_at', { count: 'exact' })
     .eq('company_id', companyId).order('created_at', { ascending: false }).limit(1)
-  if (error || !Array.isArray(data) || data.length > 1 ||
+  if (error || !Array.isArray(data) || count == null || !Number.isSafeInteger(count) || count < 0 ||
+      data.length !== Math.min(count, 1) ||
       (data.length && (typeof data[0]?.created_at !== 'string' || !Number.isFinite(Date.parse(data[0].created_at))))) {
     throw new Error('SIE-exporten avbröts. Ändringshistoriken kunde inte kontrolleras.')
   }
-  return data[0]?.created_at ?? null
+  return { timestamp: data[0]?.created_at as string | undefined, count }
 }
 
-async function verifyExportReads(supabase: SupabaseClient, companyId: string, end: string, since: string | null) {
+async function verifyExportReads(supabase: SupabaseClient, companyId: string, end: string, since: Awaited<ReturnType<typeof auditStart>>) {
   type Change = {
     id: string
     table_name: string
@@ -38,11 +98,12 @@ async function verifyExportReads(supabase: SupabaseClient, companyId: string, en
   const changes = await countedRows<Change>(({ from, to }) => {
     let query = supabase.from('audit_log')
       .select('id,table_name,old_date:old_state->>entry_date,new_date:new_state->>entry_date,old_start:old_state->>period_start,new_start:new_state->>period_start', { count:'exact' })
-      .eq('company_id', companyId).in('table_name', ['journal_entries', 'fiscal_periods', 'chart_of_accounts'])
-    if (since) query = query.gt('created_at', since)
+      .eq('company_id', companyId)
+    if (since.timestamp) query = query.gt('created_at', since.timestamp)
     return query.order('created_at').order('id').range(from, to)
   })
   for (const change of changes) {
+    if (!['journal_entries', 'fiscal_periods', 'chart_of_accounts', 'cost_centers', 'projects', 'journal_entry_lines'].includes(change.table_name)) continue
     const dates = change.table_name === 'journal_entries' ? [change.old_date, change.new_date]
       : change.table_name === 'fiscal_periods' ? [change.old_start, change.new_start] : []
     const known = dates.filter((value): value is string => value != null)
@@ -50,6 +111,11 @@ async function verifyExportReads(supabase: SupabaseClient, companyId: string, en
       throw new SieExportConflict()
     }
   }
+  // now() reflects transaction start. A late commit with an earlier or equal
+  // timestamp is missing from changes. Count AFTER the last page, never
+  // before it, so another concurrent write cannot conceal that gap.
+  const final = await auditStart(supabase, companyId)
+  if (final.count !== since.count + changes.length) throw new SieExportConflict()
 }
 
 function withoutClosings(entries: SieEntry[]): SieEntry[] {
@@ -83,7 +149,7 @@ export async function generateSIEExport(
   // Fetch fiscal period
   const { data: period } = await supabase
     .from('fiscal_periods')
-    .select('*')
+    .select('period_start,period_end,opening_balance_entry_id')
     .eq('id', options.fiscal_period_id)
     .eq('company_id', companyId)
     .single()
@@ -124,28 +190,17 @@ export async function generateSIEExport(
       .range(from, to)
   )
 
-  // Fetch ALL posted journal entries with lines — paginated (I21): a period
-  // with more vouchers than PostgREST's default page must still export every
-  // #VER/#TRANS.
-  const postedEntries = await countedRows<SieEntry>(({ from, to }) => {
-    const entriesQuery = supabase
-      .from('journal_entries')
-      .select('*, lines:journal_entry_lines(*), line_count:journal_entry_lines(count)', { count: 'exact' })
-      .eq('company_id', companyId)
-      .eq('fiscal_period_id', options.fiscal_period_id)
-      .in('status', ['posted', 'reversed'])
-      .order('voucher_series')
-      .order('voucher_number')
-      .order('id')
-
-    return entriesQuery.range(from, to)
-  })
+  // Page only the keys before embedding lines. With a large period the
+  // planner may otherwise aggregate lines for the entire year before it
+  // sorts the vouchers and applies each page's LIMIT.
+  const postedEntries = await readVoucherPages(supabase, companyId, options.fiscal_period_id)
 
   // The opening voucher is represented by #IB. Repeating it in #VER also
   // doubles cash and equity in #UB and after re-import.
   const movements = options.exclude_year_end_closing ? withoutClosings(postedEntries) : postedEntries
-  const entries = movements.filter(entry =>
-    !period.opening_balance_entry_id || entry.id !== period.opening_balance_entry_id)
+  const entries = period.opening_balance_entry_id
+    ? movements.filter(entry => entry.id !== period.opening_balance_entry_id)
+    : movements
 
   // Large embedded relations are independently capped by PostgREST.
   // Compare the embedded count even for balanced entries: the omitted tail
@@ -157,9 +212,9 @@ export async function generateSIEExport(
       throw new Error('SIE-exporten avbröts: verifikationsrader saknas.')
     }
     if (entry.lines.length < expected) {
-      const all = await countedRows<JournalEntryLine>(({ from, to }) =>
+      const all = await countedRows<SieLine & Pick<JournalEntryLine, 'id'>>(({ from, to }) =>
         supabase.from('journal_entry_lines')
-          .select('*, journal_entries!inner(company_id)', { count: 'exact' })
+          .select(`id,${lineFields},journal_entries!inner(company_id)`, { count: 'exact' })
           .eq('journal_entries.company_id', companyId).eq('journal_entry_id', entry.id)
           .order('sort_order').order('id').range(from, to))
       if (all.length !== expected) {
@@ -220,18 +275,21 @@ export async function generateSIEExport(
   const usedCostCenters = new Set<string>()
   const usedProjects = new Set<string>()
   const usedAccounts = new Set<string>()
+  const movementBalances = new Map<string, number>()
 
   // Non-standard dimensions preserved from imports (line.dimensions jsonb):
   // declare their #DIM and #OBJEKT records too so the round-trip
   // import → export → re-import keeps all dimension metadata (I22).
   const extraDimObjects = new Map<string, Set<string>>()
   for (const entry of entries) {
-    for (const line of (entry.lines as JournalEntryLine[]) || []) {
+    for (const line of entry.lines) {
       usedAccounts.add(line.account_number)
+      const current = movementBalances.get(line.account_number) ?? 0
+      const netAmount = Number(line.debit_amount) - Number(line.credit_amount)
+      movementBalances.set(line.account_number, roundOre(current + netAmount))
       if (line.cost_center) usedCostCenters.add(line.cost_center)
       if (line.project) usedProjects.add(line.project)
-      const dims = (line as JournalEntryLine & { dimensions?: Record<string, string> | null })
-        .dimensions
+      const dims = line.dimensions
       if (!dims) continue
       for (const [dim, code] of Object.entries(dims)) {
         if (dim === '1' || dim === '6') continue
@@ -284,6 +342,16 @@ export async function generateSIEExport(
       period_start: period.period_start,
       opening_balance_entry_id: period.opening_balance_entry_id ?? null,
       require_complete: true,
+    }).catch(async (readError: unknown) => {
+      // A changed page count can interrupt the opening-balance scan
+      // before the final audit check. Return the usual retryable conflict
+      // only when the change check confirms it. Preserve other read errors.
+      try {
+        await verifyExportReads(supabase, companyId, period.period_end, since)
+      } catch (verificationError) {
+        if (verificationError instanceof SieExportConflict) throw verificationError
+      }
+      throw readError
     }),
     prevPeriod ? supabase.rpc('sie_comparative_result', {
       p_company_id: companyId,
@@ -368,8 +436,7 @@ export async function generateSIEExport(
   }
 
   // === Journal entries (VER + TRANS) ===
-  for (const entry of (entries as JournalEntry[]) || []) {
-    const entryLines = (entry.lines as JournalEntryLine[]) || []
+  for (const entry of entries) {
     const entryDate = dateStringToSIE(entry.entry_date)
     const series = entry.voucher_series || 'A'
     const description = escapeQuotes(entry.description)
@@ -377,7 +444,7 @@ export async function generateSIEExport(
     lines.push(`#VER "${series}" ${entry.voucher_number} ${entryDate} "${description}"`)
     lines.push('{')
 
-    for (const line of entryLines) {
+    for (const line of entry.lines) {
       const amount =
         line.debit_amount > 0
           ? line.debit_amount
@@ -398,7 +465,7 @@ export async function generateSIEExport(
       if (line.project) {
         dimParts.push(`6 "${escapeQuotes(line.project)}"`)
       }
-      const extraDims = (line as JournalEntryLine & { dimensions?: Record<string, string> | null }).dimensions
+      const extraDims = line.dimensions
       if (extraDims) {
         for (const [dim, code] of Object.entries(extraDims)) {
           if (dim === '1' || dim === '6') continue // already covered by columns
@@ -416,9 +483,6 @@ export async function generateSIEExport(
   }
 
   // === Closing balances (UB for balance sheet, RES for income statement) ===
-  // Movement balances from journal entries
-  const movementBalances = calculateBalances(entries as JournalEntry[])
-
   // Merge all accounts that have either IB or movements
   const allAccountNumbers = new Set([
     ...openingBalancesByAccount.keys(),
@@ -542,24 +606,4 @@ function formatAmount(amount: number): string {
  */
 function escapeQuotes(str: string): string {
   return str.replace(/"/g, '\\"')
-}
-
-/**
- * Calculate net balances per account from journal entries
- */
-function calculateBalances(
-  entries: JournalEntry[]
-): Map<string, number> {
-  const balances = new Map<string, number>()
-
-  for (const entry of entries || []) {
-    const lines = (entry.lines as JournalEntryLine[]) || []
-    for (const line of lines) {
-      const current = balances.get(line.account_number) || 0
-      const netAmount = (Number(line.debit_amount) || 0) - (Number(line.credit_amount) || 0)
-      balances.set(line.account_number, roundOre(current + netAmount))
-    }
-  }
-
-  return balances
 }

@@ -99,6 +99,7 @@ function YearEndWizard() {
   const [step, setStep] = useState<Step>('preflight')
   const [report, setReport] = useState<BokslutReadinessReport | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
+  const [reportRefresh, setReportRefresh] = useState(0)
   const [reportError, setReportError] = useState<string | null>(null)
   const [preview, setPreview] = useState<YearEndPreview | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
@@ -239,7 +240,7 @@ function YearEndWizard() {
       setReportLoading(true)
       setReportError(null)
       setReport(null)
-      fetch(`/api/bookkeeping/fiscal-periods/${selectedPeriodId}/bokslut-readiness${companySuffix}`)
+      fetch(`/api/bookkeeping/fiscal-periods/${selectedPeriodId}/bokslut-readiness${companySuffix}`, { cache: 'no-store' })
         .then(async (res) => {
           const body = await res.json()
           if (cancelled) return
@@ -264,7 +265,7 @@ function YearEndWizard() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [selectedPeriodId, companySuffix, periods])
+  }, [selectedPeriodId, companySuffix, periods, reportRefresh])
 
   // ---- Step navigation ----
   const goToPreview = useCallback(async () => {
@@ -566,6 +567,12 @@ function YearEndWizard() {
       {showWizard && step === 'preflight' && (
         <PreflightStep
           report={report}
+          companyId={companyId}
+          onRefresh={() => {
+            setPreview(null)
+            setReportLoading(true)
+            setReportRefresh(value => value + 1)
+          }}
           isLoading={reportLoading}
           error={reportError}
           onContinue={() => setStep('accruals')}

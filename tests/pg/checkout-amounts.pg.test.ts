@@ -66,7 +66,7 @@ async function reserve(options: { legacy?: boolean; inclusive?: boolean; trialDa
       ['evt_' + randomUUID(), type, checkout ? sessionId : null, paymentIntentId,
         type.startsWith('refund.') ? 're_' + randomUUID() : null, checkout ? 'paid' : 'succeeded', gross, refunded, currency]))
   }
-  return { settle, state, apply, companyId }
+  return { settle, state, apply, companyId, sessionId, customerId }
 }
 
 describe('Å1 / KÖP-6 settlement against the reserved offer', () => {
@@ -105,6 +105,27 @@ describe('Å1 / KÖP-6 settlement against the reserved offer', () => {
     await expect(returning.settle(trial)).rejects.toThrow('CHECKOUT_AMOUNT_MISMATCH')
     await returning.settle(paid)
     expect(await returning.state()).toMatchObject({ total: 311875, subscriptions: 1 })
+  })
+
+  it.each([
+    ['paid', null, null, null, null],
+    ['paid', 249500, null, null, 'sek'],
+    ['paid', null, 62375, 311875, 'sek'],
+    ['paid', 249500, 62375, null, 'sek'],
+    ['paid', 249500, null, 311875, 'sek'],
+    ['paid', 249500, 62375, 311875, null],
+    ['no_payment_required', null, null, null, 'sek'],
+    ['no_payment_required', 249500, 0, 249500, 'sek'],
+  ] as const)('Å1 holds incomplete or inconsistent legacy settlement %# until a verified payment', async (status, net, tax, total, currency) => {
+    const c = await reserve({ legacy: true })
+    const before = await c.state()
+    await expect(withServiceRole(client => client.query(
+      'select stripe_finalize_checkout_v2($1,$2,$3,null,$4,$5,$6,$7,$8,null)',
+      ['evt_' + randomUUID(), c.sessionId, c.customerId, status, net, tax, total, currency],
+    ))).rejects.toThrow('CHECKOUT_AMOUNT_MISMATCH')
+    expect(await c.state()).toEqual(before)
+    await c.settle(paid)
+    expect(await c.state()).toMatchObject({ status: 'completed', total: paid.total, purchases: 1 })
   })
 
   it('keeps in-flight legacy sessions eligible without inventing their trial or discount terms', async () => {

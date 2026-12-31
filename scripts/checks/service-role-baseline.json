@@ -47,6 +47,7 @@
     "app/api/bookkeeping/fiscal-periods/[id]/inventory/route.ts",
     "app/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/[reconciliationId]/evidence/route.ts",
     "app/api/bookkeeping/fiscal-periods/[id]/manual-cash-reconciliation/route.ts",
+    "app/api/bookkeeping/fiscal-periods/[id]/prior-result/route.ts",
     "app/api/bookkeeping/fiscal-periods/[id]/year-end/route.ts",
     "app/api/bookkeeping/fiscal-periods/[id]/year-end/runs/[runId]/acknowledge/route.ts",
     "app/api/bookkeeping/fiscal-periods/[id]/year-end/runs/route.ts",

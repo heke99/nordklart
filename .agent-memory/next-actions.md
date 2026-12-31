@@ -1,5 +1,213 @@
 # Nästa exakta åtgärder
 
+## 2026-12-31 — omprov till och med b0974a12
+
+Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 3cf51707
+
+Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 112240a8
+
+Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med de2563d1
+
+Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 8cf7a980
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med b355579d
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 866be068
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 91f5a752
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med 912b6398
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med f18b9280
+
+Se docs/audits/system/slutprov.md för två öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 behöver kortare tid vid 250 samtidiga kundlistor. Kontrollera extern webbläsare och export före kapacitetsbeslut.
+
+## 2026-12-31 — omprov till och med cfa8d8ed
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
+## 2026-12-31 — omprov till och med c373aea6
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
+## 2026-12-31 — omprov till och med 5c9bb550
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
+## 2026-12-31 — omprov till och med dccb8e44
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
+## 2026-12-31 — omprov till och med 527007cf
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. F17 och F70 behöver kortare listtider med 250 användare och kontroll med extern webbläsare.
+
+## 2026-12-31 — omprov till och med 77d7f64e
+
+Se docs/audits/system/slutprov.md för tre öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 43be228f
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 23a0befc
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med dca858c7
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 12bae3a2
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med a3a063f2
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med b3d1c54b
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 011abc4a
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 5fe99fdb
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 086030c9
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 6e905150
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 172d97cc
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med f72ef920
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 890acdcd
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 2ba9cdd5
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 3b10348d
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 0dd7faf4
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med a018daff
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 868950e9
+
+Se docs/audits/system/slutprov.md för fyra öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med d2ee5d80
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 5346da57
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 65140b67
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med f0b0481f
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med ee177081
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med b96b33d3
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 9374f1c4
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med aacfdac3
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 752635dd
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 6fa9039a
+
+Se docs/audits/system/slutprov.md för sex öppna fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med ee545363
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med f76aef5c
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med b81599be
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med c893be7e
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 2b4e90ae
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 49424151
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-31 — omprov till och med 45c7ebc0
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
+## 2026-12-30 — omprov till och med ac5e1a4d
+
+Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.
+
 ## 2026-12-30 — omprov till och med 6a1dd735
 
 Se docs/audits/system/slutprov.md för sju öppna fynd och externa kontroller. Stäm av Å1 och KÖP-6 med separat testkonto. Kontrollera Å3 och Å4 mot företagsunderlag och F09 med separat lastgenerator. Mät F17 och F70 i driftslik testmiljö med läsningar och skrivningar.

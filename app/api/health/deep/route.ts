@@ -70,7 +70,10 @@ export async function GET(request: Request) {
       { status: 503 },
     )
   }
-  const db = createSupabaseClient(url, key, { auth: { persistSession: false } })
+  // A monitoring client must not keep a refresh interval alive after the probe.
+  const db = createSupabaseClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  })
 
   const checks: Record<string, CheckOutcome> = {}
 

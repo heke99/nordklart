@@ -18,8 +18,11 @@ function fixture(source: string, locked = false) {
       fetch: async (input, init) => {
         const url = new URL(String(input))
         const table = url.pathname.split('/').at(-1)
-        if (table === 'fiscal_periods') return Response.json([{ id: 'period', ledger_locked: true }])
+        if (table === 'fiscal_periods') return Response.json([{ id: 'period', ledger_locked: true, period_start: '2025-01-01', period_end: '2025-12-31' }])
         if (table === 'annual_report_projects') return Response.json([{ annual_report_locked: locked }])
+        if (table === 'arsredovisning_narrative_confirmations') {
+          return new Response(null, { status: init?.method === 'HEAD' ? 200 : 201, headers: { 'content-range': '*/0' } })
+        }
         if (table !== 'arsredovisning_narratives') throw new Error('Unexpected request')
         const write = init?.method === 'POST'
         if (write) {
@@ -65,4 +68,26 @@ it('Å4 rejects non-boolean liquidation answers and changes to a locked report',
   const locked = fixture('one_time_purchase', true)
   expect((await locked.call({ in_liquidation: false })).status).toBe(422)
   expect(locked.writes).toEqual([])
+})
+
+it.each(['one_time_purchase', 'feature_entitlement'])('Å4 clears stale parent details on no for %s', async source => {
+  const { call, writes } = fixture(source)
+  const details = {
+    parent_company_name: 'Holding AB', parent_company_org_number: '556855-4884', parent_company_city: 'Lund',
+  }
+  const empty = { parent_company_name: null, parent_company_org_number: null, parent_company_city: null }
+  for (const hasConsolidatingParent of [true, false]) {
+    const framework_assessment = {
+      periodStart: '2025-01-01', periodEnd: '2025-12-31', groupRole: 'subsidiary', hasConsolidatingParent,
+    }
+    const response = await call({ report_framework: 'k2', framework_assessment, ...details })
+    expect(response.status).toBe(200)
+    expect(writes.at(-1)).toMatchObject({ framework_assessment, ...(hasConsolidatingParent ? details : empty) })
+  }
+  await call({ description: 'Ny text' })
+  for (const key of ['framework_assessment', ...Object.keys(details)]) {
+    expect(writes.at(-1)).not.toHaveProperty(key)
+  }
+  await call({ ...details })
+  expect((await (await call()).json()).data).toMatchObject(empty)
 })

@@ -34,9 +34,10 @@ it('X3 checks the asset group, not only total assets, including a missing regist
     assets: [{ category: 'computer', acquisition_cost: 60000, acquisition_date: '2025-01-01',
       useful_life_months: 60, salvage_value: 0, disposed_at: null }],
   })!
-  expect(assetProblems(report(), [note])[0].message).toContain('48 041 kr')
+  expect(assetProblems(report(), [note])[0].message).toContain('48 041,07 kr')
   expect(assetProblems(report('1210', 48041), [note])).toHaveLength(2)
-  const valid = report('1250', 48041)
+  expect(assetProblems(report('1250', 48041), [note])[0].message).toContain('Differens 0,07 kr')
+  const valid = report('1250', 48041.07)
   expect(assetProblems(valid, [note])).toEqual([])
   expect(assetProblems(valid, [])[0].code).toBe('K2_ASSET_BALANCE_MISMATCH')
   expect(assetProblems(valid, [{ ...note, body: 'Fel belopp' }])[0].code).toBe('K2_ASSET_SOURCE')
@@ -57,6 +58,38 @@ it('X4 catches a jointly falsified total and row as well as a missing or changed
   expect(columnProblems(correct, 'previous', overview.year, overview).map(e => e.code)).toContain('K2_SUM_MISMATCH')
   correct.rr.Nettoomsattning.previous = null
   expect(columnProblems(correct, 'previous', overview.year, overview)[0].code).toBe('K2_MISSING_AMOUNTS')
+})
+
+it('Å4 reconciles the opening and closing asset note before rounding, without inventing precision for printed years', () => {
+  const year = (cost: number) => ({
+    full: [row('1220', cost, 0), row('1930', 25000 - cost, 0), row('2081', 0, 25000)], preClosing: [],
+  })
+  const note = buildAnlaggningstillgangarNote({
+    noteNumber: 2, periodStart: '2024-07-01', periodEnd: '2025-06-30',
+    assets: [10000.40, 1000.40].map((cost, index) => ({
+      category: 'equipment', acquisition_date: index ? '2024-07-01' : '2024-01-01',
+      acquisition_cost: cost, useful_life_months: 60, salvage_value: 0, disposed_at: null,
+      postedDepreciation: { opening: 0, current: 0 },
+    })),
+  })!
+  const body = note.body.replace(/\s+/g, ' ')
+  expect.soft(body).toContain('Ingående anskaffningsvärde: 10 000 kr')
+  expect.soft(body).toContain('Årets inköp: 1 000 kr')
+  expect.soft(body).toContain('Avrundningsdifferens: 1 kr')
+  expect.soft(body).toContain('Utgående redovisat värde: 11 001 kr')
+  const exact = buildK2FormalReportModel(year(11000.80), year(10000.40))
+  expect(assetProblems(exact, [note])).toEqual([])
+  const wrongYear = buildK2FormalReportModel(year(10000.41), null)
+  const both = applyVerifiedComparativeSnapshot(buildK2FormalReportModel(year(11000.81), null), wrongYear)
+  const problems = assetProblems(both, [note])
+  expect.soft(problems).toHaveLength(2)
+  expect.soft(problems.map(p => p.message)).toEqual([
+    expect.stringMatching(/utgående.*0,01 kr/), expect.stringMatching(/ingående.*0,01 kr/),
+  ])
+  expect.soft(assetProblems(applyVerifiedComparativeSnapshot(exact, wrongYear), [note])).toHaveLength(1)
+  const printed = { ...wrongYear, assetBasis: undefined }
+  const replaced = applyVerifiedComparativeSnapshot(exact, printed)
+  expect(assetProblems(replaced, [note])).toEqual([])
 })
 
 it('Å4 validates prior equity ratio including untaxed reserves and a zero denominator', () => {
@@ -125,10 +158,12 @@ it('Å4 distinguishes the new mapping and reads historical negative half-kronor 
   })
   expect(prior.result_after_financial).toBe(-120.5)
   const current = report()
-  expect(current.mappingVersion).toBe('k2-bas-2026-v2')
-  const historical = { ...report(), mappingVersion: 'k2-bas-2026-v1' as const }
-  expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
-  expect(historical.mappingVersion).toBe('k2-bas-2026-v1')
+  expect(current.mappingVersion).toBe('k2-bas-2026-v3')
+  for (const mappingVersion of ['k2-bas-2026-v1', 'k2-bas-2026-v2'] as const) {
+    const historical = { ...report(), mappingVersion }
+    expect(applyVerifiedComparativeSnapshot(current, historical).mappingVersion).toBe(current.mappingVersion)
+    expect(historical.mappingVersion).toBe(mappingVersion)
+  }
 })
 
 it('Å4 rejects blank or visually duplicate period labels in saved comparisons', () => {

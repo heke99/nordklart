@@ -1,10 +1,13 @@
 import 'server-only'
+import { withReadDeadline } from '@/lib/http/read-deadline'
+import { TimeoutError } from '@/lib/http/fetch-with-timeout'
 import { createLogger } from '@/lib/logger'
 import { planMoney, planIntervalSuffix } from './price-display'
 
 import { createServiceClient } from '@/lib/supabase/server'
 
 const log = createLogger('pricing')
+const PRICE_READ_MS = 3000
 
 /**
  * public_price_plans_v is security_invoker and granted to service_role only
@@ -73,19 +76,24 @@ function normalizePlan(row: Record<string, unknown>): PublicPricePlan | null {
 let pendingCatalogue: Promise<PublicPricePlan[]> | undefined
 
 export function listPublicPricePlans(): Promise<PublicPricePlan[]> {
-  pendingCatalogue ??= readPublicCatalogue().finally(() => {
+  pendingCatalogue ??= withReadDeadline(PRICE_READ_MS, readPublicCatalogue).catch(error => {
+    if (!(error instanceof TimeoutError)) throw error
+    log.error('public catalogue timed out')
+    return []
+  }).finally(() => {
     pendingCatalogue = undefined
   })
   return pendingCatalogue
 }
 
-async function readPublicCatalogue(): Promise<PublicPricePlan[]> {
+async function readPublicCatalogue(signal: AbortSignal): Promise<PublicPricePlan[]> {
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('public_price_plans_v')
     .select('*')
     .order('audience_type', { ascending: true })
     .order('public_sort_order', { ascending: true })
+    .abortSignal(signal)
 
   if (error) {
     log.error('public plans unavailable', { code: error.code, message: error.message })
@@ -101,11 +109,22 @@ export type PublicPricePlanLookup =
 
 /** One public plan version by id (registration page); null when not public. */
 export async function getPublicPricePlan(planVersionId: string): Promise<PublicPricePlanLookup> {
+  try {
+    return await withReadDeadline(PRICE_READ_MS, signal => readSelectedPlan(planVersionId, signal))
+  } catch (error) {
+    if (!(error instanceof TimeoutError)) throw error
+    log.error('public plan timed out')
+    return { ok: false }
+  }
+}
+
+async function readSelectedPlan(planVersionId: string, signal: AbortSignal): Promise<PublicPricePlanLookup> {
   const supabase = createServiceClient()
   const { data, error } = await supabase
     .from('public_price_plans_v')
     .select('*')
     .eq('plan_version_id', planVersionId)
+    .abortSignal(signal)
     .maybeSingle()
 
   if (error) {

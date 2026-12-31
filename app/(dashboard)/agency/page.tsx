@@ -1,4 +1,6 @@
 import { agencyBatches, mergeAgencyClients } from '@/lib/agency/batches'
+import { agencyMemberships } from '@/lib/agency/memberships'
+import { AgencyUnavailable } from '@/components/agency/AgencyUnavailable'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { dashboardSession } from '@/lib/supabase/dashboard-session'
@@ -15,7 +17,7 @@ export const dynamic = 'force-dynamic'
 
 async function countOrThrow(query: PromiseLike<{ count: number | null; error: unknown }>) {
   const { count, error } = await query
-  if (error || count === null) throw new Error('Byråns statistik kunde inte läsas.')
+  if (error || count == null || !Number.isSafeInteger(count) || count < 0) throw new Error('Byråns statistik kunde inte läsas.')
   return count
 }
 
@@ -24,11 +26,9 @@ export default async function AgencyPage() {
   if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
 
-  const memberships = await countedRows(({ from, to }) =>
-    supabase.from('agency_members')
-      .select('agency_id, role', { count: 'exact' })
-      .eq('user_id', user.id).eq('status', 'active')
-      .order('agency_id').range(from, to), row => row.agency_id)
+  const memberships = await agencyMemberships(supabase, user.id)
+  if (memberships === null) return <AgencyUnavailable />
+  if (!memberships.length) redirect('/app')
   const agencyIds = memberships.map((m) => m.agency_id)
   const groups = await agencyBatches(agencyIds, ids => Promise.all([
     countOrThrow(supabase.from('agency_clients').select('*', { count: 'exact', head: true }).in('agency_id', ids).neq('status', 'ended')),
@@ -42,6 +42,17 @@ export default async function AgencyPage() {
         .order('company_name').order('agency_id').order('company_id').range(from, to),
       row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
   ]))
+  // The active links and paginated overview are independent reads. Check
+  // each batch before ranking so opposing discrepancies cannot cancel out.
+  // The directory can still show individually confirmed clients.
+  if (groups.some(([all, active, , , overview]) => active > all || active !== overview.length)) {
+    return (
+      <div className="space-y-4 text-center">
+        <AgencyUnavailable clients />
+        <Button asChild variant="secondary"><Link href="/agency/clients">Öppna kundlistan</Link></Button>
+      </div>
+    )
+  }
   const total = (column: 0 | 1 | 2 | 3) => groups.reduce((sum, group) => sum + group[column], 0)
   const clientCount = total(0)
   const activeClientCount = total(1)

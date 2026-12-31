@@ -80,13 +80,15 @@ describe('Stripe Checkout form', () => {
     try {
       vi.setSystemTime(now * 1000)
       await createStripeCheckoutSession({
-        customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+        customerId: 'cus_test', priceId: 'price_test', mode: 'subscription', currency: 'SEK',
         successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
         clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
         addonPeriodEnd: left == null ? undefined : (now + left) * 1000,
       })
       const form = new URLSearchParams(String(request.mock.calls[0][1].body))
       expect(form.get('expires_at')).toBe(expected == null ? null : String(now + expected))
+      expect(form.get('currency')).toBe('sek')
+      expect(form.get('adaptive_pricing[enabled]')).toBe('false')
     } finally {
       vi.useRealTimers()
     }
@@ -99,7 +101,7 @@ describe('Stripe Checkout form', () => {
     const request = vi.fn(async () => Response.json({ id: 'cs_test' }))
     vi.stubGlobal('fetch', request)
     await expect(createStripeCheckoutSession({
-      customerId: 'cus_test', priceId: 'price_test', mode: 'subscription',
+      customerId: 'cus_test', priceId: 'price_test', mode: 'subscription', currency: 'SEK',
       successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
       clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'addon' },
       addonPeriodEnd: Date.now() + left,
@@ -114,14 +116,33 @@ describe('Stripe Checkout form', () => {
     const request = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ id: 'cs_test' }))
     vi.stubGlobal('fetch', request)
     await createStripeCheckoutSession({
-      customerId: 'cus_test', priceId: 'price_test', mode,
+      customerId: 'cus_test', priceId: 'price_test', mode, currency: 'EUR',
       successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
       clientReferenceId: 'reference', metadata: { plan: 'test' }, trialPeriodDays: 14,
     })
     const form = new URLSearchParams(String(request.mock.calls[0][1].body))
+    expect(form.get('currency')).toBe('eur')
+    expect(form.get('adaptive_pricing[enabled]')).toBe('false')
     expect(form.get('automatic_tax[enabled]')).toBe('true')
     expect(form.has('subscription_data[automatic_tax][enabled]')).toBe(false)
     expect(form.get('subscription_data[trial_period_days]')).toBe(mode === 'subscription' ? '14' : null)
     expect(form.get('subscription_data[metadata][plan]')).toBe(mode === 'subscription' ? 'test' : null)
   })
+
+  it.each([{ currency: 'eur' }, { currency: 'sek', adaptive_pricing: { enabled: true } }])(
+    'Å1 withholds a new link that can show a different currency %#', async mismatch => {
+      vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fixture')
+      vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+      vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
+      const request = vi.fn(async () => Response.json({
+        id: 'cs_test', url: 'https://stripe.test/session', status: 'open', payment_status: 'unpaid', ...mismatch,
+      }))
+      vi.stubGlobal('fetch', request)
+      await expect(createStripeCheckoutSession({
+        customerId: 'cus_test', priceId: 'price_test', mode: 'payment', currency: 'SEK',
+        successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+        clientReferenceId: 'reference', metadata: { nordklart_checkout_kind: 'one_time' },
+      })).rejects.toMatchObject({ status: 502, code: 'checkout_currency_mismatch' })
+      expect(request).toHaveBeenCalledOnce()
+    })
 })

@@ -34,7 +34,7 @@ interface DashboardContentProps {
     dataErrors?: { result?: string; invoices?: string; bank?: string }
     unpaidInvoicesCount: number
     unpaidInvoicesTotal: number
-    unpaidVatTotal: number
+    overdueInvoicesTotal: number
     overdueInvoicesCount: number
     bankBalance: number | null
     /** Balance freshness (R19). */
@@ -100,7 +100,7 @@ export default function DashboardContent({
       return {
         href: '/invoices?status=unpaid',
         title: 'Förfallna fakturor',
-        body: `${summary.overdueInvoicesCount} st · ${formatCurrency(summary.unpaidInvoicesTotal)}`,
+        body: `${summary.overdueInvoicesCount} st · ${formatCurrency(summary.overdueInvoicesTotal)}`,
         cta: 'Gå till fakturor',
         tone: 'destructive' as const,
         icon: Receipt,
@@ -286,6 +286,10 @@ export default function DashboardContent({
                 {summary.bankBalanceStale && summary.bankBalanceAsOf ? (
                   <p className="text-xs text-warning-foreground mt-1">
                     Cachelagrat saldo från {new Date(summary.bankBalanceAsOf).toLocaleDateString('sv-SE')} — synka banken för aktuellt saldo
+                  </p>
+                ) : !summary.bankBalanceAsOf ? (
+                  <p className="text-xs text-warning-foreground mt-1">
+                    Saldots uppdateringstid saknas. Synka banken för aktuellt saldo.
                   </p>
                 ) : null}
               </CardContent>

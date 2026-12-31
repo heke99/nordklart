@@ -1,6 +1,5 @@
-import type { getOpeningBalances } from './opening-balances'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { generateTrialBalance } from './trial-balance'
+import { checkedKpiPeriod, generateTrialBalance, type ResultKpiContext } from './trial-balance'
 import type {
   ResultatrapportReport,
   ResultatrapportRow,
@@ -17,13 +16,7 @@ const CLASS_LABELS: Record<number, string> = {
   8: '8 Finansiella poster och bokslutsdispositioner',
 }
 
-// Only used by the dashboard's bounded P&L movement reports. Opening
-// amounts cannot contribute to period_credit - period_debit. Keep the
-// voucher exclusion and fail if the period vanished during the read.
-export const readOpeningForResultKpis: typeof getOpeningBalances = async (_db, _company, period) => {
-  if (!period) throw new Error('Räkenskapsåret kunde inte läsas.')
-  return { balances: new Map(), obEntryId: period.opening_balance_entry_id }
-}
+export { createResultKpiContext } from './trial-balance'
 
 /**
  * Resultatrapport — operational P&L report.
@@ -41,14 +34,14 @@ export async function generateResultatrapport(
   supabase: SupabaseClient,
   companyId: string,
   fiscalPeriodId: string,
-  options?: { fromDate?: string; toDate?: string; readOpening?: typeof getOpeningBalances }
+  options?: { fromDate?: string; toDate?: string; kpi?: ResultKpiContext }
 ): Promise<ResultatrapportReport> {
-  const { data: period } = await supabase
+  const period = options?.kpi ? checkedKpiPeriod(options.kpi, supabase, companyId, fiscalPeriodId) : (await supabase
     .from('fiscal_periods')
     .select('period_start, period_end, previous_period_id')
     .eq('id', fiscalPeriodId)
     .eq('company_id', companyId)
-    .single()
+    .single()).data
 
   if (!period) {
     throw new Error('Fiscal period not found')
@@ -62,7 +55,7 @@ export async function generateResultatrapport(
   // operating result as immediately before the closing entry — mirroring
   // the formal income statement.
   const currentTb = await generateTrialBalance(supabase, companyId, fiscalPeriodId, {
-    ...(options?.readOpening && { readOpening: options.readOpening }),
+    ...(options?.kpi && { kpi: options.kpi }),
     fromDate: options?.fromDate,
     toDate: options?.toDate,
     excludeYearEndClosing: true,
@@ -76,7 +69,7 @@ export async function generateResultatrapport(
   let priorRows: TrialBalanceRow[] = []
   let priorPeriodInfo: { start: string; end: string } | null = null
   const isFullPeriod = !options?.fromDate && !options?.toDate
-  if (isFullPeriod && period.previous_period_id) {
+  if (isFullPeriod && 'previous_period_id' in period && period.previous_period_id) {
     const { data: prior } = await supabase
       .from('fiscal_periods')
       .select('period_start, period_end')

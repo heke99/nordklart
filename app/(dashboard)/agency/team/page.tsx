@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { dashboardSession } from '@/lib/supabase/dashboard-session'
 import { SessionUnavailable } from '@/components/dashboard/SessionUnavailable'
+import { AgencyUnavailable } from '@/components/agency/AgencyUnavailable'
+import { agencyMemberships } from '@/lib/agency/memberships'
 import { AGENCY_ADMIN_ROLES } from '@/lib/agency/commercial'
 import { AGENCY_INVITE_ROLE_LABELS } from '@/lib/email/invite-templates'
 import { InviteStaffDialog } from '@/components/agency/InviteStaffDialog'
@@ -11,11 +13,9 @@ export default async function AgencyTeamPage() {
   const { supabase, user, unavailable } = await dashboardSession()
   if (unavailable) return <SessionUnavailable />
   if (!user) redirect('/login')
-  const { data: memberships, error } = await supabase.from('agency_members')
-    .select('agency_id, role, agencies:agency_id(name)')
-    .eq('user_id', user.id).eq('status', 'active').order('agency_id')
-  if (error) throw new Error('Byråerna kunde inte läsas.')
-  if (!memberships?.length) redirect('/app')
+  const memberships = await agencyMemberships(supabase, user.id)
+  if (memberships === null) return <AgencyUnavailable />
+  if (!memberships.length) redirect('/app')
 
   const staff = await fetchAllRows<{ id: string; agency_id: string; user_id: string; role: string }>(({ from, to }) =>
     supabase.from('agency_members')

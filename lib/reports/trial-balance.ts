@@ -6,6 +6,50 @@ import { YEAR_END_CLOSING_SOURCE_TYPES } from './period-account-nets'
 import { getOpeningBalances } from './opening-balances'
 import type { TrialBalanceRow } from '@/types'
 
+function readChart(supabase: SupabaseClient, companyId: string) {
+  return fetchAllRows<{
+    account_number: string
+    account_name: string
+    account_class: number
+  }>(({ from, to }) =>
+    supabase
+      .from('chart_of_accounts')
+      .select('account_number, account_name, account_class')
+      .eq('company_id', companyId)
+      .order('id', { ascending: true }).range(from, to)
+  )
+}
+
+// Created per render. Both bounded windows use the same opening voucher,
+// dates and account classifications. Empty reports never load the chart.
+export function createResultKpiContext(supabase: SupabaseClient, period: {
+  id: string
+  company_id: string
+  period_start: string
+  period_end: string
+  opening_balance_entry_id: string | null
+}) {
+  let chart: ReturnType<typeof readChart> | undefined
+  return {
+    period,
+    supabase,
+    accounts: () => chart ??= readChart(supabase, period.company_id),
+  }
+}
+
+export type ResultKpiContext = ReturnType<typeof createResultKpiContext>
+
+export function checkedKpiPeriod(
+  kpi: ResultKpiContext, supabase: SupabaseClient, companyId: string, periodId: string,
+) {
+  const { period } = kpi
+  if (kpi.supabase !== supabase || period.company_id !== companyId || period.id !== periodId ||
+    period.opening_balance_entry_id === undefined) {
+    throw new Error('Räkenskapsåret kunde inte läsas.')
+  }
+  return period
+}
+
 /**
  * Generate trial balance (Saldobalans) for a fiscal period or a date range
  * inside one.
@@ -28,6 +72,7 @@ export async function generateTrialBalance(
   companyId: string,
   fiscalPeriodId: string,
   options?: {
+    kpi?: ResultKpiContext
     readOpening?: typeof getOpeningBalances
     excludeYearEndClosing?: boolean
     fromDate?: string
@@ -41,17 +86,18 @@ export async function generateTrialBalance(
 }> {
 
   // Fetch period for opening balance computation
-  const { data: period } = await supabase
+  const kpi = options?.kpi
+  const period = kpi ? checkedKpiPeriod(kpi, supabase, companyId, fiscalPeriodId) : (await supabase
     .from('fiscal_periods')
     .select('period_start, period_end, opening_balance_entry_id')
     .eq('id', fiscalPeriodId)
     .eq('company_id', companyId)
-    .single()
+    .single()).data
 
   // ── Opening balances (IB) at period_start ──────────────────────
-  const { balances: openingBalances, obEntryId } = await (options?.readOpening ?? getOpeningBalances)(
-    supabase, companyId, period
-  )
+  const { balances: openingBalances, obEntryId } = kpi
+    ? { balances: new Map<string, { debit: number; credit: number }>(), obEntryId: kpi.period.opening_balance_entry_id }
+    : await (options?.readOpening ?? getOpeningBalances)(supabase, companyId, period)
 
   // Report only. An explicit opening voucher always takes precedence.
   let unclosed = 0
@@ -69,8 +115,11 @@ export async function generateTrialBalance(
   // "opening" of that window must include all activity since the period
   // started. We additively fold those lines into openingBalances so the
   // downstream IB/period split stays correct without changing call sites.
+  // The dashboard's movement-only reader deliberately omits opening
+  // balances. Fetching earlier months to rebuild them is unnecessary.
   if (
     options?.fromDate &&
+    !kpi &&
     period?.period_start &&
     options.fromDate > period.period_start
   ) {
@@ -182,17 +231,7 @@ export async function generateTrialBalance(
   }
 
   // Get account names
-  const accounts = await fetchAllRows<{
-    account_number: string
-    account_name: string
-    account_class: number
-  }>(({ from, to }) =>
-    supabase
-      .from('chart_of_accounts')
-      .select('account_number, account_name, account_class')
-      .eq('company_id', companyId)
-      .order('id', { ascending: true }).range(from, to)
-  )
+  const accounts = kpi ? await kpi.accounts() : await readChart(supabase, companyId)
 
   const accountMap = new Map<string, { name: string; class: number }>()
   for (const acc of accounts) {

@@ -1,7 +1,9 @@
 // KÖP-8. Exercise the request, admin decision, schedule payload, invoice
 // ingestion and customer view. No network or provider account is used.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Children, isValidElement, type ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { BillingActions } from '@/components/billing/BillingActions'
 import { POST as requestChange } from '@/app/api/billing/subscription-changes/route'
 import { processSubscriptionChangeRequestAction } from '@/app/(dashboard)/platform/price-plans/actions'
 import { POST as recordEvent } from '@/app/api/stripe/webhook/route'
@@ -12,7 +14,7 @@ vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw Error(dec
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuth: async () => ({ user, supabase: db }) }))
 vi.mock('@/lib/auth/platform', () => ({ requirePlatformAdmin: async () => ({ user, supabase: db }) }))
 vi.mock('@/lib/company/context', () => ({ getActiveCompanyId: async () => 'company' }))
-vi.mock('@/lib/billing/access', () => ({ canManageCompanyBilling: async () => true }))
+vi.mock('@/lib/billing/access', () => ({ canManageCompanyBilling: async () => billingManager }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => db, createServiceClient: () => db }))
 vi.mock('@/lib/billing/stripe', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/billing/stripe')>(),
@@ -37,26 +39,80 @@ const beforeRead = vi.fn<(table: string) => void>()
 let tables: Record<string, Row[]>
 let submitted: URLSearchParams
 let expectedAddonRows: number | undefined
+let checkoutReadError = false
+let eventRead: 'ok' | 'error' | 'missing' = 'ok'
+let invoiceRead: 'ok' | 'error' | 'missing' = 'ok'
+let billingManager = true
+let historyCap = 1000
+let interruptedHistory: 'fiscal_periods' | 'one_time_purchases' | null = null
 const db = {
   auth: { getUser: async () => ({ data: { user } }) },
   from(table: string) {
     beforeRead(table)
     let rows = tables[table] ?? []
-    const result = () => ({ data: rows, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null })
+    let selected = ''
+    const history = table === 'fiscal_periods' || table === 'one_time_purchases'
+    let exact = false
+    let from = 0
+    let to = Number.MAX_SAFE_INTEGER
+    const order: Array<(a: Row, b: Row) => number> = []
+    const result = () => {
+      if (table === 'stripe_invoice_records' && invoiceRead !== 'ok') {
+        return { data: null, error: invoiceRead === 'error' ? { message: 'Unavailable' } : null }
+      }
+      if (table === 'billing_events' && eventRead !== 'ok') {
+        return { data: null, error: eventRead === 'error' ? { message: 'Unavailable' } : null }
+      }
+      if (table === interruptedHistory && from > 0) return { data: null, count: null, error: { message: 'Unavailable' } }
+      const page = history ? rows.slice(from, Math.min(from + historyCap, to + 1)) : rows
+      const data = table === 'one_time_purchases' || table === 'stripe_invoice_records'
+        ? page.map(row => Object.fromEntries(selected.split(',').map(key => [key.trim(), row[key.trim()]])))
+        : page
+      if (history) return { data, count: exact ? rows.length : null, error: null }
+      return { data, count: table === 'company_subscription_items' ? expectedAddonRows ?? rows.length : rows.length, error: null }
+    }
     return {
-      select() { return this }, not() { return this },
-      order(key: string, options: { ascending: boolean }) {
+      select(columns: string, options?: { count?: string }) { selected = columns; exact = options?.count === 'exact'; return this }, not() { return this },
+      order(key: string, options: { ascending: boolean; nullsFirst?: boolean }) {
+        if (table === 'stripe_invoice_records' || history) {
+          // PostgreSQL DESC defaults to NULLS FIRST. Keep each order term
+          // ahead of subsequent terms, as PostgREST does.
+          const nullFirst = options.nullsFirst ?? !options.ascending
+          order.push((a, b) => {
+            if (a[key] === b[key]) return 0
+            if (a[key] == null) return nullFirst ? -1 : 1
+            if (b[key] == null) return nullFirst ? 1 : -1
+            return String(a[key]).localeCompare(String(b[key])) * (options.ascending ? 1 : -1)
+          })
+          rows = [...rows].sort((a, b) => order.reduce((result, compare) => result || compare(a, b), 0))
+        }
         if (key === 'requested_at' && !options.ascending) {
           rows = [...rows].sort((a, b) => Date.parse(String(b[key])) - Date.parse(String(a[key])))
         }
         return this
       },
       limit(n: number) { rows = rows.slice(0, n); return this },
-      lte() { return this }, or() { return this }, update() { return this },
+      range(start: number, end: number) {
+        if (history) { from = start; to = end } else rows = rows.slice(start, end + 1)
+        return this
+      },
+      lte(key: string, value: string) {
+        if (table === 'fiscal_periods') rows = rows.filter(r => String(r[key]) <= value)
+        return this
+      }, or() { return this }, update() { return this },
       insert: async () => ({ error: null }),
-      eq(key: string, value: unknown) { rows = rows.filter(r => r[key] === value); return this },
+      eq(key: string, value: unknown) {
+        if (key !== 'arsredovisning_narratives.company_id') rows = rows.filter(r => r[key] === value)
+        return this
+      },
       in(key: string, values: unknown[]) { rows = rows.filter(r => values.includes(r[key])); return this },
-      maybeSingle: async () => ({ data: rows[0], error: null }),
+      maybeSingle: async () => {
+        if (table !== 'billing_checkout_sessions') return { data: rows[0], error: null }
+        if (checkoutReadError) return { data: null, error: { message: 'Unavailable' } }
+        // The return handler must request the actual payment state from the database.
+        const data = rows[0] && Object.fromEntries(selected.split(',').map(k => [k.trim(), rows[0][k.trim()]]))
+        return { data, error: null }
+      },
       then: (resolve: (v: unknown) => void) => resolve(result()),
     }
   },
@@ -89,10 +145,11 @@ const db = {
       return { throwOnError: async () => ({ data: { applied: true } }) }
     }
     if (name === 'stripe_record_invoice_event_v2') {
+      const invoiceAmount = (minor: unknown) => minor == null ? null : Number(minor) / 100
       tables.stripe_invoice_records.push({
         id: p.p_stripe_invoice_id, company_id: 'company', invoice_date: p.p_invoice_date,
-        status: p.p_invoice_status, currency: 'SEK', amount_excl_vat: Number(p.p_amount_subtotal_minor) / 100,
-        tax_amount: Number(p.p_amount_tax_minor) / 100, amount_incl_vat: Number(p.p_amount_total_minor) / 100,
+        status: p.p_invoice_status, currency: 'SEK', amount_excl_vat: invoiceAmount(p.p_amount_subtotal_minor),
+        tax_amount: invoiceAmount(p.p_amount_tax_minor), amount_incl_vat: invoiceAmount(p.p_amount_total_minor),
       })
       return { throwOnError: async () => ({ error: null }) }
     }
@@ -110,6 +167,12 @@ beforeEach(() => {
   cancellations.length = 0
   cancelReplies.clear()
   expectedAddonRows = undefined
+  checkoutReadError = false
+  eventRead = 'ok'
+  invoiceRead = 'ok'
+  billingManager = true
+  historyCap = 1000
+  interruptedHistory = null
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (new URL(url).pathname === '/v1/prices/new_price') {
       const row = tables.platform_plan_versions[1]
@@ -221,7 +284,183 @@ it.each([
   expect(tables.stripe_invoice_records).toEqual([expect.objectContaining({
     invoice_date: boundary, amount_excl_vat: price / 100, tax_amount: tax / 100, amount_incl_vat: gross / 100,
   })])
-  expect(await customerView()).toContain(`Fakturadatum 2026-07-01 Exkl. moms ${label} kr`)
+  expect(await customerView()).toContain(`Betald · Fakturadatum 2026-07-01 Exkl. moms ${label} kr`)
+})
+
+it.each([
+  ['draft', 'Utkast'], ['open', 'Öppen'], ['paid', 'Betald'], ['void', 'Makulerad'],
+  ['uncollectible', 'Osäker fordran'], [null, 'Status okänd'], ['updated', 'Status okänd'],
+])('Å1 distinguishes stored invoice status %s without changing amounts or following a stale notification', async (status, label) => {
+  tables.stripe_invoice_records = [{
+    id: 'invoice', company_id: 'company', status, invoice_date: boundary, currency: 'SEK',
+    amount_excl_vat: '100.00', tax_amount: '25.00', amount_incl_vat: '125.00',
+  }]
+  tables.billing_events = [{
+    id: 'late', company_id: 'company', event_type: 'stripe.invoice.draft', created_at: boundary,
+    amount_excl_vat: '80.00', currency: 'SEK',
+  }]
+  const text = await customerView()
+  expect(text).toContain(`Fakturor och moms ${label}${status === 'draft' ? '' : ' · Fakturadatum 2026-07-01'} Exkl. moms 100,00 kr · Moms 25,00 kr · Inkl. moms 125,00 kr`)
+  expect(text).toContain('Fakturautkast')
+})
+
+it('Å1 reads the cumulative refund for the linked purchase once, independently of its event history', async () => {
+  tables.one_time_purchases = [{
+    id: 'purchase', company_id: 'company', purchase_type: 'year_end', status: 'paid',
+    paid_at: requestedAt, created_at: requestedAt, price_excl_vat: '792.00', currency: 'SEK',
+    gross_paid_minor: '99000', refunded_minor: '20000',
+    access_starts_at: null, access_expires_at: null, access_revoked_at: null, permanent_access: false,
+  }]
+  tables.billing_events = ['refund.created', 'refund.updated', 'charge.refunded'].map(event_type => ({
+    id: event_type, event_type, company_id: 'company', amount_excl_vat: null, currency: 'SEK', created_at: boundary,
+  }))
+  const text = await customerView()
+  expect(text).toContain('792,00 kr exkl. moms')
+  expect(text).toContain('Debiterat 990,00 kr · Återbetalat −200,00 kr · Efter återbetalning 790,00 kr')
+  expect(text.match(/−200,00 kr/g)).toHaveLength(1)
+  tables.one_time_purchases[0].refunded_minor = 0
+  expect(await customerView()).not.toContain('Efter återbetalning')
+})
+
+function purchaseRecords(newer: number) {
+  const purchase = {
+    company_id: 'company', purchase_type: 'year_end', created_at: requestedAt, paid_at: requestedAt,
+    currency: 'SEK', price_excl_vat: '990.00', gross_paid_minor: 123750, refunded_minor: 0,
+    access_revoked_at: null, access_starts_at: null, access_expires_at: null, permanent_access: false,
+  }
+  tables.one_time_purchases = [
+    { ...purchase, id: '0000', status: 'paid', fiscal_period_id: 'older' },
+    ...Array.from({ length: newer }, (_, index) => ({
+      ...purchase, id: String(index + 1).padStart(4, '0'), status: index === 0 ? 'pending_payment' : 'failed',
+      fiscal_period_id: 'recent', paid_at: null, gross_paid_minor: 0,
+    })),
+  ]
+  tables.fiscal_periods = ['older', 'recent', 'future'].map((id, index) => ({
+    company_id: 'company', id, name: id, arsredovisning_narratives: [],
+    period_start: (2024 + index) + '-01-01', period_end: (2024 + index) + '-12-31',
+  }))
+}
+
+async function purchaseSection(purchase_page?: string) {
+  const page = await BillingPage({ searchParams: Promise.resolve({ purchase_page }) })
+  const actions = Children.toArray(page.props.children).find(child =>
+    isValidElement(child) && child.type === BillingActions)
+  if (!isValidElement<ComponentProps<typeof BillingActions>>(actions)) throw Error('Missing billing actions')
+  const html = renderToStaticMarkup(page).split('Köp och fakturering')[1].split('</section>')[0]
+  return { html, props: actions.props }
+}
+
+it('Å1 keeps a paid year and a pending reservation in checkout even beyond 1,000 newer purchases', async () => {
+  purchaseRecords(1001)
+  const { html, props } = await purchaseSection()
+  expect(props.yearEndUnavailable).toBe(false)
+  expect(props.yearEndPurchasedPeriodIds).toEqual(['older'])
+  expect(props.yearEndReservedPeriodIds).toEqual(['recent'])
+  expect(html.match(/<article/g)).toHaveLength(20)
+  expect(html).toContain('href="/settings/billing?purchase_page=2#kop"')
+  const last = await purchaseSection('51')
+  expect(last.html.match(/<article/g)).toHaveLength(2)
+  expect(last.html).toContain('Väntar på betalning')
+  expect(last.html).toContain('href="/bookkeeping/year-end?period=older&amp;company_id=company"')
+  expect(last.html).toContain('Nyare köp')
+  expect(last.html).not.toContain('Äldre köp')
+})
+
+it('Å1 reads the older fiscal period even when a gateway returns only one row', async () => {
+  purchaseRecords(0)
+  historyCap = 1
+  const { html, props } = await purchaseSection()
+  expect(props.fiscalPeriods.map(period => period.id)).toEqual(['recent', 'older'])
+  expect(html).toContain('2024-01-01 – 2024-12-31')
+  expect(html).toContain('Öppna bokslut 2024')
+})
+
+it.each(['one_time_purchases', 'fiscal_periods'] as const)('Å1 treats a missing second %s page as incomplete', async table => {
+  purchaseRecords(1)
+  historyCap = 1
+  interruptedHistory = table
+  const { html, props } = await purchaseSection()
+  expect(props.yearEndUnavailable).toBe(true)
+  expect(html).toContain('Köphistoriken kunde inte hämtas i sin helhet')
+  expect(html).not.toMatch(/Inga engångsköp ännu|Öppna bokslut/)
+})
+
+async function invoiceSection(invoice_page?: string) {
+  const page = await BillingPage({ searchParams: Promise.resolve({ invoice_page }) })
+  return renderToStaticMarkup(page).split('Fakturor och moms')[1].split('</section>')[0].replace(/\s+/g, ' ')
+}
+
+it.each([
+  { net: null, tax: null, total: 71910, expected: 'Exkl. moms – · Moms – · Inkl. moms 719,10 kr' },
+  { net: 71910, tax: 0, total: 71910, expected: 'Exkl. moms 719,10 kr · Moms 0,00 kr · Inkl. moms 719,10 kr' },
+  { net: 0, tax: 0, total: 0, expected: 'Exkl. moms 0,00 kr · Moms 0,00 kr · Inkl. moms 0,00 kr' },
+  { net: null, tax: null, total: null, expected: 'Exkl. moms – · Moms – · Inkl. moms –' },
+])('Å1 distinguishes unknown invoice amounts from confirmed zero in the customer view %#', async ({ net, tax, total, expected }) => {
+  db.rpc('stripe_record_invoice_event_v2', {
+    p_stripe_invoice_id: 'invoice', p_invoice_status: 'paid', p_invoice_date: boundary,
+    p_amount_subtotal_minor: net, p_amount_tax_minor: tax, p_amount_total_minor: total,
+  })
+  const section = await invoiceSection()
+  expect(section).toContain(expected)
+  expect(section).not.toContain('NaN')
+  if (tax === null) expect(section).not.toContain('0,00 kr')
+})
+
+it('Å1 keeps the newest dated invoice ahead of undated drafts and makes all older rows reachable', async () => {
+  const invoice = {
+    company_id: 'company', currency: 'SEK', created_at: requestedAt, invoice_date: boundary, status: 'paid',
+    amount_excl_vat: 100, tax_amount: 25, amount_incl_vat: 125,
+  }
+  tables.stripe_invoice_records = [
+    ...Array.from({ length: 20 }, (_, i) => ({
+      ...invoice, id: String(i), status: 'draft', invoice_date: null, amount_incl_vat: null,
+    })),
+    { ...invoice, id: 'current', invoice_pdf_url: 'https://example.invalid/current.pdf' },
+    { ...invoice, id: 'other', company_id: 'other', invoice_pdf_url: 'https://example.invalid/other.pdf' },
+  ]
+  const first = await invoiceSection()
+  expect(first).toContain('Betald · Fakturadatum 2026-07-01')
+  expect(first).toContain('https://example.invalid/current.pdf')
+  expect(first).not.toContain('other.pdf')
+  expect(first.match(/Utkast/g)).toHaveLength(19)
+  expect(first).toContain('href="/settings/billing?invoice_page=2#fakturor"')
+  const second = await invoiceSection('2')
+  expect(second.match(/Utkast/g)).toHaveLength(1)
+  expect(second).not.toMatch(/\.pdf|Fakturadatum|Äldre fakturor/)
+  expect(second).toContain('Nyare fakturor')
+  const missing = await invoiceSection('3')
+  expect(missing).not.toContain('Inga fakturor ännu')
+  expect(missing).toContain('Till första sidan')
+})
+
+it('Å1 sorts equal issue dates by record time and id before paging', async () => {
+  tables.stripe_invoice_records = Array.from({ length: 21 }, (_, index) => ({
+    company_id: 'company', id: String(100 + index), currency: 'SEK', invoice_date: boundary,
+    status: 'paid', created_at: index === 0 ? boundary : requestedAt,
+    invoice_pdf_url: 'https://example.invalid/' + index + '.pdf',
+    amount_excl_vat: null, tax_amount: null, amount_incl_vat: null,
+  }))
+  const first = await invoiceSection('-1')
+  expect(first.indexOf('/0.pdf')).toBeLessThan(first.indexOf('/20.pdf'))
+  expect(first).not.toContain('/1.pdf')
+  const next = await invoiceSection('2')
+  expect(next).toContain('/1.pdf')
+  expect(next).not.toMatch(/\/0\.pdf|\/20\.pdf|0,00 kr/)
+})
+
+it.each(['error', 'missing', 'ok'] as const)('Å1 distinguishes missing invoice data from an empty list (%s)', async outcome => {
+  invoiceRead = outcome
+  const section = await invoiceSection()
+  expect(section.includes('Fakturorna kunde inte hämtas')).toBe(outcome !== 'ok')
+  expect(section.includes('Inga fakturor ännu')).toBe(outcome === 'ok')
+})
+
+it('Å1 does not report empty invoice history when the viewer cannot manage billing', async () => {
+  billingManager = false
+  const section = await invoiceSection()
+  expect(section).toContain('behörighet')
+  expect(section).not.toContain('Inga fakturor ännu')
+  expect(beforeRead).not.toHaveBeenCalledWith('stripe_invoice_records')
 })
 
 it.each([
@@ -517,9 +756,17 @@ it('Å1 preserves subscription controls when a legacy agreement has an invalid c
   expect(html).toContain('Begär uppsägning')
 })
 
+it('Å1 keeps registration choices with the provisioned company', async () => {
+  for (const provisioned_company_id of ['other', null, 'company']) {
+    await offerFixture('company_start', 799, 14)
+    tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id, selected_plan_version_id: target }]
+    expect((await customerView()).includes('vid registreringen')).toBe(provisioned_company_id === 'company')
+  }
+})
+
 it('Å1 links blocked offers to support and does not advertise an unavailable checkout for the signup selection', async () => {
   await offerFixture('company_start', 799, 14)
-  tables.signup_drafts = [{ claimed_by_user_id: user.id, selected_plan_version_id: target }]
+  tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id: 'company', selected_plan_version_id: target }]
   tables.platform_plan_versions[1].stripe_price_id = null
   const html = renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({}) }))
   expect(html).toContain('href="mailto:hej@nordklart.se"')
@@ -641,6 +888,42 @@ it('Å1 an expired subscription allows a new base plan without repeating its tri
   expect(html).not.toContain('kostnadsfri provperiod')
 })
 
+it.each([
+  ['addon_ai_automation', 'active', false],
+  ['addon_api_webhooks', 'past_due', false],
+  ['addon_api_webhooks', 'paused', false],
+  ['addon_api_webhooks', 'cancelled', true],
+  ['addon_extra_company_user', 'active', true],
+] as const)('Å1 applies repeat purchase rules to %s with a %s earlier version', async (code, status, available) => {
+  await offerFixture(code, 199, 0, 'active')
+  tables.platform_products[0].product_type = 'addon'
+  tables.company_subscriptions[0].starts_at = '2026-06-01T00:00:00Z'
+  tables.platform_plan_versions.push({ ...tables.platform_plan_versions[1], id: 'previous', status: 'retired' })
+  tables.company_subscription_items = [{ id: 'addon', item_type: 'addon', company_id: 'company', plan_version_id: 'previous',
+    status, quantity: 1, current_period_end: boundary }]
+  const html = await customerView()
+  expect(html.includes('Lägg till tjänst')).toBe(available)
+  if (status === 'paused') {
+    expect(html).toContain('Pausat. Kontakta Nordklart')
+    expect(html).toContain('Aktiva tillägg 0')
+  } else if (status !== 'cancelled') expect(html).toContain('Aktiva tillägg 1 ' + code)
+})
+
+it.each(['active', 'cancelled'])('Å1 recognises the former Bankgiro plan when %s', async status => {
+  await offerFixture('addon_bankgiro_operations', 99, 0, 'active')
+  const { checkFeatureAccess } = await import('@/lib/platform/entitlements')
+  vi.mocked(checkFeatureAccess).mockResolvedValueOnce({ allowed: false, reason: 'missing_entitlement' })
+  tables.platform_products[0].product_type = 'addon'
+  tables.company_subscriptions[0].starts_at = '2026-06-01T00:00:00Z'
+  tables.platform_price_plans.push({ id: 'legacy', name: 'Äldre Bankgiro', code: 'bankgiro_addon_monthly', status: 'archived' })
+  tables.platform_plan_versions.push({ ...tables.platform_plan_versions[1], id: 'previous', plan_id: 'legacy', status: 'retired' })
+  tables.company_subscription_items = [{ id: 'addon', item_type: 'addon', company_id: 'company', plan_version_id: 'previous',
+    status, quantity: 1, current_period_end: boundary }]
+  const html = await customerView()
+  expect(html.includes('Lägg till tjänst')).toBe(status === 'cancelled')
+  if (status === 'active') expect(html).toContain('Aktiva tillägg 1 Äldre Bankgiro')
+})
+
 it('Å1 lists only actual add-ons after a base row and twenty ended agreements', async () => {
   tables.platform_price_plans.push({ id: 'payments', name: 'Bankgiro' })
   tables.platform_plan_versions.push({
@@ -667,20 +950,176 @@ it('Å1 does not claim there are no add-ons when the register is truncated', asy
   expect(html).toContain('Begär uppsägning')
 })
 
-it('Å1 distinguishes a checkout awaiting reconciliation from successful activation, even outside the last twelve events', async () => {
+const checkoutRow = {
+  id: target, company_id: 'company', status: 'open', payment_status: null,
+  gross_paid_minor: 0, refunded_minor: 0, base_replacement_review: false,
+}
+
+async function checkoutReturn(checkout: string, checkout_id: string | undefined) {
+  return renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({ checkout, checkout_id }) }))
+}
+
+it('Å1 prioritizes a checkout awaiting reconciliation even outside the last twelve events', async () => {
   tables.billing_events = Array.from({ length: 14 }, (_, i) => ({
     id: 'event-' + i, company_id: 'company', event_type: 'invoice_paid', created_at: requestedAt,
   }))
-  const returned = async () => renderToStaticMarkup(await BillingPage({
-    searchParams: Promise.resolve({ checkout: 'success' }),
-  }))
+  const returned = () => checkoutReturn('success', target)
   tables.billing_checkout_sessions = [
-    { company_id: 'company', base_replacement_review: false },
+    { ...checkoutRow, status: 'completed', payment_status: 'paid', gross_paid_minor: 100 },
     { company_id: 'other', base_replacement_review: true },
   ]
-  expect(await returned()).toContain('Tjänsten aktiveras')
+  expect(await returned()).toContain('Betalningen är registrerad')
   tables.billing_checkout_sessions.push({ id: 'review', company_id: 'company', base_replacement_review: true })
-  expect(await returned()).not.toContain('Tjänsten aktiveras')
+  expect(await returned()).not.toContain('Betalningen är registrerad')
   expect(await returned()).toContain('Ett abonnemangsköp behöver stämmas av')
   expect(await customerView()).toContain('Kontakta Nordklart innan du betalar igen')
+})
+
+it.each(['success', 'cancelled'])('Å1 shows a checkout return only for the active company (%s)', async checkout => {
+  const returned = (id?: string) => checkoutReturn(checkout, id)
+  tables.billing_checkout_sessions = [{ ...checkoutRow, company_id: 'other' }]
+  for (const id of [undefined, 'invalid', target]) {
+    const html = await returned(id)
+    expect(html).toContain('kunde inte kopplas till det aktiva företaget')
+    expect(html).not.toMatch(/Tjänsten aktiveras|Du lämnade betalningen/)
+  }
+  tables.billing_checkout_sessions[0].company_id = 'company'
+  const html = await returned(target)
+  expect(html).toContain(checkout === 'success' ? 'Vi väntar på besked' : 'Du lämnade betalningen')
+})
+
+for (const checkout of ['success', 'cancelled']) {
+  it.each([
+    ['998.75', '99875', 0, 'Betalningen är registrerad'],
+    [998.75, 99875, 99875, 'Hela beloppet har återbetalats'],
+    [998.75, 99874, 99874, null],
+    ['998.75', 99876, 25, null],
+    ['3118.75', 249500, 0, null],
+    ['125.005', 12501, 0, null],
+    ['not a total', 100, 0, null],
+  ] as const)('Å1 checks returned payments against the original total on ' + checkout + ' (%s, %s, %s)',
+    async (amount_incl_vat, gross_paid_minor, refunded_minor, message) => {
+      tables.billing_checkout_sessions = [{
+        ...checkoutRow, status: 'completed', payment_status: 'paid', amount_incl_vat, gross_paid_minor, refunded_minor,
+      }]
+      const html = await checkoutReturn(checkout, target)
+      expect(html).toContain(message ?? 'Betalningsstatus kunde inte kontrolleras')
+      if (!message) expect(html).not.toMatch(/Betalningen är registrerad|har återbetalats|Du lämnade betalningen/)
+    })
+
+  // Stripe may mark the zero-total first checkout as paid, as in the
+  // signed trial replay in duplicate-checkout-refunds.pg.test.ts.
+  it.each([
+    ['paid', 0, '0', true],
+    ['paid', '0.00', '0', true],
+    ['paid', null, '0', false],
+    ['paid', '', '0', false],
+    ['paid', '0.01', '0', false],
+    ['paid', 0, '1', false],
+    ['no_payment_required', 799, '0', false],
+  ] as const)('Å1 confirms a zero checkout on ' + checkout + ' only with consistent totals (%s, %s, %s)',
+    async (payment_status, amount_incl_vat, gross_paid_minor, confirmed) => {
+      tables.billing_checkout_sessions = [{
+        ...checkoutRow, status: 'completed', payment_status, amount_incl_vat, gross_paid_minor, refunded_minor: '0',
+      }]
+      const html = await checkoutReturn(checkout, target)
+      expect(html.includes('Ingen betalning krävdes i kassan')).toBe(confirmed)
+      expect(html.includes('Betalningsstatus kunde inte kontrolleras')).toBe(!confirmed)
+      expect(html).not.toMatch(/Betalningen är registrerad|Hela beloppet har återbetalats|Du lämnade betalningen/)
+    })
+
+  it.each([
+    ['created', null, 0, 0, 'Vi väntar på besked'],
+    ['open', 'unpaid', 0, 0, 'Vi väntar på besked'],
+    ['completed', 'paid', 100, 0, 'Betalningen är registrerad'],
+    ['completed', 'no_payment_required', 0, 0, 'Ingen betalning krävdes i kassan'],
+    ['completed', 'paid', '100', '100', 'Hela beloppet har återbetalats'],
+    ['completed', 'paid', 100, 99, 'En del av beloppet har återbetalats'],
+    ['expired', null, 0, 0, 'Betalningslänken har löpt ut'],
+    ['failed', 'unpaid', 0, 0, 'Betalningsförsöket misslyckades'],
+    ['failed', 'paid', 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['expired', null, 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'paid', 100, 101, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'paid', 100, null, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', 'no_payment_required', 100, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['completed', null, 0, 0, 'Betalningsstatus kunde inte kontrolleras'],
+    ['unknown', null, 0, 0, 'Betalningsstatus kunde inte kontrolleras'],
+  ] as const)('Å1 uses stored checkout state on ' + checkout + ' (%s, %s, %s, %s)', async (
+    status, payment_status, gross_paid_minor, refunded_minor, message,
+  ) => {
+    tables.billing_checkout_sessions = [{ ...checkoutRow, status, payment_status, gross_paid_minor, refunded_minor }]
+    const html = await checkoutReturn(checkout, target)
+    expect(html).toContain(message)
+    expect(html).not.toMatch(/Tjänsten aktiveras|Du lämnade betalningen|återupptas/)
+  })
+
+  it('Å1 keeps the result uncertain on a lookup error for ' + checkout, async () => {
+    checkoutReadError = true
+    const html = await checkoutReturn(checkout, target)
+    expect(html).toContain('Betalningsstatus kunde inte kontrolleras')
+    expect(html).not.toMatch(/kunde inte kopplas|Tjänsten aktiveras|Du lämnade betalningen/)
+  })
+}
+
+it('Å1 rereads an old cancellation after the same link was used, paid and refunded', async () => {
+  const visit = () => checkoutReturn('cancelled', target)
+  const row: Row = { ...checkoutRow }
+  tables.billing_checkout_sessions = [row]
+  expect(await visit()).toContain('Du lämnade betalningen')
+  row.payment_status = 'unpaid'
+  expect(await visit()).toContain('Vi väntar på besked')
+  Object.assign(row, { status: 'completed', payment_status: 'paid', gross_paid_minor: 100 })
+  expect(await visit()).toContain('Betalningen är registrerad')
+  row.refunded_minor = 100
+  expect(await visit()).toContain('Hela beloppet har återbetalats')
+})
+
+// These are the stored billing_events names, not necessarily the original
+// webhook names. In particular an invoice can remain open after a failed attempt.
+const billingEvent = (event_type: string) => ({
+  id: event_type, company_id: 'company', event_type, created_at: requestedAt, amount_excl_vat: null, currency: 'SEK',
+})
+const eventList = async () => (await customerView()).split('Senaste betalningshändelser')[1]
+
+it.each([
+  ['refund.created', 'Återbetalning skapad'],
+  ['refund.updated', 'Återbetalning uppdaterad'],
+  ['charge.refund.updated', 'Återbetalning uppdaterad'],
+  ['refund.failed', 'Återbetalning misslyckades'],
+  ['charge.refunded', 'Besked om återbetalning'],
+  ['charge.dispute.created', 'Betalningstvist öppnad'],
+  ['charge.dispute.closed', 'Betalningstvist avslutad'],
+  ['checkout.session.completed', 'Kassans status uppdaterad'],
+  ['checkout.session.async_payment_failed', 'Fördröjd betalning misslyckades'],
+  ['checkout.session.async_payment_succeeded', 'Fördröjd betalning bekräftad'],
+  ['stripe.checkout.completed', 'Beställning registrerad'],
+  ['stripe.checkout.expired', 'Betalningslänk utgången'],
+  ['stripe.invoice.paid', 'Faktura betald'],
+  ['stripe.invoice.payment_failed', 'Fakturabetalning misslyckades'],
+  ['stripe.invoice.open', 'Öppen faktura'],
+  ['stripe.subscription.past_due', 'Förfallen abonnemangsbetalning'],
+  ['invoice_paid', 'Faktura betald'],
+  ['unknown', 'Betalningshändelse'],
+])('Å1 shows the stored event %s without inferring another outcome', async (name, expected) => {
+  tables.billing_events = [billingEvent(name)]
+  const list = await eventList()
+  expect(list).toContain(expected)
+  expect(list).not.toMatch(/tvisten vanns|tvisten förlorades|Hela beloppet|Återbetald|Åtkomst återkallad/i)
+  if (name === 'stripe.invoice.open') expect(list).not.toContain('misslyckades')
+})
+
+it.each(['error', 'missing', 'ok'] as const)('Å1 distinguishes unreadable billing history from an empty list (%s)', async outcome => {
+  eventRead = outcome
+  tables.billing_events = [{ ...billingEvent('refund.failed'), company_id: 'other' }]
+  const list = await eventList()
+  expect(list.includes('Betalningshändelserna kunde inte hämtas')).toBe(outcome !== 'ok')
+  expect(list.includes('Inga betalningshändelser ännu')).toBe(outcome === 'ok')
+  expect(list).not.toContain('Återbetalning misslyckades')
+})
+
+it('Å1 labels a stored net amount and leaves events without amounts unpriced', async () => {
+  tables.billing_events = [{ ...billingEvent('stripe.checkout.completed'), amount_excl_vat: 100.02 }, billingEvent('refund.updated')]
+  const list = await eventList()
+  expect(list).toContain('100,02 kr exkl. moms')
+  expect(list).not.toContain('0,00 kr')
 })

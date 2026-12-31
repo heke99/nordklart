@@ -5,7 +5,9 @@ import { AnnualReceipt, type AnnualReceiptDetails } from '@/components/bookkeepi
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
+import { DispositionReview } from '@/components/bookkeeping/year-end/DispositionReview'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
+import { parentDetails } from '@/lib/bokslut/arsredovisning/parent-disclosure'
 import { assessmentForPeriod, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -377,8 +379,10 @@ function AnnualPeriod() {
           body: JSON.stringify({
             description,
             important_events: importantEvents,
-            framework_assessment: assessment,
-            report_framework: chosenFramework,
+            ...((assessment !== savedAssessment || chosenFramework !== data.accounting_framework) && {
+              framework_assessment: assessment,
+              report_framework: chosenFramework,
+            }),
             turnover_comment: turnoverComment.trim() || null,
             events_after_balance_sheet: eventsAfterBalanceSheet,
             report_legal_name: reportLegalName.trim() || null,
@@ -396,9 +400,13 @@ function AnnualPeriod() {
             long_term_debt_over_five_years: longTermDebtParsed,
             securities_pledged: securitiesPledged.trim() || null,
             contingent_liabilities: contingentLiabilities.trim() || null,
-            parent_company_name: parentName.trim() || null,
-            parent_company_org_number: parentOrgNr.trim() || null,
-            parent_company_city: parentCity.trim() || null,
+            ...((parentName !== savedParentName || parentOrgNr !== savedParentOrgNr ||
+              parentCity !== savedParentCity || assessment?.hasConsolidatingParent !== savedAssessment?.hasConsolidatingParent) &&
+              parentDetails(assessment?.hasConsolidatingParent, {
+                parent_company_name: parentName.trim() || null,
+                parent_company_org_number: parentOrgNr.trim() || null,
+                parent_company_city: parentCity.trim() || null,
+              })),
           }),
         },
       )
@@ -453,6 +461,10 @@ function AnnualPeriod() {
     importantEvents,
     turnoverComment,
     assessment,
+    savedAssessment,
+    savedParentName,
+    savedParentOrgNr,
+    savedParentCity,
     chosenFramework,
     eventsAfterBalanceSheet,
     reportLegalName,
@@ -842,6 +854,13 @@ function AnnualPeriod() {
   }, [periodId, companySuffix, refreshAnnualReportState, toast])
 
   const focusIssueAction = useCallback((actionId: string, requiresReopen: boolean) => {
+    if (actionId === 'confirm_overview_history') {
+      const field = document.getElementById('annual-overview-history')
+      const review = field?.closest('details')
+      if (review) review.open = true
+      field?.focus()
+      return
+    }
     const target = requiresReopen || actionId === 'request_reopen'
       ? 'controlled-reopen'
       : actionId === 'manage_signatures'
@@ -1071,7 +1090,8 @@ function AnnualPeriod() {
           )}
           {assessment && chosenFramework && (
             <FrameworkReview framework={chosenFramework} value={assessment} onChange={setAssessment}
-              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior} />
+              hasPrior={hasPrior} hasTwoPrior={hasTwoPrior}
+              overviewYears={data.forvaltningsberattelse.flerarsoversikt.length} />
           )}
           {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1140,15 +1160,12 @@ function AnnualPeriod() {
               placeholder="Exempel: Div3rsa AB"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ar-rd">Resultatdisposition</Label>
-            <Textarea
-              id="ar-rd"
-              value={resultatdisposition}
-              onChange={(e) => setResultatdisposition(e.target.value)}
-              rows={3}
-            />
-          </div>
+          <DispositionReview
+            value={resultatdisposition}
+            onChange={setResultatdisposition}
+            proposal={data.accounting_framework === 'k2' ? data.generated_disposition_text : null}
+            saving={savingNarrative}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="ar-report-date">Årsredovisningens datum</Label>
             <Input id="ar-report-date" type="date" max={stockholmToday()} value={reportDate} onChange={(e) => setReportDate(e.target.value)} className="max-w-[220px]" />
@@ -1271,41 +1288,74 @@ function AnnualPeriod() {
               />
               <p className="text-xs text-muted-foreground">ÅRL 5:15 §. Skriv ”Inga” om förpliktelser saknas.</p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="ar-parent-name">
-                Moderföretag — namn (om koncerntillhörighet)
-              </Label>
-              <Input
-                id="ar-parent-name"
-                value={parentName}
-                onChange={(e) => setParentName(e.target.value)}
-                placeholder="t.ex. AB Koncernholding"
-              />
-              <p className="text-xs text-muted-foreground">
-                BFNAR 2016:10 kap. 19 / BFNAR 2012:1 kap. 8. Lämna tomt om bolaget
-                inte ingår i en koncern — noten utelämnas då.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {assessment && (assessment.groupRole !== 'standalone' || assessment.hasConsolidatingParent ||
+              parentName || parentOrgNr || parentCity) && (
               <div className="space-y-1.5">
-                <Label htmlFor="ar-parent-orgnr">Moderföretagets org.nr</Label>
-                <Input
-                  id="ar-parent-orgnr"
-                  value={parentOrgNr}
-                  onChange={(e) => setParentOrgNr(e.target.value)}
-                  placeholder="556677-8899"
-                />
+                <Label htmlFor="ar-consolidating-parent">
+                  Upprättar något moderföretag koncernredovisning där bolaget ingår som dotterföretag?
+                </Label>
+                <select
+                  id="ar-consolidating-parent"
+                  className="w-full rounded border bg-background p-2"
+                  value={String(assessment.hasConsolidatingParent ?? '')}
+                  onChange={event => {
+                    const answer = event.target.value
+                    setAssessment({ ...assessment, hasConsolidatingParent: answer === '' ? null : answer === 'true' })
+                    if (answer === 'false') {
+                      setParentName('')
+                      setParentOrgNr('')
+                      setParentCity('')
+                    }
+                  }}
+                >
+                  <option value="">Ej angivet</option>
+                  <option value="true">Ja</option>
+                  <option value="false">Nej</option>
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  Vid ja, ange namn, organisationsnummer och säte för det moderföretag som upprättar
+                  koncernredovisning för den minsta koncern där bolaget ingår enligt ÅRL 5 kap. 21 §.
+                  Vid nej rensas uppgifterna. Endast svenska organisationsnummer stöds.
+                  Ange inte personnummer. Om annan identifiering krävs behöver rapporten färdigställas utanför Nordklart.
+                </p>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ar-parent-city">Moderföretagets säte</Label>
-                <Input
-                  id="ar-parent-city"
-                  value={parentCity}
-                  onChange={(e) => setParentCity(e.target.value)}
-                  placeholder="Stockholm"
-                />
-              </div>
-            </div>
+            )}
+            {(assessment?.hasConsolidatingParent || (assessment?.hasConsolidatingParent == null &&
+              Boolean(parentName || parentOrgNr || parentCity))) && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ar-parent-name">
+                    Moderföretagets namn
+                  </Label>
+                  <Input
+                    id="ar-parent-name"
+                    value={parentName}
+                    onChange={(e) => setParentName(e.target.value)}
+                    placeholder="t.ex. AB Koncernholding"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ar-parent-orgnr">Moderföretagets org.nr</Label>
+                    <Input
+                      id="ar-parent-orgnr"
+                      value={parentOrgNr}
+                      onChange={(e) => setParentOrgNr(e.target.value)}
+                      placeholder="NNNNNN-NNNN"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ar-parent-city">Moderföretagets säte</Label>
+                    <Input
+                      id="ar-parent-city"
+                      value={parentCity}
+                      onChange={(e) => setParentCity(e.target.value)}
+                      placeholder="Stockholm"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-2">

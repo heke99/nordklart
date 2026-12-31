@@ -86,6 +86,8 @@ export interface IxbrlSigner {
 }
 
 export interface IxbrlArsredovisningInput {
+  k2Transition?: string | null
+  parentDisclosure?: string | null
   sourceProblems?: Array<{ code: string; message: string }>
   company: {
     name: string
@@ -111,6 +113,8 @@ export interface IxbrlArsredovisningInput {
   rr: ConceptAmounts
   /** BR concept-keyed amounts (risbs posts). */
   br: ConceptAmounts
+  /** Asset balances before whole-SEK rounding, including comparative amounts. */
+  assetBasis?: ConceptAmounts
   /** Computed subtotals/totals from the mapper (same orientation rules). */
   totals: import('./k2-mapper').K2MappingResult['totals']
 

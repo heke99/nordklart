@@ -65,6 +65,27 @@ type StripeEvent = {
   data?: { object?: StripeObject }
 }
 
+// Stripe subtotals precede discounts and can include VAT. Customer credit
+// also affects amount_due. Only use post-discount totals and explicit taxes.
+function invoiceAmounts(object: StripeObject) {
+  const unresolved = () => { throw new Error('STRIPE_INVOICE_AMOUNTS_UNRESOLVED') }
+  const minor = (value: number) => Number.isSafeInteger(value) ? value : unresolved()
+  const total = object.total ?? object.amount_total ?? null
+  const net = object.total_excluding_tax ?? null
+  if (total != null) minor(total)
+  if (net != null) minor(net)
+
+  const reported = [object.tax, object.total_details?.amount_tax]
+  for (const rows of [object.total_taxes, object.total_tax_amounts]) {
+    if (rows?.length) reported.push(rows.reduce((sum, row) => minor(sum + minor(row.amount)), 0))
+  }
+  if (total != null && net != null) reported.push(minor(total - net))
+  const taxes = reported.filter(value => value != null)
+  const tax = taxes[0] ?? null
+  if (taxes.some(value => minor(value) !== tax)) unresolved()
+  return { total, tax, net: net ?? (total != null && tax != null ? minor(total - tax) : null) }
+}
+
 function companyIdFromMetadata(metadata?: Record<string, string | undefined>) {
   const candidate = metadata?.nordklart_company_id || null
   return candidate && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate)
@@ -92,6 +113,11 @@ function isIndividualRefund(type: string) {
 function isSettledCheckout(event: StripeEvent, object: StripeObject) {
   return (event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
     (object.payment_status === 'paid' || object.payment_status === 'no_payment_required')
+}
+
+function automaticTaxFailed(object: StripeObject) {
+  const tax = object.automatic_tax
+  return tax?.enabled && (tax.status === 'failed' || tax.status === 'requires_location_inputs')
 }
 
 async function applyOneTimeLifecycle(
@@ -124,7 +150,9 @@ async function applyOneTimeLifecycle(
     p_dispute_status: event.type.startsWith('charge.dispute.') ? object.status || null : null,
   }).throwOnError()
 
-  const result = data as { applied?: boolean; reason?: string } | null
+  const result = data as {
+    applied?: boolean; reason?: string; gross_paid_minor?: number; refunded_minor?: number
+  } | null
   // A second payment for a period with an existing purchase cannot be
   // attached to the first payment. Retain the failed event for review.
   if (isSettledCheckout(event, object) &&
@@ -133,8 +161,21 @@ async function applyOneTimeLifecycle(
     throw new Error('STRIPE_PAID_CHECKOUT_WITHOUT_PURCHASE')
   }
   if (!isCheckoutEvent && result?.applied === false && result.reason === 'purchase_not_found') {
+    // The RPC only returns both amounts here after it has recorded a credit
+    // against a completed one-time checkout without its own entitlement.
+    // A refund arriving before payment has no such confirmation. Partial,
+    // failed and disputed payments still require reconciliation.
+    const gross = result.gross_paid_minor
+    if (typeof gross === 'number' && Number.isSafeInteger(gross) && gross > 0 && result.refunded_minor === gross) {
+      const chargeRefunded = event.type === 'charge.refunded' && object.status === 'succeeded' &&
+        object.amount === gross && object.amount_refunded === gross
+      const refundSucceeded = ['refund.created', 'refund.updated', 'charge.refund.updated'].includes(event.type) &&
+        object.status === 'succeeded' && typeof object.amount === 'number' &&
+        Number.isSafeInteger(object.amount) && object.amount > 0 && object.amount <= gross
+      if (chargeRefunded || refundSucceeded) return result
+    }
     const charge = event.type === 'charge.refunded' ? object.id : chargeIdFromObject(object)
-    const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge) : null)
+    const invoice = object.invoice || (charge ? await retrieveStripeChargeInvoice(charge, object.payment_intent) : null)
     if (invoice) {
       const { data: record, error } = await service.from('stripe_invoice_records')
         .select('stripe_subscription_id').eq('stripe_invoice_id', invoice).maybeSingle()
@@ -280,42 +321,75 @@ export async function POST(request: Request) {
     if (isSettledCheckout(event, object)) {
       // A reported zero tax can be correct. An explicit calculation failure
       // needs reconciliation before granting access or replacing a plan.
-      if (object.automatic_tax?.enabled && (object.automatic_tax.status === 'failed' ||
-          object.automatic_tax.status === 'requires_location_inputs')) {
+      if (automaticTaxFailed(object)) {
+        throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
+      }
+      // Older checkouts may lack a pre-discount subtotal. They still need
+      // the actual total and tax, including explicit zeroes for a free trial.
+      const tax = object.total_details?.amount_tax
+      const total = object.amount_total
+      if (total == null || tax == null || !Number.isSafeInteger(total) || !Number.isSafeInteger(tax) ||
+          tax < 0 || tax > total || (object.payment_status === 'no_payment_required' && total !== 0) ||
+          typeof object.currency !== 'string' || !/^[a-z]{3}$/i.test(object.currency)) {
         throw new Error('STRIPE_CHECKOUT_TAX_UNRESOLVED')
       }
       const newSubscriptionId = subscriptionIdFromObject(object)
-      const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription' && companyId && newSubscriptionId
+      const isBaseCheckout = object.metadata?.nordklart_checkout_kind === 'subscription'
+      const completedBase = async () => {
+        if (!companyId || !newSubscriptionId || !object.customer) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        const { data, error } = await service.from('billing_checkout_sessions')
+          .select('superseded_stripe_ids,base_replacement_review')
+          .eq('company_id', companyId)
+          .eq('stripe_checkout_session_id', object.id)
+          .eq('stripe_subscription_id', newSubscriptionId)
+          .eq('stripe_customer_id', object.customer)
+          .eq('checkout_kind', 'subscription')
+          .eq('status', 'completed')
+          .maybeSingle()
+        if (error) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        return data
+      }
+      // A delayed paid event can describe a replacement already canceled at
+      // Stripe. Verify it before the RPC retires the existing local base.
+      // After a committed A -> B, still finish A's cancellation even if B
+      // itself was later replaced by C. The stored targets belong to A -> B.
+      const committed = isBaseCheckout ? await completedBase() : null
+      if (isBaseCheckout && !committed) {
+        const current = await retrieveStripeSubscription(newSubscriptionId!).catch(() => null)
+        if (!current || current.id !== newSubscriptionId || current.customer !== object.customer ||
+            (current.status !== 'active' && current.status !== 'trialing')) {
+          throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        }
+      }
       await service.rpc('stripe_finalize_checkout_v2', {
         p_stripe_event_id: event.id,
         p_stripe_checkout_session_id: object.id,
         p_stripe_customer_id: object.customer || null,
-        p_stripe_subscription_id: subscriptionIdFromObject(object),
+        p_stripe_subscription_id: newSubscriptionId,
         p_payment_status: object.payment_status || null,
         // Stripe's subtotal may include tax and precedes discounts. This RPC stores net.
-        p_amount_subtotal_minor: object.amount_total != null && object.total_details?.amount_tax != null
-          ? object.amount_total - object.total_details.amount_tax
-          : object.amount_subtotal ?? null,
-        p_amount_tax_minor: object.total_details?.amount_tax ?? null,
-        p_amount_total_minor: object.amount_total ?? null,
-        p_currency: object.currency || null,
+        p_amount_subtotal_minor: total - tax,
+        p_amount_tax_minor: tax,
+        p_amount_total_minor: total,
+        p_currency: object.currency,
         p_stripe_invoice_id: typeof object.invoice === 'string' ? object.invoice : null,
       }).throwOnError()
       if (isBaseCheckout) {
         // Only cancel subscriptions captured when this specific checkout replaced them.
         // On failure the stored event is retryable with the same cancellation targets.
-        const { data: checkout, error } = await service.from('billing_checkout_sessions')
-          .select('superseded_stripe_ids,base_replacement_review')
-          .eq('company_id', companyId)
-          .eq('stripe_checkout_session_id', object.id)
-          .eq('stripe_subscription_id', newSubscriptionId)
-          .eq('status', 'completed')
-          .maybeSingle()
-        if (error || !checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
+        const checkout = committed ?? await completedBase()
+        if (!checkout) throw new Error('STRIPE_REPLACEMENT_NOT_CONFIRMED')
         if (checkout.base_replacement_review) throw new Error('STRIPE_BASE_REPLACEMENT_REVIEW')
         for (const id of checkout.superseded_stripe_ids ?? []) {
           if (!id || id === newSubscriptionId) continue
-          await cancelStripeSubscription({ subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}` })
+          // A previous DELETE may already have succeeded even if its reply
+          // was lost. Confirm the same subscription on every delivery.
+          const previous = await cancelStripeSubscription({
+            subscriptionId: id, idempotencyKey: `nordklart-supersede-${id}`,
+          }).catch(() => retrieveStripeSubscription(id))
+          if (previous?.id !== id || previous.status !== 'canceled') {
+            throw new Error('STRIPE_CANCELLATION_NOT_CONFIRMED')
+          }
         }
       }
       await applyOneTimeLifecycle(service, event, object)
@@ -341,21 +415,23 @@ export async function POST(request: Request) {
       ignored = lifecycle?.reason === 'subscription_invoice'
     } else if (event.type.startsWith('invoice.') && !invoicePreview) {
       const subscriptionId = subscriptionIdFromObject(object)
-      const taxes = object.total_taxes ?? object.total_tax_amounts
-      const total = object.total ?? object.amount_total
-      // Older invoice snapshots carry a scalar tax. Derive a missing tax
-      // only from the two post-discount totals, never from amount_due.
-      const tax = taxes?.reduce((sum, item) => sum + item.amount, 0) ?? object.total_details?.amount_tax ??
-        object.tax ?? (total != null && object.total_excluding_tax != null ? total - object.total_excluding_tax : null)
+      const { total, tax, net } = invoiceAmounts(object)
+      const paid = object.status === 'paid' || event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded'
+      // Do not let the RPC default a missing currency to SEK. A draft can
+      // still need customer details, but a paid invoice must be reconciled.
+      if ((paid || total != null || tax != null || net != null) &&
+          (typeof object.currency !== 'string' || !/^[a-z]{3}$/i.test(object.currency))) {
+        throw new Error('STRIPE_INVOICE_CURRENCY_UNRESOLVED')
+      }
+      if (paid && automaticTaxFailed(object)) throw new Error('STRIPE_INVOICE_TAX_UNRESOLVED')
       await service.rpc('stripe_record_invoice_event_v2', {
         p_stripe_event_id: event.id,
         p_stripe_invoice_id: object.id,
         p_stripe_customer_id: object.customer || null,
         p_stripe_subscription_id: subscriptionId,
         p_invoice_status: object.status || event.type.replace('invoice.', ''),
-        p_amount_subtotal_minor: object.total_excluding_tax ??
-          (total != null && tax != null ? total - tax : object.subtotal ?? object.amount_subtotal ?? null),
-        p_amount_tax_minor: tax ?? null,
+        p_amount_subtotal_minor: net,
+        p_amount_tax_minor: tax,
         // amount_due may include customer credits and earlier balances.
         p_amount_total_minor: total ?? null,
         p_currency: object.currency || null,

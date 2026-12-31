@@ -161,10 +161,19 @@ export async function hasCompanyFeature(
 export async function listCompanyFeatureAccess(
   supabase: SupabaseClient,
   companyId: string,
+  menuFeatureCodes?: readonly FeatureCode[],
 ): Promise<CompanyFeatureAccess[]> {
-  const { data, error } = await supabase.rpc('company_feature_access_catalog', {
+  const fullCatalog = () => supabase.rpc('company_feature_access_catalog', {
     p_company_id: companyId,
   }, { get: true })
+  const menu = menuFeatureCodes?.length ? await supabase.rpc('company_menu_feature_access_catalog', {
+    p_company_id: companyId, p_feature_codes: menuFeatureCodes,
+  }, { get: true }) : null
+  // Older databases and stale PostgREST schema caches still have the full
+  // resolver. Avoid repeating its work on timeouts and other read errors.
+  const { data, error } = !menu || (menu.error && ['PGRST202', '42883'].includes(menu.error.code))
+    ? await fullCatalog()
+    : menu
 
   // Deploys can briefly serve the new application before PostgREST has
   // reloaded the new RPC schema. Fall back to the existing view so the

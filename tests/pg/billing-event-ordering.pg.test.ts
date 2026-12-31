@@ -35,6 +35,23 @@ async function subscribedCompany() {
   return { companyId, subscriptionId, customerId }
 }
 
+it('Å1 keeps the existing subscription when a legacy replacement has no amounts', async () => {
+  const { companyId, customerId, subscriptionId } = await subscribedCompany()
+  const session = 'cs_' + randomUUID()
+  const db = getPool()
+  await db.query(`insert into billing_checkout_sessions
+    (company_id,plan_version_id,checkout_kind,stripe_checkout_session_id,status,amount_excl_vat)
+    values ($1,$2,'subscription',$3,'open',199)`, [companyId, await activeVersion('company_start'), session])
+  await expect(withServiceRole(client => client.query(
+    "select stripe_finalize_checkout_v2($1,$2,$3,$4,'paid',null,null,null,'sek',null)",
+    ['evt_' + randomUUID(), session, customerId, 'sub_' + randomUUID()],
+  ))).rejects.toThrow('CHECKOUT_AMOUNT_MISMATCH')
+  expect((await db.query('select external_subscription_id,status from company_subscriptions where company_id=$1',
+    [companyId])).rows).toEqual([{ external_subscription_id: subscriptionId, status: 'active' }])
+  expect((await db.query('select status, superseded_stripe_ids from billing_checkout_sessions where company_id=$1 and stripe_checkout_session_id=$2',
+    [companyId, session])).rows[0]).toEqual({ status: 'open', superseded_stripe_ids: [] })
+})
+
 const sync = (subscriptionId: string, customerId: string, status: string, createdAt: string | null) =>
   withServiceRole(async (c) => {
     const { rows } = await c.query(

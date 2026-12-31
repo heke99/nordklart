@@ -1,15 +1,17 @@
 'use client'
 
+import Image from 'next/image'
 import { useState, useCallback, useEffect } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
+import { SieDownloadButton } from '@/components/import/SieDownloadButton'
 import { useToast } from '@/components/ui/use-toast'
 import { getErrorMessage } from '@/lib/errors/get-error-message'
-import { ArrowLeftRight, ArrowRightLeft, FileText, ArrowLeft, Landmark, Loader2, Info, ChevronRight, FileSpreadsheet, Download, AlertTriangle } from 'lucide-react'
+import { ArrowLeftRight, ArrowRightLeft, FileText, ArrowLeft, Landmark, Loader2, Info, ChevronRight, FileSpreadsheet, AlertTriangle } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { cn, formatDate } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -98,6 +100,7 @@ const BANK_STEP_LABELS: Record<BankFileStep, string> = {
 }
 
 function BankFileImportWizard() {
+  const locale = useLocale() === 'en' ? 'en' : 'sv'
   const { toast } = useToast()
   const tTx = useTranslations('transactions')
   const { company } = useCompany()
@@ -113,7 +116,6 @@ function BankFileImportWizard() {
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null)
   const [detectedFormatName, setDetectedFormatName] = useState<string | null>(null)
   const [fileHash, setFileHash] = useState<string>('')
-  const [filename, setFilename] = useState<string>('')
   const [rawFileContent, setRawFileContent] = useState<string>('')
 
   // Import result
@@ -146,6 +148,7 @@ function BankFileImportWizard() {
   const progress = ((currentStepIndex + 1) / steps.length) * 100
 
   const handleFileSelect = useCallback(async (file: File, formatOverride?: BankFileFormatId) => {
+    setColumnMapping(null)
     setBankError(null)
     setBankErrorTitle(null)
     setBankIsLoading(true)
@@ -192,7 +195,6 @@ function BankFileImportWizard() {
       setDetectedFormat(data.data.detected_format)
       setDetectedFormatName(data.data.detected_format_name)
       setFileHash(data.data.file_hash)
-      setFilename(data.data.filename)
 
       // Read raw file content for CSV preview
       const text = await file.text()
@@ -218,7 +220,7 @@ function BankFileImportWizard() {
     } finally {
       setBankIsLoading(false)
     }
-  }, [toast, columnMapping])
+  }, [toast])
 
   const handleColumnMappingConfirm = useCallback(async (mapping: GenericCSVColumnMapping) => {
     // Re-parse with mapping via the generic CSV parser (preview only — the
@@ -244,7 +246,7 @@ function BankFileImportWizard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           file_hash: fileHash,
-          ...(columnMapping ? { column_mapping: columnMapping } : {}),
+          ...(parseResult.format === 'generic_csv' && columnMapping ? { column_mapping: columnMapping } : {}),
           ...options,
         }),
       })
@@ -252,7 +254,7 @@ function BankFileImportWizard() {
       const data = await res.json()
 
       if (!res.ok) {
-        setBankError(data.error || 'Importen misslyckades')
+        setBankError(getErrorMessage(data, { locale, statusCode: res.status }))
         return
       }
 
@@ -263,12 +265,14 @@ function BankFileImportWizard() {
         title: 'Import genomförd',
         description: `${data.data.imported} transaktioner importerades`,
       })
-    } catch (err) {
-      setBankError(err instanceof Error ? err.message : 'Importen misslyckades')
+    } catch {
+      setBankError(locale === 'en'
+        ? 'Could not confirm the import. Check your transactions before retrying.'
+        : 'Importen kunde inte bekräftas. Kontrollera transaktionerna innan du försöker igen.')
     } finally {
       setBankIsLoading(false)
     }
-  }, [parseResult, filename, fileHash, toast])
+  }, [parseResult, columnMapping, fileHash, locale, toast])
 
   const handleNewImport = () => {
     setBankStep('upload')
@@ -276,7 +280,6 @@ function BankFileImportWizard() {
     setDetectedFormat(null)
     setDetectedFormatName(null)
     setFileHash('')
-    setFilename('')
     setIngestResult(null)
     setBankError(null)
     setBankErrorTitle(null)
@@ -368,6 +371,7 @@ function BankFileImportWizard() {
           parseResult={parseResult}
           onExecute={handleExecuteImport}
           onBack={() => {
+            setBankError(null)
             if (parseResult.format === 'generic_csv') {
               setBankStep('column_mapping')
             } else {
@@ -376,6 +380,10 @@ function BankFileImportWizard() {
           }}
           isLoading={bankIsLoading}
         />
+      )}
+
+      {bankStep === 'confirm' && bankError && (
+        <p role="alert" className="text-sm text-destructive">{bankError}</p>
       )}
 
       {bankStep === 'result' && ingestResult && (
@@ -1684,9 +1692,8 @@ function CSVDataImportWizard() {
 
 function PSD2ConnectWizard() {
   const { toast } = useToast()
-  const supabase = createClient()
   const { dialogProps, confirm } = useDestructiveConfirm()
-  const { company } = useCompany()
+  const companyId = useCompany().company?.id
 
   const [bankConnections, setBankConnections] = useState<BankConnection[]>([])
   const [syncingConnectionId, setSyncingConnectionId] = useState<string | null>(null)
@@ -1694,26 +1701,39 @@ function PSD2ConnectWizard() {
   const [connectingBankName, setConnectingBankName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  useEffect(() => {
-    fetchConnections()
-  }, [])
-
-  async function fetchConnections() {
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [revision, setRevision] = useState(0)
+  function fetchConnections() {
     setIsLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return
-
-    if (!company) return
-
-    const { data: connections } = await supabase
-      .from('bank_connections')
-      .select('*')
-      .eq('company_id', company.id)
-      .order('created_at', { ascending: false })
-
-    setBankConnections(connections || [])
-    setIsLoading(false)
+    setRevision(value => value + 1)
   }
+
+  useEffect(() => {
+    let cancelled = false
+    async function readConnections() {
+      if (!companyId) throw new Error('Missing company')
+      const supabase = createClient()
+      const { data: { user }, error: authError } = await supabase.auth.getUser()
+      if (authError || !user) throw new Error('Missing user')
+      const { data, error } = await supabase
+        .from('bank_connections')
+        .select('*')
+        .eq('company_id', companyId)
+        .order('created_at', { ascending: false })
+      if (error || !data) throw new Error('Bank connections unavailable')
+      return data
+    }
+    readConnections().then(connections => {
+      if (cancelled) return
+      setBankConnections(connections)
+      setLoadFailed(false)
+    }).catch(() => {
+      if (!cancelled) setLoadFailed(true)
+    }).finally(() => {
+      if (!cancelled) setIsLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [companyId, revision])
 
   async function handleConnectBank(bank: Bank) {
     setIsConnecting(true)
@@ -1820,6 +1840,15 @@ function PSD2ConnectWizard() {
     )
   }
 
+  if (loadFailed) {
+    return (
+      <div className="space-y-3">
+        <p role="alert">Det gick inte att läsa bankanslutningarna.</p>
+        <Button type="button" onClick={fetchConnections}>Försök igen</Button>
+      </div>
+    )
+  }
+
   const activeConnections = bankConnections.filter((c) => c.status === 'active')
 
   return (
@@ -1873,34 +1902,25 @@ function PSD2ConnectWizard() {
 type ImportMode = null | 'psd2' | 'bank' | 'sie' | 'csv_data' | 'migration'
 
 export default function ImportPage() {
-  const { company } = useCompany()
+  const { company, isSandbox } = useCompany()
   const [mode, setMode] = useState<ImportMode>(null)
   const [view, setView] = useState<'import' | 'export'>('import')
   const [userId, setUserId] = useState('')
-  const [isSandbox, setIsSandbox] = useState(false)
   const [exportPeriodId, setExportPeriodId] = useState<string | null>(null)
   const [exportExcludeClosing, setExportExcludeClosing] = useState(true)
   const t = useTranslations('import')
   const router = useRouter()
   const hasCloudBackup = ENABLED_EXTENSION_IDS.has('cloud-backup')
 
-  // Fetch authenticated user ID and sandbox status
+  // The dashboard already resolves sandbox status for the active company.
   useEffect(() => {
-    const supabase = createClient()
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return
-      setUserId(user.id)
-      if (!company) return
-      supabase
-        .from('company_settings')
-        .select('is_sandbox')
-        .eq('company_id', company.id)
-        .single()
-        .then(({ data }) => {
-          if (data?.is_sandbox) setIsSandbox(true)
-        })
+    if (isSandbox) return
+    let cancelled = false
+    createClient().auth.getUser().then(({ data: { user } }) => {
+      if (!cancelled && user) setUserId(user.id)
     })
-  }, [])
+    return () => { cancelled = true }
+  }, [isSandbox])
 
   // Sync mode + view from URL search params (reacts to client-side navigation changes)
   const searchParams = useSearchParams()
@@ -2054,7 +2074,7 @@ export default function ImportPage() {
                     { name: 'Briox', logo: '/logos/Briox_logo.png' },
                   ] as const).map(provider => (
                     <div key={provider.name} className="flex items-center gap-1.5 rounded border border-border/60 bg-muted/30 px-2 py-1">
-                      <img src={provider.logo} alt={provider.name} className="h-4 w-4 shrink-0 rounded-sm object-contain" />
+                      <Image src={provider.logo} width={16} height={16} alt="" className="h-4 w-4 shrink-0 rounded-sm object-contain" />
                       <span className="text-[11px] font-medium text-muted-foreground">{provider.name}</span>
                     </div>
                   ))}
@@ -2205,20 +2225,12 @@ export default function ImportPage() {
                         />
                         <span>{t('export_sie_exclude_closing_label')}</span>
                       </label>
-                      <Button
-                        onClick={() => {
-                          if (exportPeriodId) {
-                            const params = new URLSearchParams({ period_id: exportPeriodId })
-                            if (exportExcludeClosing) params.set('exclude_closing', 'true')
-                            window.open(`/api/reports/sie-export?${params.toString()}`, '_blank')
-                          }
-                        }}
-                        disabled={!exportPeriodId || isSandbox}
-                        className="w-full sm:w-auto"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        {t('export_sie_button')}
-                      </Button>
+                      <SieDownloadButton
+                        key={JSON.stringify([company?.id, exportPeriodId, exportExcludeClosing])}
+                        periodId={exportPeriodId}
+                        excludeClosing={exportExcludeClosing}
+                        disabled={isSandbox || !company}
+                      />
                     </div>
                   </div>
                 </div>
@@ -2242,7 +2254,7 @@ export default function ImportPage() {
         </Button>
       )}
 
-      {mode === 'psd2' && <PSD2ConnectWizard />}
+      {mode === 'psd2' && <PSD2ConnectWizard key={company?.id} />}
       {mode === 'bank' && <BankFileImportWizard />}
       {mode === 'sie' && <SIEImportWizard />}
       {mode === 'csv_data' && <CSVDataImportWizard />}

@@ -18,7 +18,7 @@ import { roundOre } from '@/lib/money'
 import { roundAnnualReportAmount } from '../arsredovisning/format'
 import type { ConceptAmount, ConceptAmounts } from './types'
 
-export const K2_MAPPING_VERSION = 'k2-bas-2026-v2' as const
+export const K2_MAPPING_VERSION = 'k2-bas-2026-v3' as const
 
 export interface TrialBalanceRowLike {
   account_number: string
@@ -379,6 +379,10 @@ export const K2_BR_MAPPINGS: PostMapping[] = [
   },
 ]
 
+export const K2_ASSET_NOTE_MAPPINGS = K2_BR_MAPPINGS.filter(mapping =>
+  mapping.ranges.some(range => range.start >= '1000' && range.start < '1300'),
+)
+
 /** Accounts that map to a "nearest" post and deserve a manual-review nudge. */
 const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
   '2083': 'Medlemsinsatser (2083) redovisas under Reservfond — granska klassificeringen.',
@@ -388,10 +392,14 @@ const RECLASSIFIED_ACCOUNTS: Record<string, string> = {
 }
 
 export interface K2MappingResult {
+  /** Fixed asset balances in öre precision for checking the asset note. */
+  assetBasis?: ConceptAmounts
   /** Current-year sales in SEK before presentation rounding, when different. */
   sourceNetRevenue?: number
   /** Before rounding and residual allocation, for matching an approved proposal. */
   dispositionBasis?: { result: number; equity: number }
+  /** Signed prior 2099 when the source includes the exact amount. */
+  previousResultBeforeRounding?: number
   /** Exact source differences can disappear in the whole-krona display. */
   sourceDifferences?: Partial<Record<'current' | 'previous', { result: number; balance: number }>>
   rr: ConceptAmounts
@@ -558,6 +566,8 @@ export function mapTrialBalancesToK2(
   // distributed back into a line item that contributed to it. Only use
   // a fractional post rounded in the opposite direction to the adjustment.
   // Prefer the largest such post, and the liability side before assets.
+  // Use retained earnings last so that a transfer from 2099 to 2098
+  // preserves both displayed equity columns whenever possible.
   // Never change 2099, which has to agree with the reported income.
   // Larger residuals remain visible for manual review, even when the
   // underlying amounts agree to the öre.
@@ -591,12 +601,15 @@ export function mapTrialBalancesToK2(
   }
 
   return { rr, br, totals, warnings, unmappedAccounts,
+    assetBasis: Object.fromEntries(K2_ASSET_NOTE_MAPPINGS.map(({ concept }) => [concept, exactBr[concept]])),
     ...(exactRr.Nettoomsattning.current !== rr.Nettoomsattning.current
       ? { sourceNetRevenue: exactRr.Nettoomsattning.current } : {}),
-    ...(exactTotals.frittEgetKapital.current !== totals.frittEgetKapital.current ||
-      exactBr.AretsResultatEgetKapital.current !== br.AretsResultatEgetKapital.current
-      ? { dispositionBasis: { result: exactBr.AretsResultatEgetKapital.current, equity: exactTotals.frittEgetKapital.current } }
-      : {}),
+    // Keep the basis even for whole amounts: a future comparison must
+    // distinguish an exact whole-krona source from a printed figure.
+    dispositionBasis: { result: exactBr.AretsResultatEgetKapital.current, equity: exactTotals.frittEgetKapital.current },
+    ...(exactBr.AretsResultatEgetKapital.previous != null && {
+      previousResultBeforeRounding: exactBr.AretsResultatEgetKapital.previous,
+    }),
     ...(Object.keys(sourceDifferences).length ? { sourceDifferences } : {}),
   }
 }
@@ -658,9 +671,11 @@ function smoothRrResidual(
 }
 
 /** Equity/liability-side posts (everything from Aktiekapital onwards). */
-const EQ_LIAB_MAPPINGS = K2_BR_MAPPINGS.slice(
-  K2_BR_MAPPINGS.findIndex((mapping) => mapping.concept === 'Aktiekapital'),
-)
+const EQUITY_START = K2_BR_MAPPINGS.findIndex(mapping => mapping.concept === 'Aktiekapital')
+const ASSET_MAPPINGS = K2_BR_MAPPINGS.slice(0, EQUITY_START)
+const EQ_LIAB_MAPPINGS = K2_BR_MAPPINGS.slice(EQUITY_START)
+  .filter(mapping => mapping.concept !== 'BalanseratResultat')
+const RETAINED_MAPPINGS = K2_BR_MAPPINGS.filter(mapping => mapping.concept === 'BalanseratResultat')
 
 /** Absorb a ±1 kr rounding residual between the two BR sides. */
 function smoothBrResidual(
@@ -675,9 +690,10 @@ function smoothBrResidual(
   const diff = assets - eqLiab
   if (diff === 0 || Math.abs(diff) > 1) return false
   const liability = pickRoundingPost(exactBr, diff, EQ_LIAB_MAPPINGS, field, 'last')
-  const concept = liability ?? pickRoundingPost(exactBr, diff, K2_BR_MAPPINGS, field, 'last')
+  const asset = liability ? null : pickRoundingPost(exactBr, diff, ASSET_MAPPINGS, field, 'last')
+  const concept = liability ?? asset ?? pickRoundingPost(exactBr, diff, RETAINED_MAPPINGS, field, 'last')
   if (!concept) return false
-  adjustConcept(br, concept, field, liability ? diff : -diff)
+  adjustConcept(br, concept, field, asset ? -diff : diff)
   return true
 }
 

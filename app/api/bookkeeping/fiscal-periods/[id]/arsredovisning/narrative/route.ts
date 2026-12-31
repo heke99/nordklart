@@ -1,3 +1,4 @@
+import { parentOrgNumber } from '@/lib/bokslut/arsredovisning/parent-disclosure'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { FrameworkAssessmentSchema, assessFramework } from '@/lib/bokslut/arsredovisning/framework-assessment'
 import { NextResponse } from 'next/server'
@@ -71,15 +72,11 @@ const PostSchema = z.object({
   securities_pledged: sanitizedText(4000).nullable().optional(),
   contingent_liabilities: sanitizedText(4000).nullable().optional(),
   parent_company_name: sanitizedText(200).nullable().optional(),
-  // Swedish organisationsnummer NNNNNN-NNNN. Third digit ≥ 2 distinguishes
-  // legal-entity org numbers from personnummer (whose third digit forms part
-  // of a month, 0-1). ÅRL 5:13–15 disclosure is about parent legal entities,
-  // so personnummer-shaped values are out of scope and a GDPR Art.5(1)(c)
-  // data-minimisation concern if persisted. Empty string clears the override.
+  // ÅRL 5:21 also mentions personnummer. They are outside this form's scope.
   parent_company_org_number: z
     .union([
       z.literal(''),
-      z.string().regex(/^\d{2}[2-9]\d{3}-\d{4}$/, {
+      z.string().regex(parentOrgNumber, {
         message: 'Ogiltigt organisationsnummer (NNNNNN-NNNN, ej personnummer)',
       }),
     ])

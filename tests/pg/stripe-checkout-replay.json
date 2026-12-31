@@ -1,0 +1,127 @@
+[
+  {
+    "type": "charge.refund.updated",
+    "created": 1798683956,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "first",
+    "fields": {
+      "object": "refund",
+      "status": "succeeded",
+      "currency": "sek",
+      "amount": 249500,
+      "reason": "duplicate"
+    }
+  },
+  {
+    "type": "refund.updated",
+    "created": 1798683956,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "first",
+    "fields": {
+      "object": "refund",
+      "status": "succeeded",
+      "currency": "sek",
+      "amount": 249500,
+      "reason": "duplicate"
+    }
+  },
+  {
+    "type": "charge.refunded",
+    "created": 1798683956,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "first",
+    "fields": {
+      "object": "charge",
+      "status": "succeeded",
+      "currency": "sek",
+      "amount": 249500,
+      "amount_refunded": 249500,
+      "refunded": true
+    }
+  },
+  {
+    "type": "refund.created",
+    "created": 1798683956,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "first",
+    "fields": {
+      "object": "refund",
+      "status": "succeeded",
+      "currency": "sek",
+      "amount": 249500,
+      "reason": "duplicate"
+    }
+  },
+  {
+    "type": "checkout.session.completed",
+    "created": 1798683931,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "second",
+    "fields": {
+      "object": "checkout.session",
+      "status": "complete",
+      "currency": "sek",
+      "mode": "payment",
+      "payment_status": "paid",
+      "amount_subtotal": 249500,
+      "amount_total": 249500,
+      "total_details": {
+        "amount_discount": 0,
+        "amount_shipping": 0,
+        "amount_tax": 0
+      },
+      "automatic_tax": {
+        "address_collection_precision": null,
+        "enabled": true,
+        "liability": {
+          "type": "self"
+        },
+        "provider": "stripe",
+        "status": "complete"
+      },
+      "adaptive_pricing": {
+        "enabled": false
+      },
+      "kind": "one_time"
+    }
+  },
+  {
+    "type": "checkout.session.completed",
+    "created": 1798683740,
+    "livemode": false,
+    "api_version": "2026-07-29.dahlia",
+    "payment": "first",
+    "fields": {
+      "object": "checkout.session",
+      "status": "complete",
+      "currency": "sek",
+      "mode": "payment",
+      "payment_status": "paid",
+      "amount_subtotal": 249500,
+      "amount_total": 249500,
+      "total_details": {
+        "amount_discount": 0,
+        "amount_shipping": 0,
+        "amount_tax": 0
+      },
+      "automatic_tax": {
+        "address_collection_precision": null,
+        "enabled": true,
+        "liability": {
+          "type": "self"
+        },
+        "provider": "stripe",
+        "status": "complete"
+      },
+      "adaptive_pricing": {
+        "enabled": false
+      },
+      "kind": "one_time"
+    }
+  }
+]

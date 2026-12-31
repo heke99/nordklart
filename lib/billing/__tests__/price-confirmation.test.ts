@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createStripePrice, stripePriceMatchesPlan } from '../stripe'
+import { createStripeCheckoutSession, createStripePrice, stripeCataloguePrice, stripePriceMatchesPlan } from '../stripe'
 
 vi.mock('server-only', () => ({}))
 
@@ -96,4 +96,46 @@ it('Å1 rejects an inclusive net-only price and unknown VAT rates', async () => 
   expect(request).not.toHaveBeenCalled()
   request.mockResolvedValueOnce(Response.json({ ...snapshot, tax_behavior: 'inclusive' }))
   expect(await stripePriceMatchesPlan({ ...inclusive, vatRate: 25 })).toBe(false)
+})
+
+it.each([
+  ['JPY', 'one_time', 'exclusive', 79900],
+  ['jpy', 'month', 'inclusive', 99875],
+  ['KRW', 'month', 'exclusive', 79900],
+  ['KWD', 'one_time', 'inclusive', 99875],
+] as const)('Å1 rejects %s %s when a hundredths calculation would change the charge', async (currency, interval, taxBehavior, scaled) => {
+  const oneTime = interval === 'one_time'
+  const offer = { ...plan, currency, interval, taxBehavior, vatRate: 25 }
+  // The provider can echo the very same scale error made at publication.
+  request.mockImplementation(async () => Response.json({
+    ...snapshot, currency: currency.toLowerCase(), unit_amount: scaled, tax_behavior: taxBehavior,
+    type: oneTime ? 'one_time' : 'recurring', recurring: oneTime ? null : recurring,
+  }))
+  expect.soft(stripeCataloguePrice(offer)).toBeNull()
+  expect.soft(await stripePriceMatchesPlan(offer)).toBe(false)
+  await expect.soft(createStripePrice({
+    amountExclVat: offer.amount, vatRate: offer.vatRate, productId: offer.productId,
+    currency, billingInterval: interval, taxBehavior, metadata: {},
+  })).rejects.toMatchObject({ status: 422 })
+  await expect.soft(createStripeCheckoutSession({
+    customerId: 'cus_local', priceId: offer.priceId, currency, mode: oneTime ? 'payment' : 'subscription',
+    successUrl: 'https://example.invalid/success', cancelUrl: 'https://example.invalid/cancel',
+    clientReferenceId: 'local', metadata: {},
+  })).rejects.toMatchObject({ status: 422 })
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['ISK', 'UGX'])('Å1 keeps the hundredths API representation of whole %s amounts only', async currency => {
+  const input = { ...plan, currency, vatRate: 25 }
+  expect(stripeCataloguePrice(input)?.unitAmount).toBe(79900)
+  expect(stripeCataloguePrice({ ...input, amount: 799.01 })).toBeNull()
+  expect(stripeCataloguePrice({ ...input, taxBehavior: 'inclusive' })).toBeNull()
+  expect(stripeCataloguePrice({ ...input, amount: 800, taxBehavior: 'inclusive' })?.unitAmount).toBe(100000)
+})
+
+it.each(['one_time', 'month', 'year'] as const)('Å1 keeps SEK net and gross for %s at the half-öre boundary', interval => {
+  const offer = { ...plan, interval, amount: '100.02', vatRate: 25 }
+  expect(stripeCataloguePrice(offer)).toEqual({ unitAmount: 10002, vat: { gross: 125.03, rate: 25, inclusive: false } })
+  expect(stripeCataloguePrice({ ...offer, taxBehavior: 'inclusive' }))
+    .toEqual({ unitAmount: 12503, vat: { gross: 125.03, rate: 25, inclusive: true } })
 })

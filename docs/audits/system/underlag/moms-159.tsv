@@ -1,0 +1,16 @@
+plan	period	netto_ore	moms_25_ore	brutto_ore	stripe_prov_utan_provtid_ore	stripe_prov_orsak
+addon_ai_automation	month	19900	4975	24875	19900	not_collecting
+addon_api_webhooks	month	29900	7475	37375	29900	not_collecting
+addon_bankgiro_operations	month	9900	2475	12375	9900	not_collecting
+addon_extra_agency_10_clients	month	49900	12475	62375	49900	not_collecting
+addon_extra_agency_staff	month	19900	4975	24875	19900	not_collecting
+addon_extra_company_user	month	7900	1975	9875	7900	not_collecting
+addon_extra_external_advisor	month	4900	1225	6125	4900	not_collecting
+addon_extra_payroll_5_employees	month	14900	3725	18625	14900	not_collecting
+agency_plus	month	199900	49975	249875	199900	not_collecting
+agency_pro	month	399900	99975	499875	399900	not_collecting
+agency_start	month	79900	19975	99875	79900	not_collecting
+company_plus	month	99900	24975	124875	99900	not_collecting
+company_pro	month	139900	34975	174875	139900	not_collecting
+company_start	month	79900	19975	99875	79900	not_collecting
+year_end_one_time	one_time	249500	62375	311875	-	-

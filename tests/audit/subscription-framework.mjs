@@ -14,7 +14,7 @@ const bundle = await build({
       : [2024,2025,2026].map(y => ({id:String(y),reportFramework:y===2025 ? window.saved : undefined,name:String(y),periodStart:y+'-01-01',periodEnd:y+'-12-31'}))
     const plan = {price:100,currency:'SEK',stripeReady:true}
     createRoot(document.querySelector('main')).render(<BillingActions
-      companyName="Testbolag" companyEntity="aktiebolag" companyFramework={window.framework}
+      companyId="33333333-3333-4333-8333-333333333333" companyName="Testbolag" companyEntity="aktiebolag" companyFramework={window.framework}
       plans={[
         {...plan,id:'base',name:'Företag',productType:'subscription',productCode:'company',planCode:'company_plus',billingInterval:'month'},
         {...plan,id:'year',name:'Bokslut',productType:'one_time',productCode:'year_end',planCode:'year_end_one_time',billingInterval:'one_time'}
@@ -97,7 +97,7 @@ try {
         await card.getByLabel(/Jag vill köpa bokslut.*utanför Nordklart/).check()
         await buy.click()
         await page.waitForURL(origin+'/simulated')
-        assert.deepEqual(requests, [{ planVersionId:'year', fiscalPeriodId:'extended', externalCompletion:true }])
+        assert.deepEqual(requests, [{ companyId:'33333333-3333-4333-8333-333333333333', planVersionId:'year', fiscalPeriodId:'extended', externalCompletion:true }])
       }
       assert.deepEqual(errors, [])
       console.log('PASS', width, framework, saved, extended)
@@ -250,15 +250,15 @@ try {
     else await subscription.getByRole('button',{name:'Välj plan'}).press('Enter')
     await page.waitForURL(origin+'/simulated')
     if (saved === 'k3') {
-      assert.deepEqual(requests, [{ planVersionId:'year', fiscalPeriodId:'2025', externalCompletion:true }])
+      assert.deepEqual(requests, [{ companyId:'33333333-3333-4333-8333-333333333333', planVersionId:'year', fiscalPeriodId:'2025', externalCompletion:true }])
     } else if (saved === 'k2') {
       assert.equal(requests.length, 1)
       const { frameworkAssessment, ...payload } = requests[0]
-      assert.deepEqual(payload, { planVersionId:'year', fiscalPeriodId:'2025' })
+      assert.deepEqual(payload, { companyId:'33333333-3333-4333-8333-333333333333', planVersionId:'year', fiscalPeriodId:'2025' })
       assert.equal(frameworkAssessment.periodStart, '2025-01-01')
       assert.equal(frameworkAssessment.periodEnd, '2025-12-31')
       assert.equal(frameworkAssessment.voluntaryAuditorForYear, true)
-    } else assert.deepEqual(requests, [{ planVersionId: 'base' }])
+    } else assert.deepEqual(requests, [{ companyId:'33333333-3333-4333-8333-333333333333', planVersionId: 'base' }])
     assert.deepEqual(errors, [])
     console.log('PASS', width, framework, saved ?? 'default')
     await page.close()

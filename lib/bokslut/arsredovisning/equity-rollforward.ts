@@ -71,6 +71,37 @@ function row(
   }
 }
 
+// Some posting paths create the voucher without a year_end_equity_events
+// link. Only a complete, unambiguous pair can supply the missing evidence.
+// Compare in öre against the trial balance, before presentation rounding.
+async function hasPostedTransfer(
+  supabase: SupabaseClient,
+  companyId: string,
+  fiscalPeriodId: string,
+  opening2099: number,
+  linkedIds: Set<string>,
+): Promise<boolean> {
+  const { data, count, error } = await supabase
+    .from('journal_entries')
+    .select('id, status, reversed_by_id, reverses_id, correction_of_id, lines:journal_entry_lines(account_number, debit_amount, credit_amount), line_count:journal_entry_lines(count)', { count: 'exact' })
+    .eq('company_id', companyId)
+    .eq('fiscal_period_id', fiscalPeriodId)
+    .eq('source_type', 'result_appropriation')
+    .in('status', ['posted', 'reversed'])
+    .limit(2)
+  if (error || count !== 1 || data?.length !== 1) return false
+  const entry = data[0]
+  if (!entry.id || linkedIds.has(entry.id) || entry.status !== 'posted' ||
+      entry.reversed_by_id !== null || entry.reverses_id !== null || entry.correction_of_id !== null ||
+      entry.line_count?.[0]?.count !== 2 || entry.lines?.length !== 2) return false
+
+  const matches = (account: string, netDebit: number) => entry.lines.some(line =>
+    line.account_number === account && line.debit_amount != null && line.credit_amount != null &&
+    Number(line.debit_amount) === Math.max(netDebit, 0) &&
+    Number(line.credit_amount) === Math.max(-netDebit, 0))
+  return matches('2099', opening2099) && matches('2098', -opening2099)
+}
+
 /**
  * Builds the K2 equity table from verified opening comparatives and explicit
  * equity events. A residual is never called a dividend: it becomes a review
@@ -81,7 +112,7 @@ export async function buildK2EquityRollforward(
   companyId: string,
   fiscalPeriodId: string,
   model: K2FormalReportModel,
-  { firstYear = false }: { firstYear?: boolean } = {},
+  { firstYear = false, opening2099 }: { firstYear?: boolean; opening2099?: number } = {},
 ): Promise<EquityRollforwardResult> {
   const warnings: string[] = []
   const opening = components(model, 'previous')
@@ -104,13 +135,34 @@ export async function buildK2EquityRollforward(
     }
   }
 
-  const { data, error } = await supabase
+  const { data, error, count } = await supabase
     .from('year_end_equity_events')
-    .select('event_type, amount, metadata')
+    .select('event_type, amount, journal_entry_id', { count: 'exact' })
     .eq('company_id', companyId)
     .eq('fiscal_period_id', fiscalPeriodId)
     .order('created_at', { ascending: true })
   if (error) throw new Error(`Failed to load equity events: ${error.message}`)
+  // Missing events may offset each other and leave a plausible closing total.
+  if (!Array.isArray(data) || count !== data.length) {
+    throw new Error('Ofullständigt underlag för förändringar i eget kapital.')
+  }
+  const events = data.map(event => ({ event_type: event.event_type, amount: event.amount }))
+  // The published column is in whole SEK. When we also have the original
+  // signed 2099, a one-öre discrepancy must not disappear in that column.
+  const priorResult = model.previousResultBeforeRounding
+  const openingMismatch = opening && opening2099 != null &&
+    (!Number.isFinite(opening2099) || roundAnnualReportAmount(opening2099) !== opening.aretsResultat ||
+      (priorResult != null && priorResult !== opening2099))
+  if (openingMismatch) {
+    warnings.push('Ingående balans på konto 2099 avviker från föregående års resultat. Kontrollera beloppen före avrundning.')
+  }
+  if (opening && opening.aretsResultat !== 0 && opening2099 != null && !openingMismatch &&
+      !events.some(event => event.event_type === 'prior_year_result_transfer') &&
+      await hasPostedTransfer(supabase, companyId, fiscalPeriodId, opening2099,
+        new Set(data.map(event => event.journal_entry_id)))) {
+    // Presentation only. Reuse the normal signed transfer row for PDF and iXBRL.
+    events.unshift({ event_type: 'prior_year_result_transfer', amount: Math.abs(opening2099) })
+  }
 
   const rows: EgenKapitalRow[] = opening ? [row('Ingående balans', opening, 'opening')] : []
   // In the first year only reconcile retained earnings. No comparative
@@ -118,7 +170,7 @@ export async function buildK2EquityRollforward(
   let running = { ...(opening ?? ZERO) }
   let hasPriorTransfer = false
 
-  for (const event of data ?? []) {
+  for (const event of events) {
     const eventType = String(event.event_type)
     const amount = roundOre(Number(event.amount) || 0)
     if (amount === 0 || eventType === 'dividend_proposal') continue
@@ -126,6 +178,7 @@ export async function buildK2EquityRollforward(
     let movement: EquityComponents = { ...ZERO }
     let label: string
     if (eventType === 'prior_year_result_transfer') {
+      if (openingMismatch) continue
       if (!opening) {
         warnings.push('En omföring av föregående års resultat har registrerats trots att året angetts som första räkenskapsår. Kontrollera historiken.')
         continue
@@ -162,7 +215,7 @@ export async function buildK2EquityRollforward(
     rows.push(row(label, movement, 'movement'))
   }
 
-  if (opening && opening.aretsResultat !== 0 && !hasPriorTransfer) {
+  if (opening && opening.aretsResultat !== 0 && !hasPriorTransfer && !openingMismatch) {
     warnings.push(
       'Föregående års resultat finns i ingående eget kapital men ingen verifierad omföringshändelse är registrerad.',
     )
@@ -188,11 +241,15 @@ export async function buildK2EquityRollforward(
   }
   const residualTotal = sum(residual)
   const hasResidual = Object.values(residual).some((value) => Math.abs(value) >= 0.01)
-  if (hasResidual) {
-    rows.push(row('Ej klassificerad förändring – manuell granskning krävs', residual, 'movement'))
-    warnings.push(
-      `Förändringen av eget kapital innehåller en oförklarad restpost på ${residualTotal.toFixed(2)} kr. Den har inte antagits vara utdelning.`,
-    )
+  if (hasResidual || openingMismatch) {
+    // Keep an explicit review row even if both exact amounts round to zero.
+    const reason = openingMismatch ? 'Avvikande ingående balans på 2099' : 'Ej klassificerad förändring'
+    rows.push(row(`${reason} – manuell granskning krävs`, residual, 'movement'))
+    if (hasResidual) {
+      warnings.push(residualTotal === 0
+        ? 'Granska omfördelningen mellan kolumnerna för eget kapital. Förändringarna tar ut varandra i summan.'
+        : `Förändringen av eget kapital innehåller en oförklarad restpost på ${residualTotal.toFixed(2)} kr. Den har inte antagits vara utdelning.`)
+    }
   }
 
   rows.push(row('Utgående balans', closing, 'closing'))

@@ -78,8 +78,8 @@
       "last": "20260731120000_year_end_execution_contract_repair.sql"
     },
     "year_end_db_blockers": {
-      "definitions": 7,
-      "last": "20260807150000_restore_sie_imported_workpaper_blocker_precedence.sql"
+      "definitions": 9,
+      "last": "20261231000500_verify_derived_opening_before_close.sql"
     },
     "year_end_control_status": {
       "definitions": 4,
@@ -118,8 +118,8 @@
       "last": "20261230111600_specialize_company_list.sql"
     },
     "user_company_ids": {
-      "definitions": 6,
-      "last": "20261229201200_company_list_candidates.sql"
+      "definitions": 7,
+      "last": "20261231081000_company_ids_from_directory.sql"
     },
     "user_can_write_company": {
       "definitions": 1,
@@ -146,16 +146,16 @@
       "last": "20260722233000_full_access_authoritative_resolver.sql"
     },
     "stripe_finalize_checkout_v2": {
-      "definitions": 3,
-      "last": "20261230195400_late_base_checkout.sql"
+      "definitions": 4,
+      "last": "20261231115500_require_checkout_settlement_amounts.sql"
     },
     "stripe_sync_subscription_v2": {
       "definitions": 2,
       "last": "20260715140000_stripe_incomplete_no_access.sql"
     },
     "stripe_apply_one_time_purchase_event": {
-      "definitions": 6,
-      "last": "20261230193500_checkout_replay_balances.sql"
+      "definitions": 8,
+      "last": "20261231005500_preserve_later_charge_refund.sql"
     },
     "write_audit_log": {
       "definitions": 5,

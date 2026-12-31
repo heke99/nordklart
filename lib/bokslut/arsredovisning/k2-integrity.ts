@@ -1,4 +1,6 @@
-import { dispositionProblem } from './disposition'
+import { dispositionProblem, formatProfitDispositionText } from './disposition'
+import { k2TransitionProblem, transitionNoteProblem } from './k2-transition'
+import { parentDisclosureProblem, parentNoteProblem } from './parent-disclosure'
 import { disclosureText } from './disclosure-checks'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { missingOverviewRow, hasDigitalOverviewValues } from './overview'
@@ -13,14 +15,14 @@ import type { IxbrlArsredovisningInput } from '../ixbrl/types'
 import { assetRollforwardBody } from './anlaggningstillgangar-note'
 import type { ArsredovisningData, FlerarsoversiktRow, NoteEntry } from './types'
 
-type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences'>
+type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences' | 'assetBasis'>
 type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
 const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
 
 // An incomplete comparison can have empty totals but populated detail lines.
 // Even an explicit zero requires a prior period in the final report.
-function hasPriorAmounts(model: Model): boolean {
+export function hasPriorAmounts(model: Model): boolean {
   return [model.rr, model.br, model.totals].some(rows =>
     Object.values(rows).some(amount => amount?.previous != null))
 }
@@ -103,15 +105,21 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
   for (const post of assetPosts) {
     const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
-    const ib = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck)))
-    const ub = roundAnnualReportAmount(sumOre(matchingRows.map(row => row.ubRedovisat)))
+    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck))
+    const ub = sumOre(matchingRows.map(row => row.ubRedovisat))
     for (const column of ['current', 'previous'] as const) {
       if (column === 'previous' && model.totals.tillgangar.previous == null) continue
       const balance = model.br[post.concept]?.[column] ?? 0
-      const value = column === 'current' ? ub : ib
-      if (balance !== value) {
+      const source = model.assetBasis?.[post.concept]?.[column]
+      const exact = column === 'current' ? ub : ib
+      const value = roundAnnualReportAmount(exact)
+      const label = column === 'current' ? 'utgående' : 'ingående'
+      if (source != null && source !== exact) {
         problems.push({ code: 'K2_ASSET_BALANCE_MISMATCH', message:
-          `Anläggningsnot ${accounts}, ${column === 'current' ? 'utgående' : 'ingående'} värde ${kr(value)} mot balansräkningens ${kr(balance)}. Differens ${kr(value - balance)}.` })
+          `Anläggningsnot ${accounts}, ${label} värde ${kr(exact)} mot balansräkningens ${kr(source)} före avrundning. Differens ${kr(roundOre(exact - source))}.` })
+      } else if (balance !== value) {
+        problems.push({ code: 'K2_ASSET_BALANCE_MISMATCH', message:
+          `Anläggningsnot ${accounts}, ${label} värde ${kr(value)} mot balansräkningens ${kr(balance)}. Differens ${kr(value - balance)}.` })
       }
     }
   }
@@ -140,6 +148,40 @@ export function liquidationProblem(data: ArsredovisningData): Problem | null {
   }
 }
 
+// A saved narrative takes precedence over the live proposal. Compare the
+// generated monetary sentences, without parsing arbitrary Swedish prose or
+// confusing the board's statement with the separate AGM decision.
+function staleGeneratedProposal(data: ArsredovisningData) {
+  const proposal = data.approved_disposition
+  const model = data.formal_report
+  if (data.accounting_framework !== 'k2') return false
+  const monetaryText = (text: string) => annualPeriodLabel(text).split(' Styrelsens yttrande över den föreslagna vinstutdelningen:')[0]
+  const saved = monetaryText(data.forvaltningsberattelse.resultatdisposition ?? '')
+  if (!saved.startsWith('Till årsstämmans förfogande står följande medel (kr):')) return false
+  if (!proposal || !model) return true
+  if (data.generated_disposition_text && saved !== monetaryText(data.generated_disposition_text)) return true
+  const expected = formatProfitDispositionText({
+    currentYearResult: proposal.current_year_result,
+    availableFunds: proposal.free_equity,
+    dividend: proposal.proposed_dividend,
+    carriedForward: proposal.carried_forward,
+    overkursfond: model.br.Overkursfond?.current ?? 0,
+    amountPerShare: null,
+    boardStatement: null,
+  }, model)
+  // Older snapshots only contain the approved totals, not a per-share rate.
+  const comparable = saved.replace(/ \([0-9 ]+ kr per aktie\) delas ut/, ' delas ut')
+  return comparable !== monetaryText(expected)
+}
+
+// ÅRL 3:5 and K2 3.10 concern the immediately preceding fiscal year.
+// K2 5.5 requires the three preceding years in the multi-year overview.
+// ISO calendar dates use UTC so leap days and DST do not change adjacency.
+export function directlyPrecedes(start: string | undefined, end: string | undefined, currentStart: string): boolean {
+  return !!start && !!end && !fiscalPeriodProblem(start, end)
+    && Date.parse(currentStart) - Date.parse(end) === 86_400_000
+}
+
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
@@ -157,14 +199,34 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     const message = dispositionProblem(data.approved_disposition, model)
     if (message) problems.push({ code: 'ACC-DISP', message })
   }
-  // 'established' explicitly confirms at least two completed financial years.
-  // An incomplete import must not reduce the required history to a single year.
-  if (rows.some(missingOverviewRow) ||
-      (data.accounting_framework === 'k2' && data.framework_assessment?.history === 'established' && rows.length < 3)) {
+  if (staleGeneratedProposal(data)) {
+    problems.push({
+      code: 'ACC-DISP',
+      message: 'Den sparade resultatdispositionen kan inte stämmas av mot ett godkänt förslag i hela kronor. Kontrollera förslaget och spara rätt text.',
+    })
+  }
+  // K2 5.5 requires up to three prior years. The two-year eligibility
+  // review alone cannot distinguish a third year from an incomplete import.
+  const answers = data.framework_assessment
+  const established = data.accounting_framework === 'k2' && answers?.history === 'established'
+  const needsFourth = established && (answers.overviewHistory === 'fourth_or_later' || rows.some(row => row.earlier_year_missing))
+  if (rows.some(missingOverviewRow) || (established && rows.length < (needsFourth ? 4 : 3))) {
     problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message:
-      'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår.' })
+      needsFourth && rows.length < 4
+        ? 'Flerårsöversikten ska innehålla årets och de tre föregående årens nyckeltal. Komplettera de tidigare räkenskapsåren och verifiera jämförelsetalen.'
+        : 'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår. Kontrollera jämförelsetalen och att åren följer på varandra utan glapp eller överlapp.' })
+  } else if (established && rows.length === 3 && answers.overviewHistory !== 'third') {
+    problems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Flerårsöversikten innehåller tre år. Ange om detta är bolagets tredje räkenskapsår eller ett senare år.' })
+  } else if (established && rows.length >= 4 && answers.overviewHistory === 'third') {
+    problems.push({ code: 'K2_OVERVIEW_HISTORY', message:
+      'Flerårsöversikten innehåller fyra år. Kontrollera uppgiften om tredje räkenskapsåret.' })
   }
   if (data.accounting_framework !== 'k2') return problems
+  const parent = parentDisclosureProblem(data)
+  if (parent) problems.push(parent)
+  const transition = k2TransitionProblem(data)
+  if (transition) problems.push(transition)
   if (!model) return [...problems, {
     code: 'K2_PDF_ROWS', message: 'Rapportmodellen för K2 saknas. PDF-beloppen kan inte verifieras.',
   }]
@@ -179,17 +241,21 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
     const prior = overview[i - 1]
     if (!prior || missingOverviewRow(row) || missingOverviewRow(prior)) return false
     const base = roundOre(prior.net_revenue_before_rounding ?? prior.net_revenue)
-    const current = roundOre(row.net_revenue_before_rounding ?? row.net_revenue)
+    // A saved overview may only contain whole kronor. The model's source
+    // amount belongs to the current year only, never a historical comparison.
+    const source = i === overview.length - 1 ? model.sourceNetRevenue : undefined
+    const current = roundOre(source ?? row.net_revenue_before_rounding ?? row.net_revenue)
     return roundOre(Math.abs(current - base) * 10) > roundOre(Math.abs(base) * 3)
   })
-  if (data.accounting_framework === 'k2' && varies && !data.forvaltningsberattelse.turnover_comment?.trim()) {
+  // Formatting characters alone can pass trim() but print an empty paragraph.
+  const comment = data.forvaltningsberattelse.turnover_comment?.replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu, '')
+  if (varies && !disclosureText(comment)) {
     problems.push({ code: 'TURNOVER_COMMENT_REQUIRED', message:
       'Kommentera varför nettoomsättningen varierar med mer än 30 procent mellan åren i flerårsöversikten.',
     })
   }
 
   // Legacy snapshots can omit the entire assessment. Require a fresh decision.
-  const answers = data.framework_assessment
   const decision = answers && assessFramework(answers)
   if (!answers?.history || answers.entity !== 'private_ab' || decision?.status !== 'eligible'
       || decision.auditRequired === null || decision.version !== data.framework_version
@@ -210,6 +276,12 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   } else if ((answers?.history === 'second' || answers?.history === 'established') && !data.prior_period) {
     problems.push({ code: 'K2_COMPARATIVE_HISTORY', message:
       'Koppla föregående räkenskapsår och verifiera jämförelsetalen innan årsredovisningen färdigställs.' })
+  }
+  const prior = data.prior_period
+  if (prior && (prior.period_start !== undefined || prior.period_end !== undefined)
+      && !directlyPrecedes(prior.period_start, prior.period_end, data.fiscal_period.period_start)) {
+    problems.push({ code: 'K2_COMPARATIVE_PERIOD', message:
+      'Kontrollera jämförelseperiodens datum. Den ska sluta dagen före det aktuella räkenskapsåret.' })
   }
   if (data.prior_period || hasComparison) {
     problems.push(...columnProblems(model, 'previous', data.prior_period?.name ?? 'Jämförelseår', rows.at(-2)))
@@ -252,6 +324,14 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
 export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Problem[] {
   const rows = input.forvaltningsberattelse.flerarsoversikt
   const problems: Problem[] = [...(input.sourceProblems ?? []), ...periodLabelProblems(rows)]
+  if (input.parentDisclosure !== undefined && !problems.some(p => p.code === 'PARENT_DISCLOSURE')) {
+    const parent = parentNoteProblem(input.noter, input.parentDisclosure)
+    if (parent) problems.push(parent)
+  }
+  if (input.k2Transition && !problems.some(p => p.code === 'K2_TRANSITION')) {
+    const transition = transitionNoteProblem(input.noter, input.k2Transition)
+    if (transition) problems.push(transition)
+  }
   // A zero total still represents a comparison year. Without period1 and
   // balans1 the writer would omit even nonzero items that cancel each other.
   const prior = input.previousPeriod
@@ -264,14 +344,15 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
     const year = periods[index]
     if (!year || fiscalPeriodProblem(year.start, year.end)) return true
     if (index === 0) return year.start !== input.period.start || year.end !== input.period.end
-    return year.end >= periods[index - 1].start
+    // The comparison year has its own date check and specific error below.
+    return index > 1 && !directlyPrecedes(year.start, year.end, periods[index - 1].start)
   })) {
-    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datum och ordningsföljd för samtliga år i flerårsöversikten.' })
+    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datumen i flerårsöversikten. Räkenskapsåren ska följa på varandra utan glapp eller överlapp.' })
   }
   const validComparison = input.isFirstFiscalYear
     ? !prior && !range && rows.length <= 1 && !hasPriorAmounts(input) && input.medelantalAnstallda.previous == null
     : prior && range && prior.start === range.start && prior.end === range.end &&
-      prior.start <= prior.end && prior.end < input.period.start
+      directlyPrecedes(prior.start, prior.end, input.period.start)
   if (!validComparison && !problems.some(problem => problem.code === 'K2_COMPARATIVE_PERIOD')) {
     problems.push({ code: 'K2_COMPARATIVE_PERIOD', message: 'Kontrollera jämförelseperioden och dess datum i flerårsöversikten före inlämning.' })
   }

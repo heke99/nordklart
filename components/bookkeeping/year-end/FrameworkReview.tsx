@@ -1,19 +1,66 @@
 'use client'
 
+import { useId, useState } from 'react'
 import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
 
 type Answers = FrameworkAssessmentInput
 const histories = { first:'Första året', second:'Andra året', established:'Tredje året eller senare' }
 const binary = { true:'Ja', false:'Nej' }
 
-export function FrameworkReview({ purchase, value, onChange, framework = 'k2', hasPrior = false, hasTwoPrior = false }: {
+// Native number inputs can drop a typed comma before React receives it.
+// Keep malformed edits outside the schema even after JSON serialization
+// (NaN would turn into null, which means an unanswered question).
+const invalidFigure = -1
+const decimal = new Intl.NumberFormat('sv-SE', { useGrouping: false, maximumSignificantDigits: 21 })
+
+function readFigure(raw: string): number | undefined {
+  const text = raw.trim().replace(/^[,.]/, '0$&')
+  if (!text) return undefined
+  if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[,.]\d+)?$/.test(text)) return invalidFigure
+  const [whole, fraction = ''] = text.replace(/[ \u00a0\u202f]/g, '').split(/[,.]/)
+  const significant = fraction.replace(/0+$/, '')
+  const canonical = whole.replace(/^0+(?=\d)/, '') + (significant ? ',' + significant : '')
+  const number = Number(canonical.replace(',', '.'))
+  // Do not turn e.g. 3.0000000000000001 into exactly 3 at the audit limit.
+  return number <= Number.MAX_SAFE_INTEGER && decimal.format(number) === canonical ? number : invalidFigure
+}
+
+function FigureInput({ value, onChange, hint, percent = false }: {
+  value?: number | null
+  onChange: (number: number | undefined) => void
+  hint?: string
+  percent?: boolean
+}) {
+  const [edit, setEdit] = useState<{ raw: string; number?: number }>()
+  const errorId = useId()
+  const invalid = value != null && (!Number.isFinite(value) || value < 0 || value > (percent ? 100 : Number.MAX_SAFE_INTEGER))
+  const shown = edit && edit.number === value ? edit.raw : value == null || value === invalidFigure ? '' : decimal.format(value)
+  return <>
+    <input type="text" inputMode="decimal" aria-invalid={invalid}
+      aria-describedby={[hint, invalid && errorId].filter(Boolean).join(' ') || undefined}
+      className="block w-full min-w-0 rounded border bg-background p-2"
+      value={shown} onChange={event => {
+        const raw = event.target.value
+        const number = readFigure(raw)
+        setEdit({raw, number})
+        onChange(number)
+      }} />
+    {invalid && <span id={errorId} className="block text-destructive">
+      {percent ? 'Ange ett tal från 0 till 100.' : 'Kontrollera talet och antalet siffror.'} Använd komma eller punkt som decimaltecken.
+    </span>}
+  </>
+}
+
+export function FrameworkReview({ purchase, value, onChange, framework = 'k2', overviewYears, hasPrior = false, hasTwoPrior = false }: {
   value: Answers
   purchase?: { company: string, type: 'Abonnemang' | 'Engångsköp' }
   framework?: 'k2' | 'k3'
+  overviewYears?: number
   hasPrior?: boolean
   hasTwoPrior?: boolean
   onChange: (input: Answers) => void
 }) {
+  const turnoverHelp = useId()
   const parsed = FrameworkAssessmentSchema.safeParse(value)
   const assessment = parsed.success ? assessFramework(parsed.data) : null
   const lines = assessment ? [
@@ -33,9 +80,11 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
           const choice = event.target.value
           const next = {...value,[field]:choice === '' ? undefined : choices === binary ? choice === 'true' : choice}
           if (field==='history' && choice!=='established') {
+            delete next.overviewHistory
             delete next.penultimate
             delete next.materialDeferredTax
             delete next.buildingRevenuePercent
+            delete next.firstK2Application
             delete next.priorK2
             delete next.normallyOutside1B
             if (choice!=='second') delete next.previous
@@ -43,7 +92,9 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
           if ((field === 'articlesRequireAudit' || field === 'registeredAuditorAtYearEnd') && choice !== 'false') {
             delete next.voluntaryAuditorForYear
           }
+          if (field==='priorK2' && choice!=='false') delete next.firstK2Application
           if (field==='priorK2' && choice!=='true') delete next.normallyOutside1B
+          if (field === 'groupRole' && choice !== value.groupRole) delete next.hasConsolidatingParent
           if (field==='groupRole' && choice!=='parent') {
             delete next.groupHistory
             delete next.groupRegulatedMarket
@@ -81,9 +132,9 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
     <fieldset className="grid gap-2 sm:grid-cols-3">
       <legend className="font-medium">{title}</legend>
       {(['employees','balance','turnover'] as const).map(field=><label key={field}>
-        {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning för tolv månader i kr'}[field]}
-        <input type="number" min={0} step="any" className="block w-full min-w-0 rounded border bg-background p-2"
-          value={value[key]?.[field] ?? ''} onChange={e=>onChange({...value,[key]:{...value[key],[field]:e.target.value === '' ? undefined : e.target.valueAsNumber}})}/>
+        {{employees:'Medelantal anställda',balance:'Balansomslutning i kr',turnover:'Nettoomsättning omräknad till tolv månader i kr'}[field]}
+        <FigureInput value={value[key]?.[field]} hint={field === 'turnover' ? turnoverHelp : undefined}
+          onChange={number=>onChange({...value,[key]:{...value[key],[field]:number}})} />
       </label>)}
     </fieldset>
   )
@@ -100,6 +151,8 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
     </div>
   }
   const parent = value.groupRole === 'parent'
+  const hasTurnover = (value.history && value.history !== 'first') ||
+    (parent && value.groupHistory && value.groupHistory !== 'first')
   const newRules = value.periodStart >= '2026-01-01' || (value.history==='first' && value.periodStart > '2025-06-30' && value.periodEnd >= '2026-12-31')
   return <details className="rounded-lg border p-3 text-sm">
     <summary className="cursor-pointer font-semibold">Kontrollera K2 för {value.periodStart} – {value.periodEnd}</summary>
@@ -107,9 +160,33 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       <p>Utgå från företagets verkliga räkenskapsår, även om äldre år saknas i Nordklart.</p>
       {select('entity','Typ av aktiebolag',{private_ab:'Privat aktiebolag',public_ab:'Publikt aktiebolag'})}
       {history}
+      {value.history === 'established' && overviewYears !== undefined &&
+        (overviewYears === 3 || (overviewYears >= 4 && value.overviewHistory === 'third')) && (
+          <label className="grid gap-1">
+            Vilket år gäller flerårsöversikten?
+            <select id="annual-overview-history" className="w-full min-w-0 rounded border bg-background p-2"
+              value={value.overviewHistory ?? ''} onChange={event => {
+                const answer = event.target.value
+                onChange({ ...value, overviewHistory: answer === 'third' || answer === 'fourth_or_later' ? answer : undefined })
+              }}>
+              <option value="">Ej angivet</option>
+              <option value="third" disabled={overviewYears >= 4}>Tredje räkenskapsåret</option>
+              <option value="fourth_or_later">Fjärde räkenskapsåret eller senare</option>
+            </select>
+            <span>Räkna även förkortade och förlängda räkenskapsår. Från det fjärde året krävs nyckeltal för årets och de tre föregående årens räkenskaper.</span>
+          </label>
+        )}
       {select('regulatedMarket','Handlas företagets värdepapper på en reglerad eller motsvarande marknad?')}
       {select('specialRegulated','Gäller särskilda redovisningsregler, exempelvis för bank eller försäkring?')}
       {select('groupRole','Koncernroll',{standalone:'Fristående bolag',parent:'Moderföretag, även i en underkoncern',subsidiary:'Dotterföretag som inte är moderföretag'})}
+      {hasTurnover && (
+        <div id={turnoverHelp} className="space-y-1 rounded bg-muted p-3">
+          <p><strong>Räkna om nettoomsättningen för varje jämförelseår.</strong> Multiplicera periodens nettoomsättning
+            med 12 och dela med antalet månader i den perioden. Nordklart använder beloppet du anger direkt.</p>
+          <p>För 12 månader eller ett redan omräknat belopp anger du summan som den är.
+            Både 1 500 000 kr på 6 månader och 4 500 000 kr på 18 månader ger 3 000 000 kr för ett år.</p>
+        </div>
+      )}
       {value.history && value.history !== 'first' && figures('previous','Föregående räkenskapsår')}
       {value.history === 'established' && figures('penultimate','Året dessförinnan')}
       {parent && <>
@@ -140,11 +217,20 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
       {newRules && value.history === 'established' && <>
         {select('materialDeferredTax','Finns en väsentlig uppskjuten skatteskuld enligt K2 punkt 1.1B i den senast färdigställda årsredovisningen?')}
         <label>Andel av nettoomsättningen från byggnader i procent enligt senast färdigställd årsredovisning
-          <input type="number" min={0} max={100} step="any" className="block w-full rounded border p-2" value={value.buildingRevenuePercent ?? ''}
-            onChange={e=>onChange({...value,buildingRevenuePercent:e.target.value===''?undefined:e.target.valueAsNumber})}/>
+          <FigureInput value={value.buildingRevenuePercent} percent
+            onChange={number=>onChange({...value,buildingRevenuePercent:number})} />
         </label>
+      </>}
+      {((newRules && value.history === 'established') ||
+        (overviewYears !== undefined && (value.history === 'second' || value.history === 'established'))) && <>
         {select('priorK2','Tillämpade bolaget K2 föregående år?')}
-        {value.priorK2 && select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
+        {newRules && value.history === 'established' && value.priorK2 &&
+          select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
+        {overviewYears !== undefined && value.priorK2 === false && <>
+          {!newRules && value.history === 'established' &&
+            select('firstK2Application','Är det första gången bolaget tillämpar K2?')}
+          <p>Vid byte från K3 till K2 behöver du kontrollera att bytet är tillåtet, stämma av ingående balans och jämförelsetal samt bedöma om ytterligare upplysningar behövs. Nordklart beskriver bytet och möjlig bristande jämförbarhet i noten om redovisningsprinciper.</p>
+        </>}
       </>}
       {select('articlesRequireAudit','Kräver bolagsordningen revision? Svara nej endast om den medger att revisor saknas.')}
       {select('registeredAuditorAtYearEnd','Fanns en registrerad revisor vid årets slut?')}
@@ -162,6 +248,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', h
             'Nordklart – preliminär K2-bedömning före köp',
             purchase.type, purchase.company.replace(/[\r\n]+/g, ' '),
             `${value.periodStart} – ${value.periodEnd}`, '', ...lines, '',
+            ...(hasTurnover ? ['Prövningen utgår från nettoomsättning omräknad till tolv månader för varje jämförelseår.', ''] : []),
             'Gör den slutliga prövningen i årsredovisningen. K3 är endast ett utkast i Nordklart och måste färdigställas externt.',
           ].join('\n'))}`}>
           Hämta preliminär K2-bedömning

@@ -37,7 +37,7 @@ export interface K2FormalReportNode {
 
 export interface K2FormalReportModel {
   modelVersion: 'k2-risbs-2024-09-12-v1'
-  mappingVersion: 'k2-bas-2026-v1' | typeof K2_MAPPING_VERSION
+  mappingVersion: 'k2-bas-2026-v1' | 'k2-bas-2026-v2' | typeof K2_MAPPING_VERSION
   framework: 'k2'
   taxonomyEntryPointId: string
   taxonomyRegistryId: string
@@ -46,7 +46,9 @@ export interface K2FormalReportModel {
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
   sourceNetRevenue?: number
+  assetBasis?: K2MappingResult['assetBasis']
   dispositionBasis?: K2MappingResult['dispositionBasis']
+  previousResultBeforeRounding?: number
   sourceDifferences?: K2MappingResult['sourceDifferences']
   warnings: string[]
   unmappedAccounts: K2MappingResult['unmappedAccounts']
@@ -443,8 +445,10 @@ export function buildK2FormalReportModel(
     rr: mapping.rr,
     br: mapping.br,
     totals: mapping.totals,
+    assetBasis: mapping.assetBasis,
     ...(mapping.sourceNetRevenue !== undefined && { sourceNetRevenue: mapping.sourceNetRevenue }),
     ...(mapping.dispositionBasis && { dispositionBasis: mapping.dispositionBasis }),
+    ...(mapping.previousResultBeforeRounding != null && { previousResultBeforeRounding: mapping.previousResultBeforeRounding }),
     ...(mapping.sourceDifferences && { sourceDifferences: mapping.sourceDifferences }),
     warnings: mapping.warnings,
     unmappedAccounts: mapping.unmappedAccounts,
@@ -540,6 +544,14 @@ export function applyVerifiedComparativeSnapshot(
   ) as K2FormalReportModel['totals']
 
   const model: K2FormalReportModel = { ...currentModel, nodes, rr, br, totals }
+  if (currentModel.assetBasis) {
+    model.assetBasis = Object.fromEntries(Object.entries(currentModel.assetBasis).map(([concept, basis]) =>
+      [concept, { current: basis.current, previous: priorModel.assetBasis?.[concept]?.current ?? null }]))
+  }
+  // A printed or legacy snapshot may only carry the displayed whole SEK.
+  // Never reuse the precision of a different comparison year.
+  if (priorModel.dispositionBasis) model.previousResultBeforeRounding = priorModel.dispositionBasis.result
+  else delete model.previousResultBeforeRounding
   if (currentModel.sourceDifferences || priorModel.sourceDifferences?.current) {
     model.sourceDifferences = {
       current: currentModel.sourceDifferences?.current,

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import AgencyPage from '@/app/(dashboard)/agency/page'
+import * as membershipReads from '../memberships'
 
 const from = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/server', () => ({
@@ -87,4 +88,80 @@ it('F70 bounds UUID filters and merges company names across 201 agency membershi
     if (batch.includes('100')) throw new Error('Byrå saknas')
     return batch
   })).rejects.toThrow('Byrå saknas')
+})
+
+// The overview is a separate, paginated view. Its own exact row count can
+// agree on every page while disagreeing with the active client links.
+function mockGroupedOverview(groups: { active: number; total: number; visible: number }[]) {
+  const starts: number[][] = groups.map(() => [])
+  const agencies = Array.from({ length: 1 + 100 * (groups.length - 1) }, (_, i) =>
+    ({ agency_id: String(i), role: 'member' }))
+  from.mockImplementation((table: string) => {
+    let group = 0
+    let active = false
+    const query = {
+      select: () => query,
+      in: (key: string, ids: string[]) => {
+        if (key === 'agency_id') group = Number(ids[0]) / 100
+        return query
+      },
+      eq: (key: string, status: string) => {
+        if (key === 'status' && status === 'active') active = true
+        return query
+      },
+      neq: () => query,
+      order: () => query,
+      get count() {
+        if (table !== 'agency_clients') return 0
+        return active ? groups[group].active : groups[group].total
+      },
+      range: (start: number, end: number) => {
+        if (table === 'agency_members') return { count: agencies.length, data: agencies.slice(start, end + 1) }
+        starts[group].push(start)
+        const count = groups[group].visible
+        return { count, data: Array.from({ length: Math.min(count - start, 350, end - start + 1) }, (_, i) => ({
+          agency_id: String(group * 100), company_id: String(start + i), company_name: 'Klient ' + (start + i),
+          bank_status: 'connected', review_items_count: 0,
+        })) }
+      },
+    }
+    return query
+  })
+  return starts
+}
+
+it.each([
+  { issue: 'missing last client', groups: [{ active: 2001, total: 2001, visible: 2000 }] },
+  { issue: 'more active links than total', groups: [{ active: 2001, total: 2000, visible: 2001 }] },
+  { issue: 'opposing discrepancies', groups: [
+    { active: 2001, total: 2001, visible: 2000 }, { active: 1, total: 2, visible: 2 },
+  ] },
+])('F70 does not declare the queue clear with $issue', async ({ groups }) => {
+  mockGroupedOverview(groups)
+  const html = renderToStaticMarkup(await AgencyPage())
+  expect(html).toContain('role="alert"')
+  expect(html).toContain('Försök igen')
+  expect(html).toContain('href="/agency/clients"')
+  expect(html).not.toMatch(/Allt är i fas|Inga kunder behöver åtgärd|Klient 0/)
+})
+
+it('F70 accepts 2,001 quiet clients and pending links across short pages', async () => {
+  const starts = mockGroupedOverview([{ active: 2001, total: 2010, visible: 2001 }])
+  const html = renderToStaticMarkup(await AgencyPage())
+  expect(html).toContain('Allt är i fas')
+  expect(starts).toEqual([[0, 350, 700, 1050, 1400, 1750]])
+})
+
+it('F70 shares the layout membership reader and stops on a failed membership lookup', async () => {
+  const read = vi.spyOn(membershipReads, 'agencyMemberships').mockResolvedValueOnce(null)
+  from.mockClear()
+  try {
+    const html = renderToStaticMarkup(await AgencyPage())
+    expect(html).toContain('byråtillhörighet')
+    expect(html).toContain('Försök igen')
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ from }), 'user')
+    expect(from).not.toHaveBeenCalled()
+  } finally {
+    read.mockRestore()
+  }
 })

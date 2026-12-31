@@ -1,3 +1,4 @@
+import { parentDetails } from './parent-disclosure'
 import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -35,9 +36,7 @@ export interface NarrativeOverrides {
   /** ÅRL 5:15 § — eventualförpliktelser (borgensåtaganden, garantier).
    *  Null → "Inga." */
   contingent_liabilities: string | null
-  /** BFNAR 2016:10 kap. 19 / BFNAR 2012:1 kap. 8 — moderföretagets namn.
-   *  Note is emitted only when this is set; org_number and city are
-   *  optional follow-up details. */
+  /** ÅRL 5:21. All three details are required for a consolidating parent. */
   parent_company_name: string | null
   parent_company_org_number: string | null
   parent_company_city: string | null
@@ -141,6 +140,11 @@ export async function upsertNarrative(
     : input.report_framework && input.report_framework !== existing?.report_framework
       ? { report_framework: input.report_framework, framework_version: null }
       : {}
+  // Unrelated changes must not replay an earlier editor's answer or parent details.
+  const parentAnswer = (input.framework_assessment === undefined
+    ? existing?.framework_assessment : input.framework_assessment)?.hasConsolidatingParent
+  const editingParent = input.parent_company_name !== undefined || input.parent_company_org_number !== undefined ||
+    input.parent_company_city !== undefined || input.framework_assessment?.hasConsolidatingParent === false
   const payload = {
     user_id: userId,
     company_id: companyId,
@@ -204,18 +208,11 @@ export async function upsertNarrative(
       input.contingent_liabilities !== undefined
         ? input.contingent_liabilities
         : existing?.contingent_liabilities ?? null,
-    parent_company_name:
-      input.parent_company_name !== undefined
-        ? input.parent_company_name
-        : existing?.parent_company_name ?? null,
-    parent_company_org_number:
-      input.parent_company_org_number !== undefined
-        ? input.parent_company_org_number
-        : existing?.parent_company_org_number ?? null,
-    parent_company_city:
-      input.parent_company_city !== undefined
-        ? input.parent_company_city
-        : existing?.parent_company_city ?? null,
+    ...(editingParent && parentDetails(parentAnswer, {
+      parent_company_name: input.parent_company_name === undefined ? existing?.parent_company_name ?? null : input.parent_company_name,
+      parent_company_org_number: input.parent_company_org_number === undefined ? existing?.parent_company_org_number ?? null : input.parent_company_org_number,
+      parent_company_city: input.parent_company_city === undefined ? existing?.parent_company_city ?? null : input.parent_company_city,
+    })),
   }
   const { data, error } = await supabase
     .from(TABLE)

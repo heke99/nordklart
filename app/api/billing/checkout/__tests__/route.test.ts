@@ -26,7 +26,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }))
 
 vi.mock('@/lib/company/context', () => ({
-  getActiveCompanyId: vi.fn().mockResolvedValue('company-1'),
+  getActiveCompanyId: vi.fn(async () => COMPANY_ID),
 }))
 
 const canManageBillingMock = vi.fn()
@@ -48,6 +48,7 @@ vi.mock('@/lib/billing/stripe', () => ({
 
 import { POST } from '../route'
 
+const COMPANY_ID = '33333333-3333-4333-8333-333333333333'
 const VERSION_ID = '11111111-1111-4111-8111-111111111111'
 const PERIOD_ID = '22222222-2222-4222-8222-222222222222'
 
@@ -56,7 +57,7 @@ const plan = { id: 'plan-1', code: 'year_end_one_time', name: 'Bokslut', product
 const product = { id: 'prod-1', code: 'year_end', product_type: 'one_time', status: 'active', stripe_tax_code: 'txcd_x' }
 
 function checkoutRequest(body: Record<string, unknown>) {
-  return createMockRequest('/api/billing/checkout', { method: 'POST', body })
+  return createMockRequest('/api/billing/checkout', { method: 'POST', body: { companyId: COMPANY_ID, ...body } })
 }
 
 // Record both local writes without bypassing the queued PostgREST responses.
@@ -94,6 +95,45 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     canManageBillingMock.mockResolvedValue(true)
   })
 
+  it.each([
+    ['subscription', {}],
+    ['add-on', {}],
+    ['existing year', { fiscalPeriodId: PERIOD_ID, externalCompletion: true }],
+    ['new year', { newFiscalPeriod: { start: '2025-01-01', end: '2025-12-31', confirmCreation: true } }],
+  ] as const)('Å1 stops a stale offer for a different active company before side effects (%s)', async (kind, selection) => {
+    const stripe = await import('@/lib/billing/stripe')
+    // The buyer is also an owner of the newly selected company. Without
+    // binding the view, that company's own valid offer would be purchased.
+    const monthly = { ...version, trial_days: 0, billing_interval: 'month' }
+    const offer = kind === 'subscription'
+      ? [monthly, { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
+          { ...product, product_type: 'subscription' }, null, null]
+      : kind === 'add-on'
+        ? [monthly, { ...plan, code: 'addon_extra_company_user' }, { ...product, product_type: 'addon' },
+            { id: 'base', status: 'active', starts_at: '2021-01-01', current_period_end: null }]
+        : [version, plan, product, ...(kind === 'new year' ? [PERIOD_ID, { id: PERIOD_ID, period_end: '2025-12-31' }, null] : [null])]
+    for (const data of [...offer, { stripe_customer_id: 'cus_other' }, null, null, null]) enqueueService({ data })
+    const { response, insert } = await checkoutWithWrites({
+      companyId: '44444444-4444-4444-8444-444444444444', planVersionId: VERSION_ID, ...selection,
+    })
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toMatch(/aktivt företag.*ladda om/i)
+    expect(mockServiceSupabase.from).not.toHaveBeenCalled()
+    expect(mockServiceSupabase.rpc).not.toHaveBeenCalled()
+    expect(stripe.stripePriceMatchesPlan).not.toHaveBeenCalled()
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    expect(stripe.reconcileCheckout).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  it.each([undefined, null, '', 'invalid'])('Å1 rejects a view with no valid company (%s)', async companyId => {
+    const response = await POST(checkoutRequest({ companyId, planVersionId: VERSION_ID }))
+    expect(response.status).toBe(422)
+    expect((await response.json()).error).toMatch(/ladda om/i)
+    expect(mockServiceSupabase.from).not.toHaveBeenCalled()
+  })
+
   const assessment = {
     periodStart: '2025-01-01', periodEnd: '2025-12-31', entity: 'private_ab', history: 'first',
     regulatedMarket: false, specialRegulated: false, groupRole: 'standalone',
@@ -102,6 +142,26 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
   const reviewedPeriod = { period_id: PERIOD_ID, period_start: assessment.periodStart, period_end: assessment.periodEnd }
   const figures = { employees: 1, balance: 123456, turnover: 234567 }
   const established = { ...assessment, history: 'established', previous: figures, penultimate: figures }
+
+  it.each([
+    [false, 'provisioning_pending', 409, 'aktivering'],
+    [true, null, 409, 'redan'],
+    [false, 'database_error', 503, 'kontrolleras'],
+    [false, 'unauthorized', 403, 'behörighet'],
+    [false, 'disabled', 409, 'avstängd'],
+  ] as const)('does not resell Bankgiro for allowed=%s reason=%s', async (allowed, reason, status, message) => {
+    for (const data of [
+      { ...version, billing_interval: 'month' }, { ...plan, code: 'addon_bankgiro_operations' },
+      { ...product, product_type: 'addon', code: 'commercial_addons' },
+    ]) enqueueService({ data })
+    featureAccess.mockResolvedValueOnce({ allowed, reason })
+    const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+    expect(response.status).toBe(status)
+    expect(await response.text()).toContain(message)
+    expect(featureAccess).toHaveBeenCalledWith(mockUserSupabase, COMPANY_ID, 'bankgiro.operations')
+    expect(insert).not.toHaveBeenCalled()
+    expect((await import('@/lib/billing/stripe')).createStripeCheckoutSession).not.toHaveBeenCalled()
+  })
 
   it('Å3 rejects simultaneous external completion and K2 before creating a year', async () => {
     resetUser()
@@ -156,7 +216,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
         expect(insert).toHaveBeenCalledBefore(vi.mocked(stripe.createStripeCheckoutSession))
         const [request] = vi.mocked(stripe.createStripeCheckoutSession).mock.calls[0]
         expect(request.metadata).toStrictEqual({
-          nordklart_checkout_id: row.id, nordklart_company_id: 'company-1', nordklart_plan_version_id: VERSION_ID,
+          nordklart_checkout_id: row.id, nordklart_company_id: COMPANY_ID, nordklart_plan_version_id: VERSION_ID,
           nordklart_checkout_kind: 'one_time', nordklart_fiscal_period_id: PERIOD_ID,
         })
         expect(JSON.stringify(request)).not.toMatch(/balance|turnover|year_end_review|audit_required|frameworkAssessment/)
@@ -492,6 +552,108 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     expect(body.error).toContain('pågående betalning')
   })
 
+  describe.each(['one_time', 'subscription', 'addon'] as const)('Å1 earlier %s price version', kind => {
+    it.each(['expired', 'lost-id', 'open', 'paid', 'processing', 'price', 'customer', 'owner', 'quote', 'race', 'read-error'])(
+      'releases only a confirmed expired, unpaid session (%s)', async scenario => {
+        const stripe = await import('@/lib/billing/stripe')
+        const actual = await vi.importActual<typeof import('@/lib/billing/stripe')>('@/lib/billing/stripe')
+        const once = kind === 'one_time'
+        const parent = kind === 'addon' ? 'base' : null
+        const options = { planVersionId: VERSION_ID, ...(once && { fiscalPeriodId: PERIOD_ID }) }
+        const current = { ...version, billing_interval: once ? 'one_time' : 'month', trial_days: 0 }
+        const old = { ...current, id: 'previous', status: 'retired', stripe_price_id: 'price_old', price_excl_vat: 799 }
+        const prior = {
+          id: 'reservation', company_id: COMPANY_ID, plan_version_id: old.id, stripe_customer_id: 'cus_1',
+          created_by: scenario === 'owner' ? 'other' : 'user-1', updated_at: '2026-03-01T10:00:00Z',
+          checkout_kind: kind, fiscal_period_id: once ? PERIOD_ID : null, parent_subscription_id: parent,
+          stripe_checkout_session_id: scenario === 'lost-id' ? null : 'cs_old', status: scenario === 'lost-id' ? 'created' : 'open',
+          amount_excl_vat: 799, currency: 'SEK', metadata: { checkout_quote: {
+            stripe_price_id: scenario === 'quote' ? 'price_another' : old.stripe_price_id,
+            price_excl_vat: 799, tax_behavior: 'exclusive', trial_days: 0,
+          } },
+        }
+        const setup = () => {
+          enqueueUser({ data: { entity_type: 'enskild_firma' } })
+          for (const data of [
+            current, { ...plan, is_public: true, audience_type: 'company',
+              code: once ? plan.code : parent ? 'addon_extra_company_user' : 'company_start' },
+            { ...product, product_type: kind },
+            ...(once ? [{ id: PERIOD_ID, period_end: '2024-12-31' }, null]
+              : parent ? [{ id: parent, status: 'active', starts_at: '2020-01-01', current_period_end: null }] : [null, null]),
+            { stripe_customer_id: 'cus_1' },
+          ]) enqueueService({ data })
+        }
+        setup()
+        enqueueService(scenario === 'read-error' ? { error: { code: 'timeout' } } : { data: old })
+        const object = {
+          id: 'cs_old', customer: scenario === 'customer' ? 'cus_other' : 'cus_1', client_reference_id: prior.id,
+          mode: once ? 'payment' : 'subscription', payment_status: scenario === 'paid' ? 'paid' : 'unpaid',
+          status: scenario === 'open' ? 'open' : scenario === 'processing' ? 'complete' : 'expired',
+          url: 'https://stripe.test/old', currency: 'sek', automatic_tax: { enabled: true },
+          billing_address_collection: 'required', tax_id_collection: { enabled: true },
+          metadata: { nordklart_checkout_id: prior.id, nordklart_company_id: COMPANY_ID, nordklart_checkout_kind: kind,
+            nordklart_plan_version_id: old.id, ...(once && { nordklart_fiscal_period_id: PERIOD_ID }),
+            ...(parent && { nordklart_parent_subscription_id: parent }) },
+          line_items: { has_more: false, data: [{ quantity: 1, price: { id: scenario === 'price' ? 'price_1' : old.stripe_price_id } }] },
+        }
+        const http = vi.fn(async (url: string, init: RequestInit) => {
+          expect(init.method).toBe('GET')
+          if (url.includes('/checkout/sessions?')) return Response.json({ has_more: false, data: [object] })
+          expect(url).toContain('/checkout/sessions/cs_old?expand[]=line_items')
+          return Response.json(object)
+        })
+        vi.stubGlobal('fetch', http)
+        vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
+        const update = vi.fn()
+        const insert = vi.fn()
+        const from = mockServiceSupabase.from.getMockImplementation()!
+        let result!: Response
+        try {
+          await vi.mocked(stripe.reconcileCheckout).withImplementation(actual.reconcileCheckout, async () => {
+            await mockServiceSupabase.from.withImplementation((table: string) => {
+              if (table !== 'billing_checkout_sessions') return from(table)
+              // Apply the real equality filters. Filtering by today's version
+              // alone would miss yesterday's still-reserved fiscal year.
+              let match = true
+              return {
+                select() { return this }, limit() { return this }, in() { return this }, is() { return this },
+                eq(k: string, value: unknown) {
+                  if (k in prior && prior[k as keyof typeof prior] !== value) match = false
+                  return this
+                },
+                update(value: object) { update(value); return this },
+                insert(value: object) { insert(value); return { error: { code: '23505' } } },
+                maybeSingle: async () => ({ data: match && !(scenario === 'race' && update.mock.calls.length) ? prior : null }),
+              }
+            }, async () => { result = await POST(checkoutRequest(options)) })
+          })
+        } finally {
+          vi.unstubAllEnvs()
+          vi.unstubAllGlobals()
+        }
+        expect(result.status).toBe(scenario === 'read-error' ? 503 : 409)
+        const body = await result.json()
+        expect(body.url).toBeUndefined()
+        expect(insert).not.toHaveBeenCalled()
+        expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
+        expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
+        if (['owner', 'quote', 'read-error'].includes(scenario)) expect(http).not.toHaveBeenCalled()
+        else expect(http).toHaveBeenCalledTimes(scenario === 'lost-id' ? 2 : 1)
+        if (['expired', 'lost-id', 'race'].includes(scenario)) {
+          expect(update).toHaveBeenCalledExactlyOnceWith({ status: 'expired', stripe_checkout_session_id: 'cs_old' })
+        } else expect(update).not.toHaveBeenCalled()
+        if (scenario === 'expired' || scenario === 'lost-id') {
+          expect(body.error).toMatch(/löpt ut.*nytt köp/i)
+          setup()
+          for (const data of [null, null, { id: 'saved' }]) enqueueService({ data })
+          const retry = await checkoutWithWrites(options)
+          expect(retry.response.status).toBe(200)
+          expect(retry.insert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ plan_version_id: VERSION_ID }))
+          expect(stripe.createStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ priceId: 'price_1' }))
+        } else expect(body.error).not.toContain('nytt köp')
+      })
+  })
+
   it.each(['open','expired','changed','unknown','db','offline','price','owner'] as const)(
     'reconciles the existing reservation without a second checkout (%s)',async scenario=>{
       const stripe = await import('@/lib/billing/stripe')
@@ -514,7 +676,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
       if(scenario==='open') expect(body.url).toBe('https://stripe.test/same')
       else expect(body.url).toBeUndefined()
       if(scenario==='price'||scenario==='owner') expect(reconcile).not.toHaveBeenCalled()
-      else expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({companyId:'company-1',periodId:PERIOD_ID,
+      else expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({companyId:COMPANY_ID,periodId:PERIOD_ID,
         priceId:'price_1',checkoutId:'reservation',customerId:'cus_1',sessionId:null}))
       expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
       expect(stripe.expireStripeCheckoutSession).not.toHaveBeenCalled()
@@ -618,7 +780,7 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
       expect.objectContaining({
         mode: 'payment',
         metadata: expect.objectContaining({
-          nordklart_company_id: 'company-1',
+          nordklart_company_id: COMPANY_ID,
           nordklart_fiscal_period_id: PERIOD_ID,
           nordklart_checkout_kind: 'one_time',
         }),
@@ -626,7 +788,12 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     )
     // The local reservation remains identifiable on return. A browser
     // cancellation alone is not proof that the session has expired.
-    const args = vi.mocked(createStripeCheckoutSession).mock.calls[0][0] as { cancelUrl: string }
+    const args = vi.mocked(createStripeCheckoutSession).mock.calls[0][0] as {
+      cancelUrl: string; successUrl: string; clientReferenceId: string
+    }
+    for (const url of [args.successUrl, args.cancelUrl]) {
+      expect(new URL(url).searchParams.get('checkout_id')).toBe(args.clientReferenceId)
+    }
     expect(args.cancelUrl).toContain('checkout=cancelled')
     expect(args.cancelUrl).toContain('checkout_id=')
   })
@@ -679,7 +846,7 @@ describe.each(recordedPrices)('Å1 purchase stops for %s v%s', (code, _version, 
     ]) enqueueService({ data })
     const { response, insert } = await checkoutWithWrites(request)
     expect(response.status).toBe(status)
-    expect(featureAccess).toHaveBeenCalledExactlyOnceWith(mockUserSupabase, 'company-1', oneTime ? 'year_end.projects' : 'bookkeeping.core')
+    expect(featureAccess).toHaveBeenCalledExactlyOnceWith(mockUserSupabase, COMPANY_ID, oneTime ? 'year_end.projects' : 'bookkeeping.core')
     if (status === 200) {
       expect(insert).toHaveBeenCalledOnce()
       expect(stripe.createStripeCheckoutSession).toHaveBeenCalledOnce()
@@ -735,9 +902,9 @@ it.each(recordedPrices)('Å1 passes the selected %s v%s to checkout with its own
       priceId, versionId: VERSION_ID, amount, interval, currency: 'SEK', taxCode, taxBehavior, vatRate: 25,
     }))
     expect(stripe.createStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      priceId, mode, trialPeriodDays: Number(days), customerId: 'cus_1',
+      priceId, mode, trialPeriodDays: Number(days), customerId: 'cus_1', currency: 'SEK',
       metadata: {
-        nordklart_company_id: 'company-1', nordklart_checkout_id: expect.any(String),
+        nordklart_company_id: COMPANY_ID, nordklart_checkout_id: expect.any(String),
         nordklart_plan_version_id: VERSION_ID, nordklart_checkout_kind: kind,
         ...(oneTime && { nordklart_fiscal_period_id: PERIOD_ID }),
       },
@@ -757,13 +924,33 @@ describe('POST /api/billing/checkout — base plans', () => {
     canManageBillingMock.mockResolvedValue(true)
   })
 
+  it.each(['existing', 'unavailable', 'settled-during-checkout', 'second-read-error'])(
+    'Å1 checks feature add-on contracts before creating a Stripe link (%s)', async scenario => {
+      const delayed = scenario === 'settled-during-checkout' || scenario === 'second-read-error'
+      const unavailable = scenario === 'unavailable' || scenario === 'second-read-error'
+      if (delayed) enqueueFor('company_subscription_items', { data: null })
+      enqueueFor('company_subscription_items', unavailable ? { error: { code: 'timeout' } } : { data: { id: 'existing' } })
+      for (const data of [
+        baseVersion, { ...plan, code: 'addon_api_webhooks' }, { ...baseProduct, product_type: 'addon' },
+        { id: 'base', status: 'active', starts_at: '2021-01-01', current_period_end: null },
+        { stripe_customer_id: 'cus_1' }, null, null, null,
+      ]) enqueueService({ data })
+      const { response, insert, update } = await checkoutWithWrites({ planVersionId: VERSION_ID })
+      expect(response.status).toBe(unavailable ? 503 : 409)
+      expect((await response.json()).error).toMatch(unavailable ? /kontrolleras/ : /redan ett avtal/)
+      expect(insert).toHaveBeenCalledTimes(delayed ? 1 : 0)
+      if (delayed) expect(update).toHaveBeenCalledWith({ status: 'failed' })
+      else expect(update).not.toHaveBeenCalled()
+      expect((await import('@/lib/billing/stripe')).createStripeCheckoutSession).not.toHaveBeenCalled()
+    })
+
   it.each([true, false])('Å1 rechecks bookkeeping before returning a reserved link, access granted=%s', async granted => {
     const stripe = await import('@/lib/billing/stripe')
     featureAccess.mockResolvedValueOnce(granted
       ? { allowed: true, sourceType: 'commercial_grant' }
       : { allowed: false, reason: 'missing_entitlement' })
     const reservation = {
-      id: 'reservation', company_id: 'company-1', status: 'open', updated_at: '2026-03-01T10:00:00Z',
+      id: 'reservation', company_id: COMPANY_ID, status: 'open', updated_at: '2026-03-01T10:00:00Z',
       checkout_kind: 'subscription', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: null,
       stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
       amount_excl_vat: baseVersion.price_excl_vat, currency: baseVersion.currency,
@@ -816,7 +1003,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       ...(quotedDays !== undefined && { trial_days: quotedDays }),
     }
     const reservation = {
-      id: 'existing', company_id: 'company-1', status: 'open', updated_at: '2026-03-01T10:00:00Z',
+      id: 'existing', company_id: COMPANY_ID, status: 'open', updated_at: '2026-03-01T10:00:00Z',
       checkout_kind: 'subscription', plan_version_id: VERSION_ID, fiscal_period_id: null, parent_subscription_id: null,
       stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', created_by: 'user-1',
       amount_excl_vat: 199, currency: 'SEK', metadata: mode === 'legacy' ? {} : { checkout_quote: quote },
@@ -925,7 +1112,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       if (open) {
         expect(insert).toHaveBeenCalledWith(expect.objectContaining({ parent_subscription_id: parent.id }))
         expect(stripe.createStripeCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({
-          trialPeriodDays: 0,
+          trialPeriodDays: 0, currency: 'SEK',
           addonPeriodEnd: period != null ? now + period : trial != null ? now + trial : undefined,
           metadata: expect.objectContaining({ nordklart_parent_subscription_id: parent.id }),
         }))
@@ -973,10 +1160,10 @@ describe('POST /api/billing/checkout — base plans', () => {
   ])('Å1 rechecks an existing add-on checkout after the base period ends (%s)', async scenario => {
     const stripe = await import('@/lib/billing/stripe')
     const past = '2025-01-01T00:00:00Z'
-    const parent = { id: 'existing', company_id: 'company-1', status: 'trialing', starts_at: '2024-01-01',
+    const parent = { id: 'existing', company_id: COMPANY_ID, status: 'trialing', starts_at: '2024-01-01',
       current_period_end: null, trial_ends_at: past }
     const pending = {
-      id: 'reservation', company_id: scenario === 'company' ? 'other' : 'company-1', status: 'open', updated_at: past,
+      id: 'reservation', company_id: scenario === 'company' ? 'other' : COMPANY_ID, status: 'open', updated_at: past,
       checkout_kind: 'addon', plan_version_id: VERSION_ID, fiscal_period_id: null,
       parent_subscription_id: scenario === 'parent' ? 'other' : parent.id,
       stripe_customer_id: 'cus_1', stripe_checkout_session_id: 'cs_1', created_by: scenario === 'owner' ? 'other' : 'user-1',
@@ -1015,7 +1202,7 @@ describe('POST /api/billing/checkout — base plans', () => {
     if (attempts.includes(scenario)) {
       expect(stripe.stripePriceMatchesPlan).toHaveBeenCalledOnce()
       expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({
-        checkoutId: pending.id, sessionId: 'cs_1', companyId: 'company-1', priceId: 'price_1', kind: 'addon',
+        checkoutId: pending.id, sessionId: 'cs_1', companyId: COMPANY_ID, priceId: 'price_1', kind: 'addon',
       }))
       expect(expire).toHaveBeenCalledExactlyOnceWith('cs_1')
     } else {
@@ -1030,7 +1217,7 @@ describe('POST /api/billing/checkout — base plans', () => {
     'Å1 checks the current base after reconciling an open add-on (%s)', async mode => {
       const stripe = await import('@/lib/billing/stripe')
       const now = Date.now()
-      const parent = { id: 'parent', company_id: 'company-1', status: 'active', starts_at: new Date(now - 1000).toISOString(),
+      const parent = { id: 'parent', company_id: COMPANY_ID, status: 'active', starts_at: new Date(now - 1000).toISOString(),
         trial_ends_at: null, current_period_end: new Date(now + 3600000).toISOString() }
       const profile = { stripe_customer_id: 'cus_1' }
       const prior = {
@@ -1085,8 +1272,10 @@ describe('POST /api/billing/checkout — base plans', () => {
         trial_ends_at: null, current_period_end: new Date(now + 35 * 60 * 1000).toISOString(),
       }
       const enqueue = () => {
+        enqueueFor('company_subscription_items', { data: null })
+        featureAccess.mockResolvedValueOnce({ allowed: false, reason: status === 'created' ? 'expired' : 'missing_entitlement' })
         for (const data of [
-          baseVersion, { ...plan, code: 'bankgiro' }, { ...baseProduct, product_type: 'addon' },
+          baseVersion, { ...plan, code: 'addon_bankgiro_operations' }, { ...baseProduct, product_type: 'addon' },
           parent, { stripe_customer_id: 'cus_1' },
         ]) enqueueService({ data })
       }
@@ -1108,7 +1297,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       enqueue()
       enqueueService({ data: { ...reservation, status, updated_at: new Date(now).toISOString(),
         stripe_checkout_session_id: status === 'created' ? null : 'cs_1' } })
-      enqueueService({ data: { ...parent, company_id: 'company-1' } })
+      enqueueService({ data: { ...parent, company_id: COMPANY_ID } })
       enqueueService({ data: { id: reservation.id } })
       vi.mocked(stripe.reconcileCheckout).mockReset().mockResolvedValueOnce({
         id: 'cs_1', status: 'open', url: 'https://stripe.test/session', expiresAt: now + 35 * 60 * 1000,
@@ -1161,7 +1350,7 @@ describe('POST /api/billing/checkout — base plans', () => {
       try {
         const now = Date.parse('2026-06-15T12:00:00Z')
         vi.setSystemTime(now)
-        const parent = { id: 'base', company_id: 'company-1', status: 'active', starts_at: new Date(now - 1000).toISOString(),
+        const parent = { id: 'base', company_id: COMPANY_ID, status: 'active', starts_at: new Date(now - 1000).toISOString(),
           current_period_end: new Date(now + 60000).toISOString(), trial_ends_at: null }
         const profile = { stripe_customer_id: 'cus_1' }
         const pending = {
@@ -1280,6 +1469,37 @@ describe('POST /api/billing/checkout — base plans', () => {
     const response = await POST(checkoutRequest({ planVersionId: VERSION_ID }))
     expect(response.status).toBe(409)
   })
+
+  for (const kind of ['subscription', 'one_time']) {
+    it.each(['confirmed', 'wrong session', 'wrong customer', 'paid', 'unknown payment', 'open'])(
+      'Å1 keeps the ' + kind + ' reservation after a failed save unless Stripe confirms expiry (%s)', async scenario => {
+        const stripe = await import('@/lib/billing/stripe')
+        const subscription = kind === 'subscription'
+        const offer = subscription
+          ? [{ ...baseVersion, trial_days: 0 }, { ...plan, code: 'company_start', is_public: true, audience_type: 'company' },
+              baseProduct, null, null]
+          : [version, plan, product, { id: PERIOD_ID, period_end: '2024-12-31' }, null]
+        for (const data of [...offer, { stripe_customer_id: 'cus_1' }, null, null]) enqueueService({ data })
+        enqueueService({ data: null, error: { message: 'save failed' } })
+        enqueueService({ data: { status: 'created', stripe_checkout_session_id: null } })
+        enqueueService({ data: null })
+        vi.mocked(stripe.expireStripeCheckoutSession).mockResolvedValueOnce({
+          id: scenario === 'wrong session' ? 'cs_other' : 'cs_1',
+          customer: scenario === 'wrong customer' ? 'cus_other' : 'cus_1',
+          status: scenario === 'open' ? 'open' : 'expired',
+          payment_status: scenario === 'paid' ? 'paid' : scenario === 'unknown payment' ? undefined : 'unpaid',
+          url: null, subscription: null,
+        })
+        const { response, update } = await checkoutWithWrites({
+          planVersionId: VERSION_ID, ...(!subscription && { fiscalPeriodId: PERIOD_ID }),
+        })
+        expect(response.status).toBe(500)
+        expect((await response.json()).url).toBeUndefined()
+        expect(stripe.expireStripeCheckoutSession).toHaveBeenCalledExactlyOnceWith('cs_1')
+        expect(update).toHaveBeenCalledTimes(scenario === 'confirmed' ? 2 : 1)
+        if (scenario === 'confirmed') expect(update).toHaveBeenLastCalledWith({ status: 'expired', stripe_checkout_session_id: 'cs_1' })
+      })
+  }
 
   it.each(['included', 'lookup', 'persist'] as const)('handles %s without leaving a second payable link', async scenario => {
     const stripe = await import('@/lib/billing/stripe')

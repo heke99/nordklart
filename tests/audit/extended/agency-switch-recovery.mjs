@@ -1,3 +1,4 @@
+import { agencyLogin } from './agency-login.mjs'
 // Run alone against the disposable 100-client fixture with consultants 248/249.
 // The first POST never reaches the app. A manual retry commits a real POST,
 // but the browser receives a network error instead of its response.
@@ -36,12 +37,7 @@ async function check(browser, width, actor, targetName) {
     assert(active() === id, 'Dashboard and saved preference disagree')
   }
   try {
-    await page.goto(origin + '/login?next=/agency/clients')
-    await page.locator('[name=email]').fill(email)
-    await page.locator('[name=password]').fill(process.env.NKPW)
-    await page.locator('form button[type=submit]').last().click()
-    await page.waitForURL(u => u.pathname !== '/login', { waitUntil: 'domcontentloaded' })
-    if (new URL(page.url()).pathname !== '/agency/clients') await page.goto(clientsUrl)
+    await agencyLogin(page, origin, email, '/agency/clients')
     const button = open(targetName)
     await button.waitFor()
     assert(active() === original, 'Expected Testbolag A before first switch')
@@ -118,6 +114,39 @@ async function check(browser, width, actor, targetName) {
     // Ordinary user action after removing interception. Verify the reset in
     // both the rendered client menu and the local database.
     await page.goto(clientsUrl)
+    if (process.argv.includes('--cancel-navigation')) {
+      // HTTP 204 keeps the old document mounted after a successful save.
+      // The user must be able to proceed without another POST.
+      const back = open('Testbolag A')
+      await back.waitFor()
+      const posts = []
+      page.on('request', request => {
+        if (request.url() === switchUrl && request.method() === 'POST') posts.push(request)
+      })
+      const canceled = Promise.withResolvers()
+      const intercept = async route => {
+        if (!route.request().isNavigationRequest()) return route.continue()
+        await route.fulfill({ status: 204 })
+        canceled.resolve(true)
+      }
+      await page.route(appUrl, intercept)
+      try {
+        await press(back)
+        assert.equal(await Promise.race([canceled.promise, page.waitForTimeout(15000)]), true)
+      } finally {
+        await page.unroute(appUrl, intercept)
+      }
+      assert.equal(page.url(), clientsUrl)
+      assert(active() === original, 'Expected committed switch despite canceled navigation')
+      const next = page.getByRole('link', { name: 'Fortsätt till aktiv arbetsyta' })
+      await next.waitFor({ timeout: 5000 })
+      assert(await page.getByRole('button', { name: 'Valt Testbolag A', exact: true }).isDisabled())
+      await press(next)
+      await verifyDashboard('Testbolag A', original)
+      assert.equal(posts.length, 1)
+      console.log(JSON.stringify({ width, phase: 'navigation-canceled', posts: posts.length, restored: true }))
+      return
+    }
     await press(open('Testbolag A'))
     await verifyDashboard('Testbolag A', original)
     console.log(JSON.stringify({ width, restored: true }))

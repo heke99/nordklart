@@ -85,6 +85,7 @@ try {
     const extended = { ...periods[1], period_start: '2025-07-01', period_end: '2026-12-31' }
     let testTransition = false
     let testLiquidation = false
+    let savedReview
     let liquidation
     page.on('pageerror', (err) => {
       errors.push(err.message)
@@ -131,6 +132,7 @@ try {
         // Even a stale "passed" from the API must not enable an unconfirmed draft.
         lifecycle.preflight = { preflight_status: 'passed', blocking_issue_count: 0, issues: [] }
         data.company.in_liquidation = liquidation
+        if (savedReview && !testTransition) data.framework_assessment = savedReview
       }
       return route.fulfill({ json: { data, lifecycle } })
     })
@@ -229,8 +231,42 @@ try {
     await page.waitForFunction(() => document.getElementById('ar-in-liquidation')?.value === 'true')
     assert(await finalize.isDisabled())
     console.log('Å4 PASS', width, 'unrelated save preserved concurrent answer')
-    testLiquidation = false
+    await page.locator('#annual-report-narrative summary').filter({ hasText: 'Kontrollera K2' }).press('Enter')
+    const role = page.getByLabel('Koncernroll')
+    const parent = page.getByRole('combobox', { name: /Upprättar något moderföretag/ })
+    await role.selectOption('subsidiary')
+    assert.equal(await parent.inputValue(), '')
+    await parent.press('ArrowDown')
+    await page.locator('#ar-parent-name').fill('Holding AB')
+    await page.locator('#ar-parent-orgnr').fill('556012-5790')
+    await page.locator('#ar-parent-city').fill('Lund')
+    await role.selectOption('parent')
+    assert.equal(await parent.inputValue(), '')
+    await parent.press('End')
+    assert.equal(await page.locator('#ar-parent-name').count(), 0)
+    const cleared = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/arsredovisning'))
+    await saveText.press('Enter')
+    await cleared
+    const savedParent = narrativeSaves.at(-1)
+    assert.equal(savedParent.framework_assessment.groupRole, 'parent')
+    assert.equal(savedParent.framework_assessment.hasConsolidatingParent, false)
+    for (const key of ['parent_company_name','parent_company_org_number','parent_company_city']) {
+      assert.equal(savedParent[key], null)
+    }
+    console.log('Å4 PASS', width, 'subsidiary to parent resets answer, no clears all three fields')
+    savedReview = savedParent.framework_assessment
+    await page.reload()
+    await check(2025)
+    await page.locator('#ar-description').fill('Nytt verksamhetsår')
+    const unrelated = page.waitForResponse(response => response.url().includes('/narrative'))
+    await saveText.press('Enter')
+    await unrelated
+    for (const key of ['report_framework', 'framework_assessment', 'parent_company_name', 'parent_company_org_number', 'parent_company_city']) {
+      assert(!Object.hasOwn(narrativeSaves.at(-1), key), key)
+    }
+    console.log('Å4 PASS', width, 'unrelated save omits parent and framework answers')
     // A company starting directly in K3 has no previously saved K2 answers.
+    testLiquidation = false
     testTransition = true
     await page.goto(base + '&period=fy2025')
     await check(2025)

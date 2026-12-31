@@ -1,3 +1,5 @@
+import { parentNoteTitle } from '../../arsredovisning/parent-disclosure'
+import { k2NoteBody } from './asset-note'
 import { hasDigitalOverviewValues } from '../../arsredovisning/overview'
 import { normalizeAnnualReportText, roundAnnualReportAmount } from '../../arsredovisning/format'
 import { noteNumbers } from '../../arsredovisning/note-references'
@@ -1101,12 +1103,15 @@ export function generateK2IxbrlDocument(
         ),
       )
       const isPrinciples = !note.annotation && /redovisnings.*principer/i.test(note.title)
-      const noteBody = paragraphs(normalizeAnnualReportText(note.body))
+      const noteBody = paragraphs(normalizeAnnualReportText(k2NoteBody(note, input, input.period.end, input.previousPeriod?.end)))
       const isMedelantal = note === staffNote
       if (isPrinciples) {
         parts.push(
           writer.textHtml('RedovisningsVarderingsprinciper', 'period0', noteBody),
         )
+      } else if (input.parentDisclosure && !note.annotation && note.title === parentNoteTitle &&
+                 note.body === input.parentDisclosure) {
+        parts.push(writer.textHtml('NotUpplysningModerforetag', 'period0', noteBody))
       } else if (isMedelantal) {
         // Render the FTE figure as tagged facts (TA §2.14) for both years.
         const medel = input.medelantalAnstallda
@@ -1120,11 +1125,11 @@ export function generateK2IxbrlDocument(
               'tr',
               {},
               el('th', {}, '') +
-                el('th', { class: 'num' }, escapeText(input.period.end.slice(0, 4))) +
+                el('th', { class: 'num' }, escapeText(fmtRange(input.period.start, input.period.end))) +
                 el(
                   'th',
                   { class: 'num' },
-                  input.previousPeriod ? escapeText(input.previousPeriod.end.slice(0, 4)) : '',
+                  input.previousPeriod ? escapeText(fmtRange(input.previousPeriod.start, input.previousPeriod.end)) : '',
                 ),
             ) +
               el(

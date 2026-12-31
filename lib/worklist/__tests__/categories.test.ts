@@ -55,44 +55,40 @@ describe('countUnbookedTransactions', () => {
 })
 
 describe('countInboxDocuments', () => {
-  it('counts only items whose document is still unlinked', async () => {
-    enqueue({
-      data: [
-        { id: 'i1', document_id: 'd1' },
-        { id: 'i2', document_id: 'd2' },
-        { id: 'i3', document_id: 'd3' },
-      ],
-    })
-    enqueue({ count: 2 }) // one of the three docs is already linked elsewhere
-    await expect(countInboxDocuments(supabase, COMPANY)).resolves.toBe(2)
-    expect(mockSupabase.from).toHaveBeenCalledWith('invoice_inbox_items')
-    expect(mockSupabase.from).toHaveBeenCalledWith('document_attachments')
+  it('counts unique current attachments through a scoped inbox existence check in one request', async () => {
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      not: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue({ count: 1001, error: null }),
+    }
+    const client = { from: vi.fn().mockReturnValue(query) }
+    await expect(countInboxDocuments(client as unknown as SupabaseClient, COMPANY)).resolves.toBe(1001)
+    expect(client.from).toHaveBeenCalledExactlyOnceWith('document_attachments')
+    expect(query.select).toHaveBeenCalledWith(
+      'id,inbox:invoice_inbox_items!invoice_inbox_items_document_id_fkey()',
+      { head: true, count: 'exact' },
+    )
+    expect(query.eq.mock.calls).toEqual([
+      ['company_id', COMPANY], ['is_current_version', true], ['inbox.company_id', COMPANY],
+    ])
+    expect(query.is.mock.calls).toEqual([
+      ['journal_entry_id', null], ['inbox.created_supplier_invoice_id', null],
+      ['inbox.created_journal_entry_id', null], ['inbox.matched_transaction_id', null],
+    ])
+    expect(query.not).toHaveBeenCalledWith('inbox', 'is', null)
+    expect(query.limit).toHaveBeenCalledWith(1)
   })
 
-  it('returns 0 without a document query when no unconsumed items exist', async () => {
-    enqueue({ data: [] })
+  it.each([
+    { count: 0 },
+    { count: null },
+    { count: 12, error: { message: 'boom' } },
+  ])('returns zero for no documents or an unavailable count %j', async result => {
+    enqueue(result)
     await expect(countInboxDocuments(supabase, COMPANY)).resolves.toBe(0)
-    expect(mockSupabase.from).not.toHaveBeenCalledWith('document_attachments')
-  })
-
-  it('chunks the document id filter so large inboxes stay under URL limits', async () => {
-    // 200 deduped ids → two .in() chunks of 150 + 50, counts summed.
-    enqueue({
-      data: Array.from({ length: 200 }, (_, i) => ({
-        id: `item-${i}`,
-        document_id: `doc-${i}`,
-      })),
-    })
-    enqueue({ count: 140 })
-    enqueue({ count: 45 })
-    await expect(countInboxDocuments(supabase, COMPANY)).resolves.toBe(185)
-    // 1 inbox query + 2 chunked document queries.
-    expect(mockSupabase.from).toHaveBeenCalledTimes(3)
-  })
-
-  it('soft-fails to 0 on query error', async () => {
-    enqueue({ error: { message: 'boom' } })
-    await expect(countInboxDocuments(supabase, COMPANY)).resolves.toBe(0)
+    expect(mockSupabase.from).toHaveBeenCalledTimes(1)
   })
 })
 

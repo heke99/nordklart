@@ -1,3 +1,6 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import { describe, expect, it } from 'vitest'
 import { assessFramework, FrameworkAssessmentSchema, type FrameworkAssessmentInput } from '../framework-assessment'
 
@@ -54,6 +57,18 @@ describe('ÅRL 1:3 and ABL 9:1', () => {
     expect(run({}).auditRequired).toBe(false)
     expect(run({ ...newBusiness, regulatedMarket: true })).toMatchObject({ size: 'large', status: 'ineligible' })
   })
+  it('Å3 compares the already annualised turnover once for the 18-month first year in BFNAR 2006:11 p. 5', () => {
+    // The form requests twelve-month figures. BFN's example converts
+    // SEK 120m for 18 months to exactly SEK 80m for the size comparison.
+    const previous = { ...higher, employees: 51, turnover: 80_000_001 }
+    const assess = (firstYearTurnover: number) => run({
+      ...medium, buildingRevenuePercent: 0, previous,
+      penultimate: { ...previous, turnover: firstYearTurnover * 12 / 18 },
+    })
+    expect(assess(120_000_000)).toMatchObject({ status: 'eligible', size: 'small', auditRequired: true })
+    expect(assess(120_000_000.01)).toMatchObject({ status: 'ineligible', size: 'large', auditRequired: true })
+  })
+
   it('does not silently substitute zero for missing prior years', () => {
     expect(run(newBusiness)).toMatchObject({ status: 'eligible', size: 'small' })
     expect(run({ history: 'second', penultimate: null }).status).toBe('eligible')
@@ -223,4 +238,156 @@ it('Å3 does not interpret two sets of figures as an answer to a missing history
   expect(run({history:null})).toMatchObject({status:'missing',auditRequired:null})
   expect(run({...parent,groupHistory:null,auditGroupPrevious:lower,auditGroupPenultimate:lower}))
     .toMatchObject({status:'missing',auditRequired:null})
+})
+
+describe('Å3 — reconcile parent and group employee counts for each comparison year', () => {
+  const company = { employees: 4, balance: 1_000_000, turnover: 2_500_000 }
+  const group = { ...company, balance: 1_600_000 }
+  const input = {
+    ...parent, previous: company, penultimate: company, groupPrevious: group, groupPenultimate: group,
+    auditGroupPrevious: group, auditGroupPenultimate: group,
+  }
+
+  it.each([
+    ['2025', 'previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår'],
+    ['2026', 'penultimate', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan'],
+  ] as const)('checks the %s parent even when both group forms agree', (year, own, size, audit, label) => {
+    const three = { ...group, employees: 3 }
+    for (const groupConsolidated of [true, false]) {
+      const valid = { ...input, groupConsolidated, periodStart: year + '-01-01', periodEnd: year + '-12-31' }
+      const invalid = { ...valid, [size]: three, [audit]: three }
+      expect(run(invalid)).toMatchObject({ status: 'missing', auditRequired: null })
+      expect(run(invalid).missing.join(' ')).toContain(label)
+      expect(run(invalid).missing.join(' ')).toContain('moderföretagets')
+      expect(run({ ...invalid, registeredAuditorAtYearEnd: true }).auditRequired).toBe(true)
+      expect(run({ ...invalid, [own]: { ...company, employees: 3 } })).toMatchObject({ status: 'eligible', auditRequired: false })
+      expect(run(valid)).toMatchObject({ status: 'eligible', auditRequired: true })
+      expect(three.employees).toBe(3)
+    }
+  })
+
+  it('retains independently established group audit or K2 size grounds', () => {
+    const revised = { employees: 3, balance: 1_600_000, turnover: 3_000_001 }
+    const invalid = {
+      ...input, groupPrevious: revised, groupPenultimate: revised,
+      auditGroupPrevious: revised, auditGroupPenultimate: revised,
+    }
+    expect(run(invalid)).toMatchObject({ status: 'missing', auditRequired: true })
+    const large = { ...revised, balance: 40_000_001, turnover: 80_000_001 }
+    expect(run({ ...invalid, groupPrevious: large, groupPenultimate: large })).toMatchObject({
+      status: 'ineligible', groupSize: 'large', auditRequired: true,
+    })
+  })
+
+  it('checks a single populated group count without guessing the other one', () => {
+    const small = { ...group, employees: 3 }
+    expect(run({ ...input, groupPrevious: small, auditGroupPrevious: null })).toMatchObject({
+      status: 'missing', auditRequired: null,
+    })
+    expect(run({ ...input, groupPrevious: null, auditGroupPrevious: small })).toMatchObject({
+      status: 'missing', auditRequired: null,
+    })
+  })
+})
+
+describe('Å3 — group assets before eliminations (BFNAR 2006:11, 12A b)', () => {
+  const own = { ...lower, balance: 48_000_000.01 }
+  const gross = { ...own, employees: 51 }
+  const net = { ...gross, balance: 40_000_000 }
+  const input = {
+    ...parent, previous: own, penultimate: own, groupConsolidated: false,
+    groupPrevious: gross, groupPenultimate: gross, auditGroupPrevious: net, auditGroupPenultimate: net,
+  }
+
+  it.each([
+    ['2025-07-01', '2026-12-31', 'previous', 'groupPrevious', 'föregående räkenskapsår'],
+    ['2026-02-01', '2027-01-31', 'new', 'groupPenultimate', 'året dessförinnan'],
+  ] as const)('checks the uneliminated balance for %s to %s (%s)', (periodStart, periodEnd, version, year, description) => {
+    const valid = { ...input, periodStart, periodEnd }
+    const invalid = { ...valid, [year]: { ...gross, balance: 48_000_000 } }
+    const decision = run(invalid)
+    expect(decision).toMatchObject({ status: 'missing', version, groupSize: null, auditRequired: true })
+    expect(decision.missing.join(' ')).toContain(description)
+    expect(decision.missing.join(' ')).toContain('balansomslutning före eliminering')
+    expect(invalid[year].balance).toBe(48_000_000)
+    expect(run(valid)).toMatchObject({ status: 'ineligible', groupSize: 'large', auditRequired: true })
+    expect(run({ ...valid, groupConsolidated: true, groupPrevious: net, groupPenultimate: net })).toMatchObject({
+      status: 'eligible', groupSize: 'small', auditRequired: true,
+    })
+  })
+
+  it('retains the independent employee and turnover grounds even if the group assets are disputed', () => {
+    const other = { ...gross, balance: 48_000_000, turnover: 96_000_000.01 }
+    const decision = run({ ...input, groupPrevious: other, groupPenultimate: other })
+    expect(decision).toMatchObject({ status: 'ineligible', groupSize: 'large', auditRequired: true })
+    expect(decision.missing.filter(reason => reason.includes('balansomslutning före eliminering'))).toHaveLength(2)
+  })
+})
+
+it.each(['employees', 'balance', 'turnover'] as const)('Å3 blocks unsafe integer precision for %s before deciding K2 or audit', key => {
+  const previous = { ...lower, [key]: Number.MAX_SAFE_INTEGER + 1 }
+  const decision = run({ previous })
+  expect(decision).toMatchObject({ status: 'missing', auditRequired: null, version: null })
+  expect(FrameworkAssessmentSchema.safeParse({ ...base, previous }).success).toBe(false)
+})
+
+describe('Å3 — review the gross and audit balances for the same year without changing the decision', () => {
+  const high = { employees: 51, balance: 48_000_000.01, turnover: 3_000_000 }
+  const boundary = { ...high, balance: 48_000_000 }
+  const figures = {
+    ...base, ...parent, groupConsolidated: false, groupPrevious: high, groupPenultimate: high,
+    auditGroupPrevious: high, auditGroupPenultimate: high,
+  }
+  it.each([
+    ['2025-07-01', '2026-12-31', 'previous', 'groupPrevious', 'auditGroupPrevious', 'föregående räkenskapsår', 'Abonnemang'],
+    ['2026-01-01', '2026-12-31', 'new', 'groupPenultimate', 'auditGroupPenultimate', 'året dessförinnan', 'Engångsköp'],
+  ] as const)('shows a review prompt for %s (%s, %s)', (periodStart, periodEnd, version, sizeKey, auditKey, label, type) => {
+    const value = { ...figures, periodStart, periodEnd, [sizeKey]: boundary }
+    const result = run(value)
+    const equal = run({ ...value, [auditKey]: boundary })
+    expect(result).toMatchObject({ status: 'eligible', groupSize: 'small', auditRequired: true, version, missing: [] })
+    const prompt = 'Kontrollera koncernens balansomslutning för ' + label
+    expect(result.reasons.at(-1)).toContain(prompt)
+    expect({ ...result, reasons: result.reasons.slice(0, -1) }).toEqual(equal)
+    expect(run({ ...value, [sizeKey]: high })).toMatchObject({ status: 'ineligible', groupSize: 'large' })
+    // ÅRL and ABL have different net amounts. Do not compare them.
+    const net = run({ ...value, groupConsolidated: true, [sizeKey]: { ...boundary, balance: 40_000_000 } })
+    expect(net).toEqual(equal)
+    for (const purchase of [undefined, { type, company: 'Test AB' }]) {
+      const html = renderToStaticMarkup(createElement(FrameworkReview, { value, purchase, onChange: () => {} }))
+      const status = html.split('role="status"')[1].split('</div>')[0]
+      expect(status).toContain(prompt)
+      expect(status).toContain('K2 kan användas enligt lämnade uppgifter')
+      expect(status).toContain('Revision krävs')
+      if (purchase) expect(decodeURIComponent(html.split('charset=utf-8,')[1])).toContain(prompt)
+    }
+  })
+})
+
+it('Å4 asks about overview history only when preparing a K2 report with ambiguous or conflicting years', () => {
+  const view = (overviewYears?: number, answer?: FrameworkAssessmentInput['overviewHistory'], framework?: 'k2' | 'k3') =>
+    renderToStaticMarkup(createElement(FrameworkReview, {
+      value: { ...base, overviewHistory: answer }, overviewYears, framework, onChange: () => {},
+    }))
+  expect(view(3)).toContain('Tredje räkenskapsåret')
+  expect(view(3)).toContain('Fjärde räkenskapsåret eller senare')
+  expect(view(3, 'third')).toMatch(/value="third" selected=""/)
+  expect(view(4, 'third')).toMatch(/value="third" disabled=""/)
+  for (const html of [view(), view(2), view(4), view(3, undefined, 'k3')]) {
+    expect(html).not.toContain('annual-overview-history')
+  }
+})
+
+it('Å4 distinguishes first K2 application from a return without changing the prior-year assessment', async () => {
+  const { k2TransitionText } = await import('../k2-transition')
+  const prior = { ...base, priorK2: false, periodStart: '2025-01-01', periodEnd: '2025-12-31' }
+  expect(k2TransitionText(prior, 'previous')).toBeNull()
+  for (const firstK2Application of [true, false]) {
+    const value = FrameworkAssessmentSchema.parse({ ...prior, firstK2Application })
+    expect(assessFramework(value)).toEqual(assessFramework(prior))
+    expect(k2TransitionText(value, 'previous')).toContain(firstK2Application ? 'för första gången' : 'återgått')
+    expect(k2TransitionText(value, 'new')).toContain('övergått')
+    const html = renderToStaticMarkup(createElement(FrameworkReview, { value, overviewYears: 3, onChange: () => {} }))
+    expect(html).toContain('Är det första gången bolaget tillämpar K2?')
+  }
 })
