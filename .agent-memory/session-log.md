@@ -1,5 +1,11 @@
 # Sessionslogg
 
+## 2026-12-31 — omprov till och med aacfdac3
+
+311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.
+
+Å1 i PR 31. Bankgiro som inväntar leverantören ska inte köpas igen. Nio lokala köpfall täcker alla sex grundabonnemang och åtta tillägg. Å3 bevarar decimaltecken vid tangentbordsinmatning. Å4 visar avstämning för ingående tillgångar separat i PDF och iXBRL.
+
 ## 2026-12-31 — omprov till och med 752635dd
 
 311 lokalt verifierade, 5 delvis verifierade och en blockerad. 6 återstår, varav en P0 och fem P1. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

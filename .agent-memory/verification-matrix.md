@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2026-12-31 — omprov till och med aacfdac3
+
+1018 riktade enhetstester och 172 PostgreSQL-tester i tio sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Nio kombinationer av basabonnemang och tillägg prövades med lokalt signerade besked. Inga skarpa betalningar, inlämningar eller produktionsändringar.
+
 ## 2026-12-31 — omprov till och med 752635dd
 
 904 riktade enhetstester och 164 PostgreSQL-tester i tio sviter passerade. Delsviter räknas inte en gång till. Typkontroll, ESLint på ändrade filer, projektkontroller och lokalt migreringsregister med 586 filer godkända. Katalogproven gav 23 verifierade rader och tre återställda transaktioner. Inga skarpa betalningar, inlämningar eller produktionsändringar.
