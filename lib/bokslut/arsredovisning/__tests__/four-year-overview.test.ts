@@ -38,7 +38,7 @@ function source(index: number, overrides: Record<string,unknown> = {}): Verified
     formal_report_snapshot:model(index),overview_snapshot:[{...expected[index],...overrides}],
   }
 }
-function overview(overrides: Record<string,unknown> = {}, offline=false) {
+function overview(overrides: Record<string,unknown> = {}, offline=false, periods = years) {
   const db = {
     from(table:string) {
       expect(table).toBe('annual_report_comparative_snapshots')
@@ -57,11 +57,32 @@ function overview(overrides: Record<string,unknown> = {}, offline=false) {
       }
     },
   } as unknown as SupabaseClient
-  return buildFlerarsoversikt(db,'company','2025',years,'k2',source(2),model(3))
+  return buildFlerarsoversikt(db,'company','2025',periods,'k2',source(2),model(3))
 }
 
 it('Å4 uses four chronological years, excluding future periods and reusing the classified current report', async () => {
   expect(await overview()).toEqual([...expected.slice(0,3),{...expected[3],data_missing:false}])
+})
+
+it.each([
+  ['2022', '2022-12-30'], ['2023', '2023-12-30'], ['2023', '2024-01-01'],
+] as const)('Å4 blocks a gap or overlap in a verified older period ending %s / %s', async (year, end) => {
+  const periods = years.map(period => period.id === year ? { ...period, period_end: end } : period)
+  const rows = await overview({}, false, periods)
+  expect(rows.filter(row => row.data_missing).map(row => row.year)).toEqual([year])
+  expect(rows.at(-2)).toEqual(expected[2])
+  const data = validData()
+  data.forvaltningsberattelse.flerarsoversikt = rows
+  expect(annualIntegrityProblems(data).map(issue => issue.code)).toContain('MULTI_YEAR_DATA_MISSING')
+})
+
+it('Å4 accepts adjacent shortened and extended years meeting on leap day', async () => {
+  const periods = years.map(period => {
+    if (period.id === '2023') return { ...period, period_end: '2024-02-29' }
+    if (period.id === '2024') return { ...period, period_start: '2024-03-01' }
+    return period
+  })
+  expect(await overview({}, false, periods)).toEqual([...expected.slice(0, 3), { ...expected[3], data_missing: false }])
 })
 
 it('Å4 preserves the sign of a half-tenth equity ratio after reserve adjustment in both years', async () => {

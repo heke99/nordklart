@@ -173,8 +173,9 @@ function staleGeneratedProposal(data: ArsredovisningData) {
 }
 
 // ÅRL 3:5 and K2 3.10 concern the immediately preceding fiscal year.
+// K2 5.5 requires the three preceding years in the multi-year overview.
 // ISO calendar dates use UTC so leap days and DST do not change adjacency.
-function directlyPrecedes(start: string | undefined, end: string | undefined, currentStart: string): boolean {
+export function directlyPrecedes(start: string | undefined, end: string | undefined, currentStart: string): boolean {
   return !!start && !!end && !fiscalPeriodProblem(start, end)
     && Date.parse(currentStart) - Date.parse(end) === 86_400_000
 }
@@ -207,7 +208,7 @@ export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   if (rows.some(missingOverviewRow) ||
       (data.accounting_framework === 'k2' && data.framework_assessment?.history === 'established' && rows.length < 3)) {
     problems.push({ code: 'MULTI_YEAR_DATA_MISSING', message:
-      'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår.' })
+      'Flerårsöversikten saknar verifierat underlag för ett eller flera räkenskapsår. Kontrollera jämförelsetalen och att åren följer på varandra utan glapp eller överlapp.' })
   }
   if (data.accounting_framework !== 'k2') return problems
   if (!model) return [...problems, {
@@ -315,9 +316,10 @@ export function digitalIntegrityProblems(input: IxbrlArsredovisningInput): Probl
     const year = periods[index]
     if (!year || fiscalPeriodProblem(year.start, year.end)) return true
     if (index === 0) return year.start !== input.period.start || year.end !== input.period.end
-    return year.end >= periods[index - 1].start
+    // The comparison year has its own date check and specific error below.
+    return index > 1 && !directlyPrecedes(year.start, year.end, periods[index - 1].start)
   })) {
-    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datum och ordningsföljd för samtliga år i flerårsöversikten.' })
+    problems.push({ code: 'K2_OVERVIEW_PERIOD', message: 'Kontrollera datumen i flerårsöversikten. Räkenskapsåren ska följa på varandra utan glapp eller överlapp.' })
   }
   const validComparison = input.isFirstFiscalYear
     ? !prior && !range && rows.length <= 1 && !hasPriorAmounts(input) && input.medelantalAnstallda.previous == null

@@ -133,11 +133,13 @@ it.each([['net_revenue', null], ['result_after_financial', NaN], ['soliditet_pct
   },
 )
 
-it.each(['missing', 'overlap', 'invalid', 'swapped'])('Å4 blocks a %s third or fourth period context', async mode => {
+it.each(['missing', 'overlap', 'invalid', 'swapped', 'gap-third', 'gap-fourth'])('Å4 blocks a %s third or fourth period context', async mode => {
   const ix = await digital(fixture())
   const ranges = ix.forvaltningsberattelse.flerarsPerioder
   if (mode === 'missing') ranges.pop()
   if (mode === 'overlap') ranges[2].end = ranges[1].start
+  if (mode === 'gap-third') ranges[2].end = '2023-06-29'
+  if (mode === 'gap-fourth') ranges[3].end = '2022-06-29'
   if (mode === 'invalid') ranges[3].end = '2022-02-29'
   if (mode === 'swapped') [ranges[2], ranges[3]] = [ranges[3], ranges[2]]
   expect(runPreflightChecks(ix).errors.map(issue => issue.code)).toContain('K2_OVERVIEW_PERIOD')

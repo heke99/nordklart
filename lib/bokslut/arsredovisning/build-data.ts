@@ -1,6 +1,6 @@
 import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
-import { columnProblems } from './k2-integrity'
+import { columnProblems, directlyPrecedes } from './k2-integrity'
 import { assessFramework } from './framework-assessment'
 import { k2EquityRatio } from './k2-equity-ratio'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -734,10 +734,14 @@ export async function buildFlerarsoversikt(
   const slice = sorted.slice(Math.max(0, currentIdx - 3), currentIdx + 1)
   const rows: FlerarsoversiktRow[] = []
 
-  for (const period of slice) {
+  for (const [index, period] of slice.entries()) {
     if (period.id !== currentPeriodId) {
+      // Sorting alone can bridge a missing year or accept overlapping imports.
+      // Keep the affected row visible as missing instead of shifting older data.
+      const brokenChain = accountingFramework === 'k2' &&
+        !directlyPrecedes(period.period_start, period.period_end, slice[index + 1].period_start)
       // A replacement snapshot must not change the overview between reads.
-      const snapshot = verifiedComparative?.source_fiscal_period_id === period.id
+      const snapshot = brokenChain ? null : verifiedComparative?.source_fiscal_period_id === period.id
         ? verifiedComparative
         : await loadVerifiedComparativeSnapshot(supabase, companyId, period.id)
       let verifiedRow = snapshot ? overviewRowFromSnapshot(snapshot, period.name) : null
