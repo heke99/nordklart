@@ -128,7 +128,8 @@ function selectionWriters(writers) {
 try {
   const peak = process.argv.includes('--peak')
   const switching = process.argv.includes('--switch')
-  assert(!(peak && switching), 'Choose one load profile')
+  const compare = process.argv.includes('--compare')
+  assert([peak, switching, compare].filter(Boolean).length <= 1, 'Choose one load profile')
   // 47 readers, two actual browser switches and a full SIE download.
   const withExport = process.argv.includes('--sie')
   assert(!withExport || switching, '--sie requires --switch')
@@ -176,6 +177,40 @@ try {
         try { await writers?.restore() } finally { await owner.close() }
       }
     } else await runSwitchTest(read, 0, both)
+  } else if (compare) {
+    // Isolated lab build only. Both branches read this same marker before
+    // choosing between the previous exact count and the new window count.
+    const { writeFileSync } = await import('node:fs')
+    const marker = '/tmp/nordklart-148-mode'
+    const counters = () => sql(`select coalesce(sum(calls) filter (where query ilike '%agency_client_overview_v%'),0),
+      coalesce(sum(calls) filter (where query ilike '%agency_active_directory_v%'),0),
+      coalesce(sum(shared_blks_hit),0), coalesce(sum(total_exec_time),0)
+      from extensions.pg_stat_statements where query ilike 'WITH pgrst_source%'
+      and (query ilike '%agency_active_directory_v%' or query ilike '%agency_client_overview_v%has_overdue_invoice%')`)
+      .split('|').map(Number)
+    const measurements = []
+    async function measure(pair, mode, size) {
+      writeFileSync(marker, mode)
+      const before = counters()
+      await burst(mode, [clientList], size)
+      const [exact, windowCount, blocks, sqlMs] = counters().map((value, i) => value - before[i])
+      const result = results.at(-1)
+      const counts = [exact, windowCount]
+      const expected = mode === 'window' ? [0, size] : [size, 0]
+      measurements.push({ pair, ...result, exact, windowCount, blocks, sqlMs: Math.round(sqlMs) })
+      save('agency-comparison', measurements)
+      // Reject mixed modes, unexpected retries and silent schema fallbacks.
+      assert.deepEqual(counts, expected)
+      assert.equal(result.pass, size)
+    }
+    for (const mode of ['exact','window']) await measure(0, mode, 5)
+    for (let pair = 1; pair <= 4; pair++) {
+      for (const size of [50,250]) {
+        for (const mode of pair % 2 ? ['exact','window'] : ['window','exact']) {
+          await measure(pair, mode, size)
+        }
+      }
+    }
   } else {
     for (const n of peak ? [250] : [1,10,50,100,250]) await burst('byrå', [clientList], n)
     for (const n of peak ? [250] : [5,10,50,100,250]) await burst('blandad', mixed, n)
