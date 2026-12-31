@@ -27,12 +27,25 @@ async function readClients(supabase: SupabaseClient, agencyIds: string[], admini
   // lookup alongside the batches and await both even if one read fails.
   const [groups, directory] = await Promise.all([
     agencyBatches(agencyIds, ids => confirmedAgencyClients(() => Promise.all([
-      countedRows<ClientListRow>(({ from, to }) =>
-        supabase.from('agency_client_overview_v')
-          .select('agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, invoice_status, supplier_invoice_status, next_deadline_at', { count: 'exact' })
+      countedRows<ClientListRow & { has_overdue_invoice: boolean }>(async ({ from, to }) => {
+        const overview = () => supabase.from('agency_client_overview_v')
+        const fields = 'agency_id, company_id, company_name, org_number, primary_accountant_name, bank_status, review_items_count, vat_status, year_end_status, next_deadline_at'
+        const result = await overview().select(`${fields}, has_overdue_invoice`, { count: 'exact' })
           .in('agency_id', ids).eq('agency_client_status', 'active')
-          .order('company_name').order('agency_id').order('company_id').range(from, to),
-            row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
+          .order('company_name').order('agency_id').order('company_id').range(from, to)
+        // During rollout only retry a missing indicator on the previous view.
+        if (result.error?.code !== '42703' || !result.error.message.includes('has_overdue_invoice')) return result
+        const legacy = await overview().select(`${fields}, invoice_status, supplier_invoice_status`, { count: 'exact' })
+          .in('agency_id', ids).eq('agency_client_status', 'active')
+          .order('company_name').order('agency_id').order('company_id').range(from, to)
+        return {
+          ...legacy,
+          data: legacy.data?.map(({ invoice_status, supplier_invoice_status, ...client }) => ({
+            ...client, has_overdue_invoice: invoice_status === 'overdue' || supplier_invoice_status === 'overdue',
+          })) ?? null,
+        }
+      },
+        row => row.agency_id && row.company_id && `${row.agency_id}:${row.company_id}`),
       countedRows<{ id: string; agency_id: string; company_id: string; status: string; created_at: string; approved_at: string | null; ended_at: string | null }>(({ from, to }) =>
         supabase.from('agency_clients').select('id, agency_id, company_id, status, created_at, approved_at, ended_at', { count: 'exact' })
           .in('agency_id', ids).order('created_at', { ascending: false }).order('id').range(from, to), row => row.id),
@@ -74,7 +87,7 @@ export default async function AgencyClientsPage() {
   const companyNames = new Map(accessibleCompanies.map(company => [company.companyId, company.name]))
   const needsReview = clients.filter((c) => c.review_items_count > 0).length
   const bankNeedsAttention = clients.filter((c) => ['not_connected', 'needs_attention'].includes(c.bank_status)).length
-  const overdue = clients.filter((c) => c.invoice_status === 'overdue' || c.supplier_invoice_status === 'overdue').length
+  const overdue = clients.filter(c => c.has_overdue_invoice).length
 
   const invitations = adminMemberships.map(membership => {
     const agency = Array.isArray(membership.agencies) ? membership.agencies[0] : membership.agencies

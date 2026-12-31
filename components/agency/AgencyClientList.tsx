@@ -6,7 +6,7 @@
 import { agencyStatusTone, formatAgencyStatus, type AgencyClientOverview } from '@/lib/agency/dashboard'
 import { OpenClientWorkspaceButton, WorkspaceSwitchGroup } from '@/components/agency/OpenClientWorkspaceButton'
 
-export type ClientListRow = Omit<AgencyClientOverview, 'bankgiro_status' | 'primary_accountant_id' | 'agency_client_status'>
+export type ClientListRow = Omit<AgencyClientOverview, 'bankgiro_status' | 'primary_accountant_id' | 'agency_client_status' | 'invoice_status' | 'supplier_invoice_status'>
 
 export function AgencyClientList({ clients }: { clients: ClientListRow[] }) {
   return (
