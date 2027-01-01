@@ -1,6 +1,6 @@
 import { k1ClosingResult, k1Figures, k1PeriodValid, readK1ClosingLines } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
-import JSZip from 'jszip'
+import { sruArchive } from '@/lib/reports/sru/archive'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import {
   generateNESRUSubmission,
@@ -95,8 +95,9 @@ export const GET = withRouteContext(
 
       const declaration = await generateNEDeclaration(supabase, companyId!, periodId)
       const readiness = declaration.taxAnalysis
+      let projectId: string | null = null
       if (readiness) {
-        await upsertTaxDeclarationProject(
+        projectId = await upsertTaxDeclarationProject(
           supabase,
           companyId,
           periodId,
@@ -110,13 +111,13 @@ export const GET = withRouteContext(
       }
 
       if (format === 'sru') {
-        if (readiness?.blockerCount && searchParams.get('allow_draft') !== '1') {
+        if (searchParams.get('allow_draft') !== '1') {
           return NextResponse.json(
             {
               error: 'NE_DECLARATION_NOT_READY',
               message:
                 'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
-              blockers: readiness.issues.filter((item) => item.severity === 'blocker'),
+              blockers: readiness?.issues.filter((item) => item.severity === 'blocker') ?? [],
             },
             { status: 409 },
           )
@@ -135,14 +136,18 @@ export const GET = withRouteContext(
           )
         }
 
-        const zip = new JSZip()
-        zip.file('INFO.SRU', encodeISO88591(submission.infoSru))
-        zip.file('BLANKETTER.SRU', encodeISO88591(submission.blanketterSru))
-        const zipArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' })
+        const zipArrayBuffer = await sruArchive(submission)
         const filename = getSRUFilename(declaration)
 
-        await recordTaxDeclarationExport(supabase, companyId, periodId, 'NE', user.id, {
+        if (!projectId) {
+          return NextResponse.json({
+            error: 'TAX_DECLARATION_PROJECT_NOT_AVAILABLE',
+            message: 'Underlaget kunde inte sparas. Kontrollera skrivbehörigheten för företaget och försök igen.',
+          }, { status: 503 })
+        }
+        const exportId = await recordTaxDeclarationExport(supabase, companyId, periodId, 'NE', user.id, {
           format: 'sru_zip_draft',
+          projectId,
           filename,
           readinessScore: readiness?.readinessScore ?? 0,
           blockerCount: readiness?.blockerCount ?? 0,
@@ -152,9 +157,16 @@ export const GET = withRouteContext(
           validation,
         })
 
+        if (!exportId) {
+          return NextResponse.json({
+            error: 'TAX_DECLARATION_EXPORT_NOT_SAVED',
+            message: 'Nedladdningen kunde inte registreras. Läs in underlaget och försök igen.',
+          }, { status: 503 })
+        }
         return new NextResponse(zipArrayBuffer, {
           status: 200,
           headers: {
+            'Cache-Control': 'private, no-store',
             'Content-Type': 'application/zip',
             'Content-Disposition': `attachment; filename="${filename}"`,
             'X-Request-Id': requestId,
@@ -162,7 +174,7 @@ export const GET = withRouteContext(
         })
       }
 
-      return NextResponse.json({ data: declaration })
+      return NextResponse.json({ data: declaration }, { headers: { 'Cache-Control': 'private, no-store' } })
     } catch (err) {
       if (format === 'k1' && err instanceof Error && 'code' in err && err.code === 'NE_STATEMENT_CHANGED') {
         return NextResponse.json({ error: err.message }, { status: 409 })
@@ -179,12 +191,3 @@ export const GET = withRouteContext(
   },
   { allowRequestedCompany: true },
 )
-
-function encodeISO88591(str: string): Uint8Array {
-  const bytes = new Uint8Array(str.length)
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i)
-    bytes[i] = code <= 0xff ? code : 0x3f
-  }
-  return bytes
-}

@@ -1,3 +1,4 @@
+import { certificateRole, invalidCertificateRole, invalidSignerRoles, signerRoles } from '../../arsredovisning/signing-roles'
 import { isCalendarDate } from '../../arsredovisning/annual-deadlines'
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -72,6 +73,17 @@ const RULES: Rule[] = [
   (input) =>
     input.underskrifter.signers.length === 0
       ? issue('1107', 'error', 'Underskrifter saknas — årsredovisningen måste skrivas under av styrelsen (och ev. VD).')
+      : null,
+  (input) => {
+    const { signers, harVd } = input.underskrifter
+    const roles = signerRoles(signers)
+    return signers.length && (!roles.valid || roles.hasCEO !== harVd)
+      ? issue('ACC-SIGNER-ROLES', 'error', invalidSignerRoles)
+      : null
+  },
+  (input) =>
+    input.faststallelseintyg.signerRole.trim() && !certificateRole(input.faststallelseintyg.signerRole)
+      ? issue('ACC-CERT-ROLE', 'error', invalidCertificateRole)
       : null,
   (input) =>
     input.underskrifter.signers.some(

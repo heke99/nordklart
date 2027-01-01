@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 
 export function PensionReview({
   report,
+  companyId,
   refresh,
 }: {
+  companyId?: string | null
   report: INK2Declaration
   refresh: () => Promise<void>
 }) {
@@ -37,7 +39,8 @@ export function PensionReview({
     const description = `SLP 2 § a–f ${values.plus} kr, g–k ${values.minus} kr, föregående negativt underlag ${values.previous} kr.`
     try {
       const response = await fetch(
-        '/api/bookkeeping/fiscal-periods/' + report.fiscalYear.id + '/tax-declaration',
+        '/api/bookkeeping/fiscal-periods/' + report.fiscalYear.id + '/tax-declaration' +
+          (companyId ? '?company_id=' + encodeURIComponent(companyId) : ''),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

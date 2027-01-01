@@ -83,6 +83,8 @@ export interface NEDeclaration {
   companyInfo: {
     companyName: string
     orgNumber: string | null
+    postalCode?: string | null
+    city?: string | null
   }
   // Warnings
   warnings: string[]

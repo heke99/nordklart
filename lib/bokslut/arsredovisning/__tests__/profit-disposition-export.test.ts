@@ -12,7 +12,7 @@ import { buildK2FormalReportModel, formalBalanceSheetLines, formalIncomeStatemen
 
 vi.mock('server-only', () => ({}))
 vi.mock('../signature-service', () => ({
-  listSignatureRequests: async () => [{ signer_name: 'Anna Andersson', status: 'signed', signed_at: '2026-04-30' }],
+  listSignatureRequests: async () => [{ signer_name: 'Anna Andersson', role: 'Styrelseledamot', status: 'signed', signed_at: '2026-04-30' }],
 }))
 
 const approved = {

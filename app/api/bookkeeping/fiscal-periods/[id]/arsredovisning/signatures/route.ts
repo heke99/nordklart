@@ -1,3 +1,4 @@
+import { annualSignerRoles } from '@/lib/bokslut/arsredovisning/signing-roles'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { withRouteContext } from '@/lib/api/with-route-context'
@@ -14,8 +15,8 @@ import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-en
 // dropdown doesn't expose. Name capped at 200 chars per GDPR data-min
 // (Art.25.2) — Swedish names are well under that; bound is a defense.
 const CreateSchema = z.object({
-  role: z.enum(['Styrelseledamot', 'Styrelseordförande', 'VD', 'Verkställande direktör']),
-  signer_name: z.string().min(1).max(200),
+  role: z.enum(annualSignerRoles),
+  signer_name: z.string().trim().min(1).max(200),
 })
 
 export const GET = withRouteContext(

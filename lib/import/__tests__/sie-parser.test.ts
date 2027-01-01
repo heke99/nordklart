@@ -703,7 +703,7 @@ describe('parseSIEFile — invalid date handling', () => {
 // --- Fix 4: Missing amount handling ---
 
 describe('parseSIEFile — missing amount handling', () => {
-  it('skips #IB with missing amount and adds warning', () => {
+  it('skips #IB with missing amount and blocks import', () => {
     const content = [
       '#FLAGGA 0',
       '#SIETYP 4',
@@ -715,10 +715,10 @@ describe('parseSIEFile — missing amount handling', () => {
 
     const result = parseSIEFile(content)
     expect(result.openingBalances).toHaveLength(0)
-    expect(result.issues.some((i) => i.severity === 'warning' && i.message.includes('Belopp saknas i #IB'))).toBe(true)
+    expect(result.issues.some((i) => i.severity === 'error' && i.message.includes('Belopp saknas i #IB'))).toBe(true)
   })
 
-  it('skips #UB with missing amount and adds warning', () => {
+  it('skips #UB with missing amount and blocks import', () => {
     const content = [
       '#FLAGGA 0',
       '#SIETYP 4',
@@ -730,10 +730,10 @@ describe('parseSIEFile — missing amount handling', () => {
 
     const result = parseSIEFile(content)
     expect(result.closingBalances).toHaveLength(0)
-    expect(result.issues.some((i) => i.severity === 'warning' && i.message.includes('Belopp saknas i #UB'))).toBe(true)
+    expect(result.issues.some((i) => i.severity === 'error' && i.message.includes('Belopp saknas i #UB'))).toBe(true)
   })
 
-  it('skips #RES with missing amount and adds warning', () => {
+  it('skips #RES with missing amount and blocks import', () => {
     const content = [
       '#FLAGGA 0',
       '#SIETYP 4',
@@ -745,10 +745,10 @@ describe('parseSIEFile — missing amount handling', () => {
 
     const result = parseSIEFile(content)
     expect(result.resultBalances).toHaveLength(0)
-    expect(result.issues.some((i) => i.severity === 'warning' && i.message.includes('Belopp saknas i #RES'))).toBe(true)
+    expect(result.issues.some((i) => i.severity === 'error' && i.message.includes('Belopp saknas i #RES'))).toBe(true)
   })
 
-  it('skips #TRANS with missing amount and adds warning', () => {
+  it('skips #TRANS with missing amount and blocks import', () => {
     const content = [
       '#FLAGGA 0',
       '#SIETYP 4',
@@ -764,7 +764,7 @@ describe('parseSIEFile — missing amount handling', () => {
     const result = parseSIEFile(content)
     expect(result.vouchers).toHaveLength(1)
     expect(result.vouchers[0].lines).toHaveLength(0)
-    expect(result.issues.some((i) => i.severity === 'warning' && i.message.includes('Belopp saknas i #TRANS'))).toBe(true)
+    expect(result.issues.some((i) => i.severity === 'error' && i.message.includes('Belopp saknas i #TRANS'))).toBe(true)
   })
 
   it('still parses valid #IB lines alongside missing-amount ones', () => {
@@ -1002,55 +1002,17 @@ describe('parseSIEFile — tab-separated fields (Bollbok export shape)', () => {
 })
 
 describe('parseSIEFile — silent-failure diagnostic warnings', () => {
-  it('emits a warning when raw #IB lines exist but none could be parsed', () => {
-    // Construct a malformed file where #IB lines are present but unparseable.
-    // We do this by referencing #IB records with an explicitly empty account
-    // field so parsing succeeds tokenization but rejects the record.
-    // Simpler approach: rely on a malformed encoding-like situation by
-    // providing #IB lines whose account field is whitespace-only.
-    //
-    // Instead, prove the diagnostic fires by parsing real-world malformed
-    // input: lines that look like #IB but are followed by no useful fields.
-    const content = [
-      '#FLAGGA 0',
-      '#SIETYP 4',
-      '#FNAMN "T"',
-      '#RAR 0 20240101 20241231',
-      '#IB',  // Bare #IB with no fields — won't parse
-      '#IB',
-    ].join('\n')
-    const result = parseSIEFile(content)
-    expect(result.openingBalances).toHaveLength(0)
-    // Per-line warnings ("Belopp saknas i #IB") share severity+tag with the
-    // aggregate diagnostic, so match on the diagnostic message specifically.
-    const aggregateWarning = result.issues.find(
-      (i) => i.severity === 'warning' && i.tag === 'IB' && i.message.includes('#IB-rader hittades')
-    )
-    expect(aggregateWarning).toBeTruthy()
-    expect(aggregateWarning?.message).toContain('2 #IB-rader')
-    expect(aggregateWarning?.message).toContain('fältavskiljare och teckenkodning')
+  it('identifies each missing amount and blocks incomplete balance imports', () => {
+    const parsed = parseSIEFile(MINIMAL_SIE + '\n#IB\n#IB')
+    expect(parsed.issues.filter(i => i.severity === 'error' && i.tag === 'IB')).toHaveLength(2)
+    expect(validateSIEFile(parsed).valid).toBe(false)
   })
 
-  it('emits a warning when raw #VER lines exist but no voucher was committed', () => {
-    // #VER lines parse the header fine (no per-record error) but the surrounding
-    // { } block is missing, so currentVoucher is never pushed onto vouchers.
-    // This is the "silent loss" case the aggregate diagnostic is designed for.
-    const content = [
-      '#FLAGGA 0',
-      '#SIETYP 4',
-      '#FNAMN "T"',
-      '#RAR 0 20240101 20241231',
-      '#VER A 1 20240115 "Test1"',
-      '#VER A 2 20240116 "Test2"',
-    ].join('\n')
-    const result = parseSIEFile(content)
-    expect(result.vouchers).toHaveLength(0)
-    expect(result.issues.some((i) => i.severity === 'error' && i.tag === 'VER')).toBe(false)
-    const verWarning = result.issues.find(
-      (i) => i.severity === 'warning' && i.tag === 'VER' && i.message.includes('#VER-rader hittades')
-    )
-    expect(verWarning).toBeTruthy()
-    expect(verWarning?.message).toContain('2 #VER-rader')
+  it('blocks both unfinished vouchers even when no closing brace was found', () => {
+    const parsed = parseSIEFile(MINIMAL_SIE + '\n#VER A 1 20240115 "Test1"\n#VER A 2 20240116 "Test2"')
+    expect(parsed.vouchers).toHaveLength(0)
+    expect(parsed.issues.filter(i => i.severity === 'error' && i.tag === 'VER')).toHaveLength(2)
+    expect(validateSIEFile(parsed).valid).toBe(false)
   })
 
   it('suppresses the aggregate VER warning when a per-record VER error already exists', () => {

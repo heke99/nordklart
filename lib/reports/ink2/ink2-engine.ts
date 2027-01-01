@@ -1,3 +1,5 @@
+import { roundOre } from '@/lib/money'
+import { senderProblem } from '../sru/transfer'
 import { pensionDeclaration } from './pension'
 import { fundIncome, fundIncomeRate, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { sruCompanyId } from './identity'
@@ -48,10 +50,11 @@ export { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
 import { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
 
 /**
- * Truncate to nearest krona (drop öre) per SFL 22 kap. 1 §
+ * SRU numeric fields contain whole kronor. Restore the öre precision of
+ * the combined field before dropping öre so 99999.98 + .01 + .01 stays 100000.
  */
 function truncateToKrona(value: number): number {
-  return value >= 0 ? Math.floor(value) : Math.ceil(value)
+  return Math.trunc(roundOre(value))
 }
 
 function sumAccountRange(accountBalances: Map<string, number>, start: string, end: string): number {
@@ -190,11 +193,13 @@ export async function generateINK2Declaration(
   }
 
   // Fetch company settings
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('company_name, org_number, entity_type, address_line1, postal_code, city, email')
     .eq('company_id', companyId)
     .single()
+
+  if (settingsError) throw settingsError
 
   // Resolve entity_type: prefer company_settings, fall back to companies table (NOT NULL, always reliable)
   let entityType = settings?.entity_type
@@ -251,8 +256,9 @@ export async function generateINK2Declaration(
   // are collected first and placed after the loop.
   const signSplitGroups = new Map<INK2AccountMapping, Array<{ accountNumber: string; income: number }>>()
 
-  for (const [accountNumber, balance] of accountBalances) {
-    if (Math.abs(balance) < 0.01) continue
+  for (const [accountNumber, rawBalance] of accountBalances) {
+    const balance = roundOre(rawBalance)
+    if (balance === 0) continue
 
     // 899x — årets resultat is calculated, never read from the ledger.
     if (accountNumber >= '8990' && accountNumber <= '8999') continue
@@ -279,7 +285,7 @@ export async function generateINK2Declaration(
     breakdown[mapping.sruCode].accounts.push({
       accountNumber,
       accountName: accountNameMap.get(accountNumber) || `Konto ${accountNumber}`,
-      amount: truncateToKrona(amount),
+      amount,
     })
   }
 
@@ -292,7 +298,7 @@ export async function generateINK2Declaration(
       breakdown[code].accounts.push({
         accountNumber: member.accountNumber,
         accountName: accountNameMap.get(member.accountNumber) || `Konto ${member.accountNumber}`,
-        amount: truncateToKrona(sign * member.income),
+        amount: sign * member.income,
       })
     }
   }
@@ -413,8 +419,18 @@ export async function generateINK2Declaration(
     warnings.push(message)
     readinessIssues.push(issue('pension_tax_reconciliation', 'warning', message, 'ink2'))
   }
+  if (period.period_end >= '2027-09-01') {
+    const message = 'Kontrollera en ny utgåva av SKV 269 för denna period innan slutlig SRU-export.'
+    readinessIssues.push(issue('sru_period_unverified', 'blocker', message, 'ink2'))
+    warnings.push(message)
+  }
+  const senderError = senderProblem(settings?.company_name, settings?.postal_code, settings?.city)
+  if (senderError) {
+    warnings.push(senderError)
+    readinessIssues.push(issue('invalid_sru_sender', 'blocker', senderError, 'company_settings'))
+  }
   if (!sruCompanyId(settings?.org_number)) {
-    const message = 'Ett organisationsnummer krävs för deklarationsfilen.'
+    const message = 'Kontrollera organisationsnumret och dess kontrollsiffra före export.'
     warnings.push(message)
     readinessIssues.push(issue('invalid_company_id', 'blocker', message, 'company_settings'))
   }

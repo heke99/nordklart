@@ -11,7 +11,7 @@ import { runPreflightChecks } from '../../ixbrl/validate/rules'
 
 vi.mock('../build-data', () => ({}))
 vi.mock('../signature-service', () => ({
-  listSignatureRequests: async () => [{ signer_name: 'Anna Andersson', status: 'signed', signed_at: '2025-09-10' }],
+  listSignatureRequests: async () => [{ signer_name: 'Anna Andersson', role: 'Styrelseledamot', status: 'signed', signed_at: '2025-09-10' }],
 }))
 
 const periods = [2024, 2023, 2022, 2021].map(y => ({

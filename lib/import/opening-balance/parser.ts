@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { detectColumns } from './column-detector'
 import { getBASReference } from '@/lib/bookkeeping/bas-reference'
 import { readBestSheet } from '../shared/workbook-reader'
@@ -28,6 +29,24 @@ export function parseAmount(value: unknown): number {
   const num = Number(cleaned)
   if (!Number.isFinite(num)) throw new Error('Ogiltigt belopp i ingående balans: ' + str)
   return Math.round(num * 100) / 100
+}
+
+// A text amount such as 1.234 could mean either 1.234 or 1234. Never
+// silently move the decimal point in opening balances. Article prices have
+// their own precision requirements and continue to use parseAmount.
+function openingAmount(value: unknown, row: number): number {
+  const text = String(value ?? '').trim().replace(/^−/, '-').replace(/[\u00a0\u202f]/g, ' ')
+  if (text === '' || text === '-') return 0
+  const plain = /^[+-]?\d+(?:[.,]\d{1,2})?$/.test(text)
+  const grouped = /^[+-]?\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(text)
+  const dotted = /^[+-]?\d{1,3}(?:\.\d{3})+,\d{1,2}$/.test(text)
+  const normalized = (dotted ? text.replaceAll('.', '') : text).replaceAll(' ', '').replace(',', '.')
+  const amount = Number(normalized)
+  if (!(plain || grouped || dotted) || !Number.isSafeInteger(Number(normalized.replace('.', '').replace(/^[+-]/, ''))) ||
+      Math.abs(amount) > Number.MAX_SAFE_INTEGER / 100) {
+    throw new Error('Rad ' + row + ' har ett ogiltigt eller tvetydigt belopp. Ange kronor med högst två decimaler.')
+  }
+  return roundOre(amount)
 }
 
 /**
@@ -88,6 +107,10 @@ export async function parseOpeningBalanceFile(
     // Skip empty rows
     if (!rawAccountNumber) continue
 
+    if (bestSheet === 'CSV' && row.length > headers.length && row.slice(headers.length).some(cell => cell.trim())) {
+      throw new Error('Rad ' + (i + 2) + ' har fler kolumner än rubriken. Kontrollera avgränsare och decimaltecken.')
+    }
+
     // Clean account number — strip every non-digit (whitespace, dots, dashes, letters)
     const accountNumber = rawAccountNumber.replace(/\D/g, '')
 
@@ -114,11 +137,11 @@ export async function parseOpeningBalanceFile(
     let creditAmount = 0
 
     if (columns.layout === 'debit_credit') {
-      debitAmount = parseAmount(columns.debit_col !== null ? row[columns.debit_col] : 0)
-      creditAmount = parseAmount(columns.credit_col !== null ? row[columns.credit_col] : 0)
+      debitAmount = openingAmount(columns.debit_col !== null ? row[columns.debit_col] : 0, i + 2)
+      creditAmount = openingAmount(columns.credit_col !== null ? row[columns.credit_col] : 0, i + 2)
     } else {
       // Net balance: positive → debit, negative → credit
-      const netAmount = parseAmount(columns.balance_col !== null ? row[columns.balance_col] : 0)
+      const netAmount = openingAmount(columns.balance_col !== null ? row[columns.balance_col] : 0, i + 2)
       if (netAmount > 0) {
         debitAmount = netAmount
       } else if (netAmount < 0) {
@@ -134,6 +157,7 @@ export async function parseOpeningBalanceFile(
       validationErrors.push('Ogiltigt kontonummer')
     }
 
+    if (debitAmount < 0 || creditAmount < 0) validationErrors.push('Ange positiva belopp i separata debet- och kreditkolumner.')
     if (debitAmount === 0 && creditAmount === 0) {
       // Zero-amount rows will be filtered silently
       continue
@@ -176,8 +200,8 @@ export async function parseOpeningBalanceFile(
   for (const row of rows) {
     const existing = mergedMap.get(row.account_number)
     if (existing) {
-      existing.debit_amount = Math.round((existing.debit_amount + row.debit_amount) * 100) / 100
-      existing.credit_amount = Math.round((existing.credit_amount + row.credit_amount) * 100) / 100
+      existing.debit_amount = roundOre(existing.debit_amount + row.debit_amount)
+      existing.credit_amount = roundOre(existing.credit_amount + row.credit_amount)
       if (!existing.account_name && row.account_name) {
         existing.account_name = row.account_name
       }
@@ -198,11 +222,11 @@ export async function parseOpeningBalanceFile(
   let totalDebit = 0
   let totalCredit = 0
   for (const row of mergedRows) {
-    totalDebit = Math.round((totalDebit + row.debit_amount) * 100) / 100
-    totalCredit = Math.round((totalCredit + row.credit_amount) * 100) / 100
+    totalDebit = roundOre(totalDebit + row.debit_amount)
+    totalCredit = roundOre(totalCredit + row.credit_amount)
   }
 
-  const diff = Math.round((totalDebit - totalCredit) * 100) / 100
+  const diff = roundOre(totalDebit - totalCredit)
   const isBalanced = Math.abs(diff) < 0.01
 
   if (!isBalanced) {

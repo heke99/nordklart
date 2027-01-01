@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
-import { roundOre } from '@/lib/money'
+import { roundOre, sumOre } from '@/lib/money'
 import type { ProposedDisposition } from '../types'
 
 /** Bolagsskatt rate. 20.6 % since 2021 (gäller räkenskapsår påbörjat efter 31 dec 2020). */
@@ -9,6 +9,8 @@ export const BOLAGSSKATT_RATE = 0.206
 export interface BolagsskattInput {
   /** Canonical projected result. When omitted, the posted income statement is used. */
   resultBeforeTax?: number
+  /** Net debit already posted on 8910 in the period. */
+  taxAlreadyBooked?: number
   /** Versioned ruleset rate. Legacy non-year-end callers use the statutory fallback. */
   taxRate?: number
   /** Manual adjustments to taxable result that the calculator can't derive.
@@ -75,6 +77,8 @@ export async function calculateBolagsskatt(
   const taxableResultClamped = Math.max(0, Math.floor(taxableResult / 10) * 10)
   const taxRate = input.taxRate ?? BOLAGSSKATT_RATE
   const taxAmount = Math.floor(roundOre(taxableResultClamped * taxRate))
+  const taxAlreadyBooked = input.taxAlreadyBooked ?? 0
+  const outstanding = roundOre(taxAmount - taxAlreadyBooked)
   const taxRateLabel = `${roundOre(taxRate * 100).toLocaleString('sv-SE')} %`
 
   const computation: BolagsskattComputation = {
@@ -87,6 +91,19 @@ export async function calculateBolagsskatt(
     taxableResultClamped,
     taxRate,
     taxAmount,
+  }
+
+  if (taxAlreadyBooked !== 0 && (outstanding <= 0 || taxAlreadyBooked < 0)) {
+    const matched = outstanding === 0
+    return {
+      kind: 'bolagsskatt',
+      label: `Bolagsskatt ${taxRateLabel}`,
+      description: `Beräknad skatt ${taxAmount} kr. Redan bokfört på 8910 är ${taxAlreadyBooked} kr.`,
+      amount: 0,
+      lines: [],
+      warnings: matched ? [] : ['Stäm av saldot på 8910 mot beräknad skatt innan bokslutet slutförs. Ingen automatisk rättelse görs.'],
+      computation: { ...computation, taxAlreadyBooked, outstanding },
+    }
   }
 
   if (taxAmount === 0) {
@@ -109,24 +126,26 @@ export async function calculateBolagsskatt(
   return {
     kind: 'bolagsskatt',
     label: `Bolagsskatt ${taxRateLabel}`,
-    description: `Skatt på årets skattemässiga resultat. Debet 8910, kredit 2512.`,
-    amount: taxAmount,
+    description: taxAlreadyBooked
+      ? `Beräknad skatt ${taxAmount} kr minskad med ${taxAlreadyBooked} kr som redan bokförts på 8910.`
+      : 'Skatt på årets skattemässiga resultat. Debet 8910, kredit 2512.',
+    amount: outstanding,
     lines: [
       {
         account_number: '8910',
-        debit_amount: taxAmount,
+        debit_amount: outstanding,
         credit_amount: 0,
         line_description: `Bolagsskatt ${taxRateLabel} på ${taxableResultClamped} kr`,
       },
       {
         account_number: '2512',
         debit_amount: 0,
-        credit_amount: taxAmount,
+        credit_amount: outstanding,
         line_description: 'Beräknad inkomstskatt',
       },
     ],
     warnings: [],
-    computation: computation as unknown as Record<string, unknown>,
+    computation: { ...computation, taxAlreadyBooked, outstanding },
   }
 }
 
@@ -138,12 +157,16 @@ export function taxBasis(resultBeforeTax: number, manualAdjustments?: Bolagsskat
   const schablonintaktPeriodiseringsfond = adjustments.schablonintaktPeriodiseringsfond ?? 0
   const otherAdjustments = adjustments.other ?? 0
 
-  const taxableResult =
-    resultBeforeTax +
-    nonDeductibleExpenses -
-    nonTaxableIncome +
-    schablonintaktPeriodiseringsfond +
-    otherAdjustments
+  // Resolve öre precision before applying either the reserve cap or the
+  // statutory ten-krona floor. Two one-öre adjustments can otherwise turn
+  // exactly 100 000 kr into 99 999.99999999999 kr.
+  const taxableResult = sumOre([
+    resultBeforeTax,
+    nonDeductibleExpenses,
+    -nonTaxableIncome,
+    schablonintaktPeriodiseringsfond,
+    otherAdjustments,
+  ])
 
   return { nonDeductibleExpenses, nonTaxableIncome, schablonintaktPeriodiseringsfond, otherAdjustments, taxableResult }
 }

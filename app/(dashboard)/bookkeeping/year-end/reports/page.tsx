@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -9,6 +10,9 @@ import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { yearEndHref } from '@/lib/year-end/period-selection'
 import type { FiscalPeriod } from '@/types'
 
+const INK2 = dynamic(() => import('@/components/reports/INK2DeclarationView').then(mod => mod.INK2DeclarationView))
+const NE = dynamic(() => import('@/components/reports/NEDeclarationView').then(mod => mod.NEDeclarationView))
+
 export default function YearEndReports() {
   const params = useSearchParams()
   const companyId = params.get('company_id')
@@ -16,6 +20,7 @@ export default function YearEndReports() {
 }
 
 function ReportPeriods({ companyId, requested }: { companyId: string | null; requested: string | null }) {
+  const [entityType, setEntityType] = useState('')
   const [periods, setPeriods] = useState<FiscalPeriod[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -25,7 +30,10 @@ function ReportPeriods({ companyId, requested }: { companyId: string | null; req
       .then(async (res) => {
         const body = await res.json()
         if (!res.ok) throw new Error(getYearEndApiErrorMessage(body, 'Räkenskapsåren kunde inte hämtas.', res.status))
-        if (!controller.signal.aborted) setPeriods(body.periods ?? body.data ?? [])
+        if (!controller.signal.aborted) {
+          setEntityType(body.entityType ?? '')
+          setPeriods(body.periods ?? body.data ?? [])
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Räkenskapsåren kunde inte hämtas.')
@@ -53,12 +61,15 @@ function ReportPeriods({ companyId, requested }: { companyId: string | null; req
           ))}
         </nav>
       )}
-      {selected && <Statements key={selected.id} period={selected} companyId={companyId} />}
+      {selected && <Statements key={selected.id} period={selected} entityType={entityType} companyId={companyId} />}
     </main>
   )
 }
 
-function Statements({ period, companyId }: { period: FiscalPeriod; companyId: string | null }) {
+function Statements({ period, companyId, entityType }: { entityType: string; period: FiscalPeriod; companyId: string | null }) {
+  const reports = ['Resultaträkning', 'Balansräkning', 'Huvudbok']
+  if (entityType === 'aktiebolag') reports.push('INK2')
+  if (entityType === 'enskild_firma') reports.push('NE-underlag')
   const [report, setReport] = useState('Resultaträkning')
   const [account, setAccount] = useState<string | null>(null)
   const props = {
@@ -76,7 +87,7 @@ function Statements({ period, companyId }: { period: FiscalPeriod; companyId: st
         {period.is_closed ? 'Stängt räkenskapsår.' : 'Öppet räkenskapsår. Beloppen kan ändras.'} Rapporterna hämtas från periodens bokföring.
       </p>
       <div className="flex flex-wrap gap-2">
-        {['Resultaträkning', 'Balansräkning', 'Huvudbok'].map((name) => (
+        {reports.map((name) => (
           <Button key={name} variant={name === report ? 'default' : 'outline'} aria-pressed={name === report}
             onClick={() => { setAccount(null); setReport(name) }}>
             {name}
@@ -85,6 +96,8 @@ function Statements({ period, companyId }: { period: FiscalPeriod; companyId: st
       </div>
       {report === 'Resultaträkning' && <IncomeStatementView {...props} />}
       {report === 'Balansräkning' && <BalanceSheetView {...props} />}
+      {report === 'INK2' && <INK2 periodId={period.id} companyId={props.yearEndCompanyId} />}
+      {report === 'NE-underlag' && <NE periodId={period.id} companyId={props.yearEndCompanyId} />}
       {report === 'Huvudbok' && <GeneralLedgerView key={account} periodId={period.id} yearEndCompanyId={props.yearEndCompanyId} initialAccountFilter={account} />}
     </section>
   )

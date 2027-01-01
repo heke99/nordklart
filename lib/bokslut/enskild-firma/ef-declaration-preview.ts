@@ -44,7 +44,8 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   }
   const R12 = rutor.R11
   const net = input.adjustmentsBeforeAllocation
-  if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || input.authorIncome !== undefined || adjustmentKeys.some(key =>
+  if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || input.authorIncome !== undefined ||
+    input.priorAuthorIncome !== undefined || input.earlierAuthorIncome !== undefined || adjustmentKeys.some(key =>
     input[key] !== undefined || input[`${key}Basis`] !== undefined))) {
     inputWarnings.push('Använd antingen nettojustering eller separata belopp i R13–R28. Töm det andra alternativet för att undvika dubbelräkning.')
     return {...base,scenario:null}

@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2027-01-01 — bokslut och digitala underlag
+
+Utgångspunkt är main 41e35585 efter PR 32. Ny kontroll av SIE, ingående balans, skatteberäkningar, årsredovisning och överlämning av SRU för valt år. Inga nya migreringar efter de 612 i produktionsregistret. Å1 återstår. Myndighetsgodkännande är inte verifierat. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 PR 31 finns på main som e4096db2. Produktionsregistret stämde efter driftsättningen med alla 612 migreringar inklusive kontrollsummor. Äldre noteringar om enbart test av 581–612 är historiska. Den nya granskningen har inga schemaändringar. Å1 återstår i den ursprungliga planen.

@@ -2,6 +2,7 @@
 
 import { PresentationRecovery } from '@/components/bookkeeping/year-end/PresentationRecovery'
 import { AnnualReceipt, type AnnualReceiptDetails } from '@/components/bookkeeping/year-end/AnnualReceipt'
+import { annualSignerRoles, certificateRole, certificateRoles, invalidCertificateRole } from '@/lib/bokslut/arsredovisning/signing-roles'
 import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlines'
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -175,8 +176,8 @@ function AnnualPeriod() {
   const [savedAgmDecision, setSavedAgmDecision] = useState('')
   const [certificateSignerName, setCertificateSignerName] = useState('')
   const [savedCertificateSignerName, setSavedCertificateSignerName] = useState('')
-  const [certificateSignerRole, setCertificateSignerRole] = useState('Styrelseledamot')
-  const [savedCertificateSignerRole, setSavedCertificateSignerRole] = useState('Styrelseledamot')
+  const [certificateSignerRole, setCertificateSignerRole] = useState('')
+  const [savedCertificateSignerRole, setSavedCertificateSignerRole] = useState('')
   const [certificateSignedAt, setCertificateSignedAt] = useState('')
   const [savedCertificateSignedAt, setSavedCertificateSignedAt] = useState('')
   // Disclosure fields per ÅRL 5:13-15 § + BFNAR koncernförhållanden.
@@ -270,7 +271,8 @@ function AnnualPeriod() {
         const adopted = d.forvaltningsberattelse.agm_accounts_adopted === true
         const decision = d.forvaltningsberattelse.agm_result_disposition_decision ?? ''
         const certName = d.forvaltningsberattelse.certificate_signer_name ?? ''
-        const certRole = d.forvaltningsberattelse.certificate_signer_role ?? 'Styrelseledamot'
+        const storedRole = d.forvaltningsberattelse.certificate_signer_role
+        const certRole = certificateRole(storedRole) ?? storedRole ?? ''
         const certDate = d.forvaltningsberattelse.certificate_signed_at ?? ''
         setAgmAccountsAdopted(adopted)
         setSavedAgmAccountsAdopted(adopted)
@@ -350,6 +352,10 @@ function AnnualPeriod() {
       certificateSignedAt, signatures.flatMap(s => signatureDay(s.signed_at) ?? []))
     if (dateError) {
       toast({ title: 'Kontrollera datum', description: dateError, variant: 'destructive' })
+      return
+    }
+    if ((certificateSignedAt || certificateSignerRole) && !certificateRole(certificateSignerRole)) {
+      toast({ title: 'Kontrollera intygets roll', description: invalidCertificateRole, variant: 'destructive' })
       return
     }
     // Parse the long-term debt input; empty string and zero both clear the
@@ -992,6 +998,7 @@ function AnnualPeriod() {
 
   // PDF route reads persisted narrative from the new arsredovisning_narratives
   // table. The save button below writes overrides; the URL stays clean.
+  const supportsIxbrl = data.accounting_framework === 'k2'
   const pdfUrl = `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/pdf${companySuffix}`
   const { hasPrior, hasTwoPrior } = knownHistory(data)
 
@@ -1220,11 +1227,18 @@ function AnnualPeriod() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ar-cert-role">Roll</Label>
-                <Input
+                <select
                   id="ar-cert-role"
+                  className="w-full border border-border rounded-md h-9 text-sm px-2 bg-background"
                   value={certificateSignerRole}
                   onChange={(e) => setCertificateSignerRole(e.target.value)}
-                />
+                >
+                  <option value="">Välj roll</option>
+                  {certificateSignerRole && !certificateRole(certificateSignerRole) && (
+                    <option disabled value={certificateSignerRole}>Kontrollera rollen</option>
+                  )}
+                  {certificateRoles.map(role => <option key={role}>{role}</option>)}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="ar-cert-date">Signeringsdatum</Label>
@@ -1551,10 +1565,7 @@ function AnnualPeriod() {
                 onChange={(e) => setSignerRole(e.target.value)}
                 disabled={lifecycle?.annual_report_locked}
               >
-                <option>Styrelseledamot</option>
-                <option>Styrelseordförande</option>
-                <option>VD</option>
-                <option>Verkställande direktör</option>
+                {annualSignerRoles.map(role => <option key={role}>{role}</option>)}
               </select>
             </div>
             <div className="space-y-1 flex-1 min-w-[200px]">
@@ -1789,13 +1800,19 @@ function AnnualPeriod() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Ladda ner & lämna in</CardTitle>
+          <CardTitle className="text-base">Handlingar och digital inlämning</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 text-sm">
           <p className="text-muted-foreground">
-            Utkast kan alltid granskas. En slutversion skapas först när huvudboken är
-            stängd och samtliga dokument-, underskrifts-, jämförelse- och iXBRL-kontroller
-            är godkända.
+            {supportsIxbrl
+              ? 'Färdigställ K2 efter stängt bokslut och godkända lokala kontroller. Kontrollera slutversionen mot det undertecknade originalet och stämmoprotokollet.'
+              : 'Bara PDF-utkast är tillgängligt för K3. Färdigställ och kontrollera årsredovisningen externt.'}
+          </p>
+          <p>
+            Nedladdningen skickar ingenting till Bolagsverket. För digital inlämning behöver du
+            ett anslutet program. Följ upp signeringen av fastställelseintyget, spara kvittensen
+            och kontrollera att årsredovisningen registreras. Inkomstdeklarationen lämnas separat
+            till Skatteverket.
           </p>
           {!lifecycle?.annual_report_locked && liquidationBlocksFinal && (
             <p>{inLiquidation === true
@@ -1808,15 +1825,17 @@ function AnnualPeriod() {
                 <FileDown className="mr-2 h-4 w-4" /> Ladda ner PDF-utkast
               </Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link
-                href={`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/ixbrl${companySuffix}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <FileDown className="mr-2 h-4 w-4" /> Ladda ner iXBRL-utkast
-              </Link>
-            </Button>
+            {supportsIxbrl && (
+              <Button variant="outline" asChild>
+                <Link
+                  href={`/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/ixbrl${companySuffix}${companySuffix ? '&' : '?'}download=1`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <FileDown className="mr-2 h-4 w-4" /> Ladda ner iXBRL-utkast
+                </Link>
+              </Button>
+            )}
             {lifecycle?.submission_status === 'uploaded' || lifecycle?.submission_status === 'unavailable' ? null : lifecycle?.status === 'filed' || lifecycle?.status === 'registered' ? (
               <p>En inlämnad eller registrerad årsredovisning kräver särskild rättelse.</p>
             ) : lifecycle?.annual_report_locked ? (
@@ -1828,7 +1847,7 @@ function AnnualPeriod() {
                 )}
                 Skapa ny version
               </Button>
-            ) : (
+            ) : supportsIxbrl && (
               <Button
                 onClick={handleFinalize}
                 disabled={
@@ -1875,7 +1894,7 @@ function AnnualPeriod() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink className="mr-2 h-4 w-4" /> Bolagsverket Mina Sidor
+                <ExternalLink className="mr-2 h-4 w-4" /> Bolagsverkets vägledning
               </Link>
             </Button>
           </div>

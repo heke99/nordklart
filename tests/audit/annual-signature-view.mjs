@@ -18,9 +18,10 @@ const bundle = await build({
           export const useToast = () => ({toast: m => window.messages.push(m.title)})
           export const ConsentSigningDialog = ({onSigned}) => <button onClick={()=>onSigned('current-consent')}>Bekräfta prov</button>
           export const PageHeader = () => null
-          export {PageHeader as default, PageHeader as PresentationRecovery, PageHeader as AnnualReceipt,
+          export default ({href,children})=><a href={href}>{children}</a>
+          export {PageHeader as PresentationRecovery, PageHeader as AnnualReceipt,
             PageHeader as FiscalYearSelector, PageHeader as AnnualDeadlines, PageHeader as FrameworkReview,
-            PageHeader as ComparativeReview}
+            PageHeader as DispositionReview, PageHeader as ComparativeReview}
         `,
       }))
     },
@@ -54,7 +55,7 @@ const bundle = await build({
           : Response.json({message:'Konflikt'},{status:409})
       }
       if(url.includes('/reopen')) return Response.json({data:[]})
-      return Response.json({data:validData()})
+      return Response.json({data:{...validData(),accounting_framework:window.scenario === 'k3' ? 'k3' : 'k2'}})
     }
     createRoot(document.querySelector('main')).render(<Page/>)
   ` },
@@ -62,6 +63,8 @@ const bundle = await build({
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM || '/usr/bin/chromium'})
 try {
   const cases = [
+    ['k2', {}, false],
+    ['k3', {}, false],
     ['bank', {bankid_signature_data:{consent_id:'current-consent'}}, true],
     ['bank', {bankid_signature_data:{consent_id:'previous-consent'}}, false],
     ['bank', {bankid_signature_data:null}, false],
@@ -86,6 +89,16 @@ try {
     await page.evaluate(input=>Object.assign(window,input), {scenario,changes})
     await page.addScriptTag({content:bundle.outputFiles[0].text})
     const button = name => page.getByRole('button',{name,exact:true})
+    if (scenario === 'k2' || scenario === 'k3') {
+      await page.getByText('Ladda ner PDF-utkast').waitFor()
+      const ixbrl = page.getByText('Ladda ner iXBRL-utkast')
+      assert.equal(await ixbrl.count(), scenario === 'k2' ? 1 : 0)
+      assert.equal(await button('Färdigställ årsredovisning').count(), scenario === 'k2' ? 1 : 0)
+      assert.equal(await page.locator('#ar-cert-role').inputValue(), 'Styrelseledamot')
+      if (scenario === 'k2') assert.match(await ixbrl.getAttribute('href'), /company_id=company&download=1/)
+      await page.close()
+      continue
+    }
     if (scenario === 'missing') {
       await page.waitForFunction(()=>/undertecknare|underskrifter/.test(document.body.innerText))
       assert.match(await page.innerText('body'), /Kunde inte läsa årets undertecknare/)

@@ -61,7 +61,7 @@ export async function generateNEDeclaration(
 
   const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
-    .select('company_name, org_number, entity_type, vat_registered, voluntary_vat_rental')
+    .select('company_name, org_number, postal_code, city, entity_type, vat_registered, voluntary_vat_rental')
     .eq('company_id', companyId)
     .single()
 
@@ -236,6 +236,8 @@ export async function generateNEDeclaration(
     companyInfo: {
       companyName: settings?.company_name || 'Okänt företag',
       orgNumber: settings?.org_number || null,
+      postalCode: settings?.postal_code ?? null,
+      city: settings?.city ?? null,
     },
     warnings,
     taxAnalysis: {

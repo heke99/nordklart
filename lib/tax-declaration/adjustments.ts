@@ -105,7 +105,8 @@ export async function recordTaxDeclarationExport(
   declarationType: TaxDeclarationType,
   userId: string,
   payload: {
-    format: string
+    format: 'sru_zip' | 'sru_zip_draft'
+    projectId: string
     filename: string
     readinessScore: number
     blockerCount: number
@@ -113,20 +114,9 @@ export async function recordTaxDeclarationExport(
     validation: unknown
   },
 ) {
-  const projectId = await upsertTaxDeclarationProject(
-    supabase,
-    companyId,
-    fiscalPeriodId,
-    declarationType,
-    userId,
-    payload.blockerCount > 0 ? 'blocked' : 'exported',
-    payload.readinessScore,
-    [],
-    [],
-  )
-
-  if (!projectId) return null
-
+  // The route already saved the readiness issues. Reusing the project
+  // avoids overwriting them with empty lists while recording a draft.
+  const { projectId } = payload
   const { data } = await supabase
     .from('tax_declaration_exports')
     .insert({
@@ -145,5 +135,14 @@ export async function recordTaxDeclarationExport(
     .select('id')
     .maybeSingle()
 
-  return data?.id ? String(data.id) : null
+  if (!data?.id) return null
+  if (payload.format === 'sru_zip' && !payload.blockerCount) {
+    // An export is a local file event. Only mark it after the insert, and
+    // leave any concurrent revision back in draft/blocked state.
+    await supabase.from('tax_declaration_projects').update({ status: 'exported' })
+      .eq('company_id', companyId).eq('fiscal_period_id', fiscalPeriodId)
+      .eq('declaration_type', declarationType).eq('id', projectId)
+      .in('status', ['ready_to_export', 'needs_review'])
+  }
+  return String(data.id)
 }

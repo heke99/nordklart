@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2027-01-01 — bokslut och digitala underlag
+
+Rättade SIE och manuell IB, skatteförslag med bokad skatt och fonder, egenavgiftsprognos, signatärroller samt rapportval och SRU-kontroller. Visar INK2 1.1 och 1.2 separat och NE:s balans. Utkast raderar inte längre projektets kontrollpunkter. Lagt till svensk arbetsgång och primärkällor. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 Rättat periodlängd och restvärdesgränser, bokförda avskrivningar och nyttjandetider i K3, fakturarader och moms, rekommenderad prisplan, datumval vid engångsköp och samtidiga Stripe-försök. Uppdaterat Node-bilden, Next och Sharp efter Docker-körning 53031449350. Tog bort anslutningssträngen från utskrifterna vid start av databastest.

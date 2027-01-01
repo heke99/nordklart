@@ -6,6 +6,7 @@
  * All operations are wrapped to ensure atomic behavior.
  */
 
+import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { commitEntry, createDraftEntry } from '@/lib/bookkeeping/engine'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -98,7 +99,7 @@ export function generateImportPreview(
     trialBalance: {
       totalDebit,
       totalCredit,
-      isBalanced: Math.abs(totalDebit - totalCredit) < 0.01,
+      isBalanced: roundOre(totalDebit - totalCredit) === 0,
     },
     mappingStatus: {
       total: mappingStats.total,
@@ -449,13 +450,8 @@ export async function ensureFiscalPeriod(
 }
 
 /**
- * Compute IB imbalance and validate it before creating the opening balance entry.
- *
- * Distinguishes between:
- * - File-level imbalance: the raw SIE #IB data doesn't balance (source file error)
- * - Mapping-level imbalance: caused by excluded accounts (system accounts like Fortnox 0099)
- *   that carry IB balances but are correctly filtered from mapping. This is expected and
- *   should be booked to 2099 with clear documentation.
+ * Measure the imbalance both before and after mapping. Either can signal
+ * missing data. Neither establishes that the difference is profit or loss.
  */
 export function validateIBBalance(
   parsed: ParsedSIEFile,
@@ -471,7 +467,7 @@ export function validateIBBalance(
 
   // First: check the raw file-level IB balance (all accounts, before mapping)
   const rawTotal = currentYearBalances.reduce((sum, b) => sum + b.amount, 0)
-  const fileImbalance = Math.round(Math.abs(rawTotal) * 100) / 100
+  const fileImbalance = roundOre(Math.abs(rawTotal))
 
   // Build mapped lines and track excluded account totals
   const lines: CreateJournalEntryLineInput[] = []
@@ -504,82 +500,38 @@ export function validateIBBalance(
 
   const totalDebit = lines.reduce((sum, l) => sum + l.debit_amount, 0)
   const totalCredit = lines.reduce((sum, l) => sum + l.credit_amount, 0)
-  const mappedDiff = Math.round((totalDebit - totalCredit) * 100) / 100
+  const mappedDiff = roundOre(totalDebit - totalCredit)
 
   return {
     lines,
-    roundingAdjustment: Math.abs(mappedDiff) > 0.01 ? mappedDiff : 0,
+    roundingAdjustment: mappedDiff || 0,
     fileImbalance,
-    excludedAccountsTotal: Math.round(excludedTotal * 100) / 100,
+    excludedAccountsTotal: roundOre(excludedTotal),
   }
 }
 
 /**
  * Build the opening-balance payload from IB amounts (pure — posting happens
  * inside finalize_sie_import's atomic transaction).
- * The caller must validate the IB balance first via validateIBBalance().
- * If roundingAdjustment is non-zero, it is booked explicitly to 2099 with clear text.
+ * Require actual source entries. A residual cannot identify an equity
+ * account, particularly for sole traders whose accounts differ from an AB.
  */
 export function buildOpeningBalancePayload(
   parsed: ParsedSIEFile,
   accountMap: Map<string, string>,
-  roundingAdjustment: number
 ): { entry_date: string; description: string; lines: CreateJournalEntryLineInput[] } | null {
-  // Effective set: explicit #IB 0, or IB derived from #UB -1 (issue #675).
-  const { balances: currentYearBalances, derivedFromPriorYearUB } =
-    getEffectiveOpeningBalances(parsed)
-
-  if (currentYearBalances.length === 0) {
-    return null
+  const { derivedFromPriorYearUB } = getEffectiveOpeningBalances(parsed)
+  const { lines, fileImbalance, roundingAdjustment } = validateIBBalance(parsed, accountMap)
+  if (fileImbalance || roundingAdjustment) {
+    throw new Error(
+      'Ingående balans stämmer inte. Kontrollera föregående bokslut, SIE-filen och kontomappningen. ' +
+      `Differens i filen ${fileImbalance.toFixed(2)} kr, efter mappning ${Math.abs(roundingAdjustment).toFixed(2)} kr. ` +
+      'Ingen automatisk motbokning görs.'
+    )
   }
-
-  const lines: CreateJournalEntryLineInput[] = []
-
-  for (const balance of currentYearBalances) {
-    const targetAccount = accountMap.get(balance.account)
-    if (!targetAccount) continue
-
-    if (balance.amount > 0) {
-      lines.push({
-        account_number: targetAccount,
-        debit_amount: balance.amount,
-        credit_amount: 0,
-        line_description: `IB ${balance.account}`,
-      })
-    } else if (balance.amount < 0) {
-      lines.push({
-        account_number: targetAccount,
-        debit_amount: 0,
-        credit_amount: Math.abs(balance.amount),
-        line_description: `IB ${balance.account}`,
-      })
-    }
-  }
-
-  if (lines.length === 0) {
-    return null
-  }
-
-  // Add explicit rounding adjustment if needed (pre-validated by caller)
-  if (Math.abs(roundingAdjustment) > 0.01) {
-    if (roundingAdjustment > 0) {
-      lines.push({
-        account_number: '2099',
-        debit_amount: 0,
-        credit_amount: roundingAdjustment,
-        line_description: `Avrundningsdifferens vid SIE-import, ${roundingAdjustment} SEK`,
-      })
-    } else {
-      lines.push({
-        account_number: '2099',
-        debit_amount: Math.abs(roundingAdjustment),
-        credit_amount: 0,
-        line_description: `Avrundningsdifferens vid SIE-import, ${roundingAdjustment} SEK`,
-      })
-    }
-  }
-
-  const entryDate = parsed.stats.fiscalYearStart ?? formatDate(new Date())
+  if (!lines.length) return null
+  const entryDate = parsed.stats.fiscalYearStart
+  if (!entryDate) throw new Error('Räkenskapsårets startdatum saknas i SIE-filen.')
 
   return {
     entry_date: entryDate,
@@ -801,7 +753,7 @@ async function createMigrationAdjustmentEntry(
   const balanceDiff = Math.round(Math.abs(totalDebit - totalCredit) * 100) / 100
 
   if (balanceDiff > 0.005) {
-    const roundedDiff = Math.round((totalDebit - totalCredit) * 100) / 100
+    const roundedDiff = roundOre(totalDebit - totalCredit)
     if (!approveOreRounding) {
       throw new Error(
         `Migreringsjusteringen har en differens på ${Math.abs(roundedDiff).toFixed(2)} kr. ` +
@@ -1405,6 +1357,13 @@ export async function executeSIEImport(
       return result
     }
 
+    // Validate before creating an import, changing accounts or replacing
+    // an older import. The source must balance before and after mapping.
+    const accountMap = mappingsToMap(mappings)
+    let openingBalancePayload = options.importOpeningBalances
+      ? buildOpeningBalancePayload(parsed, accountMap)
+      : null
+
     // Replace mode (I06): identify the prior import but do NOT delete it here.
     // The deletion happens INSIDE finalize_sie_import's transaction, after
     // the new vouchers have been fully validated — a failure rolls everything
@@ -1461,9 +1420,6 @@ export async function executeSIEImport(
         .eq('id', result.importId)
         .eq('company_id', companyId)
     }
-
-    // Build account mapping lookup
-    const accountMap = mappingsToMap(mappings)
 
     // Ensure all mapped target accounts exist in chart_of_accounts and,
     // unless disabled, carry the SIE file's #KONTO names into the chart.
@@ -1550,8 +1506,6 @@ export async function executeSIEImport(
       .eq('company_id', companyId)
 
     // Track documentation data across import phases
-    let ibRoundingAdjustment = 0
-    let ibExplanation: 'unallocated_result' | 'excluded_accounts' | 'rounding' | null = null
     let migrationAdjustmentInfo = { created: false, deltaAccounts: 0, entryId: null as string | null }
     const voucherNumberMapping: Array<{ sourceId: string; series: string; targetNumber: number }> = []
     let voucherSeriesUsed: string[] = []
@@ -1566,74 +1520,27 @@ export async function executeSIEImport(
     const defaultSeries = options.voucherSeries || 'B'
 
     // ── Opening balances (period N) ─────────────────────────────────────────
-    //
-    // IB imbalance is NORMAL in Swedish SIE files (excluded system accounts,
-    // unallocated prior-year result). The diff is booked to 2099 with
-    // explicit documentation — never silently.
-    let openingBalancePayload: { entry_date: string; description: string; lines: CreateJournalEntryLineInput[] } | null = null
-    const effectiveIB = getEffectiveOpeningBalances(parsed)
-    if (options.importOpeningBalances && effectiveIB.balances.length > 0 && result.fiscalPeriodId) {
-      const { data: period } = await supabase
+    if (openingBalancePayload && result.fiscalPeriodId) {
+      const { data: period, error } = await supabase
         .from('fiscal_periods')
         .select('opening_balances_set, opening_balance_entry_id')
+        .eq('company_id', companyId)
         .eq('id', result.fiscalPeriodId)
         .single()
-
-      if (period?.opening_balances_set || period?.opening_balance_entry_id) {
+      if (error || !period) throw new Error('Kunde inte kontrollera räkenskapsårets ingående balans.')
+      if (period.opening_balances_set || period.opening_balance_entry_id) {
         result.warnings.push('Ingående balanser finns redan för denna period — hoppar över IB-import')
-      } else {
-        const isContinuationImport = await companyHasPriorActivity(supabase, companyId)
-
-        if (isContinuationImport) {
-          result.warnings.push(
-            'Ingående balanser hoppades över eftersom bolaget redan har bokförda verifikationer. ' +
-            'Ingående balans för denna period härleds från föregående periods utgående balans. ' +
-            'Stäm av mot SIE-filens #IB om du är osäker.'
-          )
-        } else {
-          const ibValidation = validateIBBalance(parsed, accountMap)
-
-          if (ibValidation.lines.length > 0) {
-            if (effectiveIB.derivedFromPriorYearUB) {
-              result.warnings.push(
-                'SIE-filen saknar ingående balanser (#IB) för räkenskapsåret. ' +
-                'Ingående balanser härleddes från föregående års utgående balanser (#UB -1) enligt kontinuitetsprincipen.'
-              )
-            }
-
-            const absAdj = Math.abs(ibValidation.roundingAdjustment)
-
-            if (absAdj > 0.01) {
-              ibRoundingAdjustment = ibValidation.roundingAdjustment
-
-              if (Math.abs(ibValidation.excludedAccountsTotal) > 0.01 && ibValidation.fileImbalance <= 1.00) {
-                ibExplanation = 'excluded_accounts'
-                result.warnings.push(
-                  `Exkluderade systemkonton har IB-saldon på totalt ${ibValidation.excludedAccountsTotal} SEK. ` +
-                  `Differensen (${ibValidation.roundingAdjustment} SEK) bokförs på konto 2099.`
-                )
-              } else if (ibValidation.fileImbalance > 1.00) {
-                ibExplanation = 'unallocated_result'
-                result.warnings.push(
-                  `Ingående balanser obalanserade med ${ibValidation.roundingAdjustment} SEK ` +
-                  `(troligen ej allokerat årets resultat från föregående räkenskapsår). ` +
-                  `Differensen bokförs på konto 2099 (Årets resultat).`
-                )
-              } else {
-                ibExplanation = 'rounding'
-                result.warnings.push(
-                  `Avrundningsdifferens vid SIE-import: ${ibValidation.roundingAdjustment} SEK bokförd på konto 2099`
-                )
-              }
-            }
-
-            openingBalancePayload = buildOpeningBalancePayload(
-              parsed,
-              accountMap,
-              ibRoundingAdjustment,
-            )
-          }
-        }
+        openingBalancePayload = null
+      } else if (await companyHasPriorActivity(supabase, companyId)) {
+        result.warnings.push(
+          'Ingående balanser hoppades över eftersom bolaget redan har bokförda verifikationer. ' +
+          'Stäm av mot föregående periods utgående balans.'
+        )
+        openingBalancePayload = null
+      } else if (getEffectiveOpeningBalances(parsed).derivedFromPriorYearUB) {
+        result.warnings.push(
+          'Ingående balanser härleddes från föregående års utgående balanser (#UB -1) enligt kontinuitetsprincipen.'
+        )
       }
     }
 
@@ -1645,6 +1552,7 @@ export async function executeSIEImport(
       const { data: resolvedPeriod, error: resolvedPeriodError } = await supabase
         .from('fiscal_periods')
         .select('period_start, period_end')
+        .eq('company_id', companyId)
         .eq('id', result.fiscalPeriodId)
         .single()
 
@@ -1956,7 +1864,7 @@ export async function executeSIEImport(
       accountRenames:
         accountSync.renamedAccounts.length > 0 ? accountSync.renamedAccounts : undefined,
       vouchers: voucherStats,
-      openingBalanceRounding: ibRoundingAdjustment !== 0 ? ibRoundingAdjustment : null,
+      openingBalanceRounding: null,
       migrationAdjustment: migrationAdjustmentInfo,
       voucherSeriesUsed: voucherSeriesUsed.length > 0 ? voucherSeriesUsed : [defaultSeries],
       voucherNumberRanges: computeVoucherNumberRanges(voucherNumberMapping),
@@ -1976,11 +1884,6 @@ export async function executeSIEImport(
         singleLine: voucherStats.skippedSingleLine,
         empty: voucherStats.skippedEmpty,
         total: totalSkippedForDetails,
-      } : undefined,
-      openingBalance: ibRoundingAdjustment !== 0 ? {
-        imbalance: ibRoundingAdjustment,
-        explanation: ibExplanation,
-        bookedToAccount: '2099',
       } : undefined,
       migrationAdjustment: migrationAdjustmentInfo.created ? {
         created: true,

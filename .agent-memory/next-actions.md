@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2027-01-01 — bokslut och digitala underlag
+
+Prova representativa originalfiler och båda köpvägar i isolerad miljö. Kontrollera periodberoende SRU i Skatteverkets testtjänst och aktuell taxonomi i anslutet program för Bolagsverket. Slutför Å1 och stäm av historiska bokslut utan automatisk ombokning. Granska nästa SKV 269 före 2027P4. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 Kontrollera Docker-jobbet för den nya main-versionen. Slutprova Å1 enligt docs/audits/system/slutprov-omgang-163.md i separat testmiljö. Stäm av tidigare avskrivningar för avvikande perioder och verifiera eventuell fördelning av bokförda avskrivningar på K3-komponenter mot originalunderlag.

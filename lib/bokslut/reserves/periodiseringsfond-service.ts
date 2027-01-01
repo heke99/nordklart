@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ProposedDisposition } from '../types'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { getOpeningBalances } from '@/lib/reports/opening-balances'
 import { roundOre } from '@/lib/money'
 
 /** Maximum periodiseringsfond avsättning for aktiebolag: 25 % of skattemässigt
@@ -184,17 +185,17 @@ export async function listExistingPeriodiseringsfonder(
 
   const closing = creditBalances(await periodFondLines(supabase, companyId, fiscalPeriodId, false))
   const openingLines = await periodFondLines(supabase, companyId, fiscalPeriodId, true)
-  let opening = creditBalances(openingLines)
+  const opening = creditBalances(openingLines)
 
   if (openingLines.length === 0) {
     const { data: current, error: currentError } = await supabase
       .from('fiscal_periods')
-      .select('period_start')
+      .select('period_start, opening_balance_entry_id')
       .eq('id', fiscalPeriodId)
       .eq('company_id', companyId)
       .maybeSingle()
     if (currentError) throw currentError
-    if (current?.period_start) {
+    if (current?.period_start && !current.opening_balance_entry_id) {
       const { data: previous, error: previousError } = await supabase
         .from('fiscal_periods')
         .select('id')
@@ -205,7 +206,16 @@ export async function listExistingPeriodiseringsfonder(
         .maybeSingle()
       if (previousError) throw previousError
       if (previous?.id) {
-        opening = creditBalances(await periodFondLines(supabase, companyId, previous.id, false))
+        // With no explicit IB, period lines are movements only. The prior
+        // period may itself have no IB. Use the same historical snapshot as
+        // the trial balance, then carry it into the closing balance once.
+        const { balances } = await getOpeningBalances(supabase, companyId, current)
+        for (const [account, row] of balances) {
+          if (!/^21[1-3]\d$/.test(account)) continue
+          const amount = roundOre(row.credit - row.debit)
+          opening.set(account, amount)
+          closing.set(account, roundOre(amount + (closing.get(account) ?? 0)))
+        }
       }
     }
   }
@@ -325,7 +335,7 @@ export function proposeAteforing(
       warnings,
       computation: {
         cohort_year: fond.cohort_year,
-        opening_balance: fond.balance,
+        opening_balance: fond.opening_balance,
         return_amount: returnAmount,
         was_mandatory: isMandatory,
       },

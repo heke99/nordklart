@@ -285,7 +285,7 @@ describe('validateIBBalance', () => {
     const accountMap = new Map([['1510', '1510'], ['2440', '2440']])
     const result = validateIBBalance(parsed, accountMap)
 
-    // The adjustment is 100 SEK — caller should book to 2099, never reject
+    // The adjustment is 100 SEK — the caller must stop before posting
     expect(result.roundingAdjustment).toBe(100)
     expect(result.fileImbalance).toBe(100)
     expect(result.excludedAccountsTotal).toBe(0)
@@ -1315,7 +1315,7 @@ describe('IB derivation from #UB -1 (issue #675)', () => {
 
       const result = validateIBBalance(parsed, accountMap)
 
-      // 37400.78 − 30000.00 → diff booked to 2099 by buildOpeningBalancePayload
+      // 37400.78 − 30000.00 → diff must be investigated
       expect(result.roundingAdjustment).toBe(7400.78)
       expect(result.fileImbalance).toBe(7400.78)
     })
@@ -1333,7 +1333,7 @@ describe('buildOpeningBalancePayload', () => {
       ['2440', '2440'],
     ])
 
-    const payload = buildOpeningBalancePayload(parsed, accountMap, 0)
+    const payload = buildOpeningBalancePayload(parsed, accountMap)
 
     expect(payload).not.toBeNull()
     expect(payload!.entry_date).toBe('2024-01-01')
@@ -1345,9 +1345,7 @@ describe('buildOpeningBalancePayload', () => {
     ])
   })
 
-  it('books a validated imbalance explicitly to 2099, never silently', () => {
-    // 100 SEK unallocated årets resultat — validateIBBalance computed the
-    // adjustment; the payload must document it on a dedicated 2099 line.
+  it('blocks an unexplained difference rather than treating it as profit on account 2099', () => {
     const parsed = makeParsedFile({
       openingBalances: [
         { yearIndex: 0, account: '1510', amount: 50100 },
@@ -1359,18 +1357,7 @@ describe('buildOpeningBalancePayload', () => {
       ['2440', '2440'],
     ])
 
-    const payload = buildOpeningBalancePayload(parsed, accountMap, 100)
-
-    expect(payload!.lines).toContainEqual({
-      account_number: '2099',
-      debit_amount: 0,
-      credit_amount: 100,
-      line_description: 'Avrundningsdifferens vid SIE-import, 100 SEK',
-    })
-    // The entry balances after the adjustment
-    const totalDebit = payload!.lines.reduce((s, l) => s + l.debit_amount, 0)
-    const totalCredit = payload!.lines.reduce((s, l) => s + l.credit_amount, 0)
-    expect(totalDebit).toBe(totalCredit)
+    expect(() => buildOpeningBalancePayload(parsed, accountMap)).toThrow('100.00 kr')
   })
 
   it('documents the #UB -1 derivation in the voucher description (issue #675)', () => {
@@ -1386,7 +1373,7 @@ describe('buildOpeningBalancePayload', () => {
       ['2440', '2440'],
     ])
 
-    const payload = buildOpeningBalancePayload(parsed, accountMap, 0)
+    const payload = buildOpeningBalancePayload(parsed, accountMap)
 
     expect(payload!.description).toBe(
       'Ingående balanser från SIE-import (härledda från föregående års utgående balans)'
@@ -1400,13 +1387,13 @@ describe('buildOpeningBalancePayload', () => {
   it('returns null when the file carries no effective opening balances', () => {
     const parsed = makeParsedFile({ openingBalances: [], closingBalances: [] })
 
-    expect(buildOpeningBalancePayload(parsed, new Map([['1930', '1930']]), 0)).toBeNull()
+    expect(buildOpeningBalancePayload(parsed, new Map([['1930', '1930']]))).toBeNull()
   })
 
   it('returns null when no IB account is mapped (all lines excluded)', () => {
     const parsed = makeParsedFile()
 
-    expect(buildOpeningBalancePayload(parsed, new Map(), 0)).toBeNull()
+    expect(buildOpeningBalancePayload(parsed, new Map())).toBeNull()
   })
 })
 

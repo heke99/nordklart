@@ -95,3 +95,19 @@ describe('calculateBolagsskatt', () => {
     expect(result!.amount).toBe(20_803)
   })
 })
+
+it('keeps an exact ten-krona threshold after combining öre adjustments', async () => {
+  const result = await calculateBolagsskatt(NOOP_CLIENT, 'co', 'fp', {
+    resultBeforeTax: 99_999.98,
+    manualAdjustments: { nonDeductibleExpenses: 0.01, other: 0.01 },
+  })
+  expect(result?.computation).toMatchObject({ taxableResult: 100_000, taxableResultClamped: 100_000 })
+  expect(result?.amount).toBe(20_600)
+})
+
+it.each([[10000, 10600], [20600, 0], [30000, 0]])('does not post the same tax twice after a provisional posting of %i', async (taxAlreadyBooked, amount) => {
+  const result = await calculateBolagsskatt(NOOP_CLIENT, 'co', 'fp', { resultBeforeTax: 100000, taxAlreadyBooked })
+  expect(result?.amount).toBe(amount)
+  expect(result?.lines.map(l => [l.debit_amount, l.credit_amount])).toEqual(amount ? [[amount,0],[0,amount]] : [])
+  expect(result?.warnings.length).toBe(taxAlreadyBooked > 20600 ? 1 : 0)
+})

@@ -6,7 +6,7 @@ import { roundOre, sumOre } from '@/lib/money'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Trash2, AlertTriangle, Scale } from 'lucide-react'
+import { Plus, Trash2, AlertTriangle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BAS_REFERENCE } from '@/lib/bookkeeping/bas-data'
 import type { ParsedOpeningBalanceRow } from '@/lib/import/opening-balance/types'
@@ -72,7 +72,7 @@ export default function OpeningBalanceEditStep({
 }: OpeningBalanceEditStepProps) {
   const [rows, setRows] = useState<EditableRow[]>(() => {
     // Going back from the period step must preserve individual edited rows,
-    // including multiple lines on the same account and rounding adjustments.
+    // including multiple lines on the same account.
     if (editedRows?.length) return editedRows
     // Defense-in-depth dedup: if the parser ever leaks duplicates by
     // account_number, collapse them here before the user sees them. Union
@@ -123,7 +123,7 @@ export default function OpeningBalanceEditStep({
   const hasErrors = useMemo(() => {
     return rows.some((r) => {
       if (!/^\d{4}$/.test(r.account_number)) return true
-      if (r.debit_amount === 0 && r.credit_amount === 0) return true
+      if (r.debit_amount < 0 || r.credit_amount < 0 || (r.debit_amount > 0) === (r.credit_amount > 0)) return true
       if (r.validation_errors.length > 0) return true
       return false
     })
@@ -155,6 +155,7 @@ export default function OpeningBalanceEditStep({
         if (cls >= 3 && cls <= 8) {
           errors.push(`Resultatkonto (klass ${cls})`)
         }
+        if (updated.debit_amount > 0 && updated.credit_amount > 0) errors.push('Välj antingen debet eller kredit.')
         updated.validation_errors = errors
 
         return updated
@@ -193,22 +194,6 @@ export default function OpeningBalanceEditStep({
     },
     [updateRow],
   )
-
-  const handleAutoBalance = useCallback(() => {
-    if (Math.abs(totals.diff) > 1) return // Only auto-balance ≤ 1 SEK
-    if (totals.isBalanced) return
-
-    const adjustmentRow: EditableRow = {
-      id: generateId(),
-      account_number: '2099',
-      account_name: 'Årets resultat',
-      debit_amount: totals.diff > 0 ? 0 : Math.abs(totals.diff),
-      credit_amount: totals.diff > 0 ? totals.diff : 0,
-      validation_errors: [],
-      bas_match: 'Årets resultat',
-    }
-    setRows((prev) => [...prev, adjustmentRow])
-  }, [totals])
 
   return (
     <Card>
@@ -389,22 +374,16 @@ export default function OpeningBalanceEditStep({
             <Plus className="h-3.5 w-3.5 mr-1.5" />
             Lägg till rad
           </Button>
-          {!totals.isBalanced && Math.abs(totals.diff) <= 1 && Math.abs(totals.diff) >= 0.01 && (
-            <Button variant="outline" size="sm" onClick={handleAutoBalance}>
-              <Scale className="h-3.5 w-3.5 mr-1.5" />
-              Avrunda ({totals.diff > 0 ? '+' : ''}{totals.diff.toFixed(2)} till 2099)
-            </Button>
-          )}
         </div>
 
         {/* Warnings */}
-        {!totals.isBalanced && Math.abs(totals.diff) > 1 && (
+        {!totals.isBalanced && (
           <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/5 px-4 py-3">
             <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
             <p className="text-sm text-warning">
               Debet och kredit balanserar inte. Differens:{' '}
               {totals.diff.toLocaleString('sv-SE', { minimumFractionDigits: 2 })} SEK.
-              Kontrollera beloppen innan du fortsätter.
+              Stäm av varje belopp mot föregående års utgående balans innan du fortsätter.
             </p>
           </div>
         )}

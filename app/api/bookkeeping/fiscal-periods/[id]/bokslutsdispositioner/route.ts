@@ -16,6 +16,7 @@ import { proposeOveravskrivningar } from '@/lib/bokslut/reserves/overavskrivning
 import {
   buildDispositionsProposal,
   automaticTaxAdjustments,
+  projectedTaxInput,
 } from '@/lib/bokslut/dispositions-proposal-builder'
 import type { ProposedDisposition } from '@/lib/bokslut/types'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
@@ -303,7 +304,7 @@ async function computeProposal(
   switch (item.kind) {
     case 'bolagsskatt':
       return calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
-        resultBeforeTax: projected.resultBeforeTax(),
+        ...projectedTaxInput(projected),
         taxRate: ruleset.corporate_tax_rate,
         manualAdjustments: adjustments,
       })
@@ -317,7 +318,7 @@ async function computeProposal(
     case 'periodiseringsfond_avsattning': {
       // Re-derive the cap base from current state so the user can't sneak in
       // a higher desiredAmount than 25 % of actual skattemässigt resultat.
-      const base = taxBasis(projected.resultBeforeTax(), adjustments).taxableResult
+      const base = taxBasis(projectedTaxInput(projected).resultBeforeTax, adjustments).taxableResult
       return proposeAvsattning({
         skattemassigtResultatBeforeAvsattning: base,
         desiredAmount: item.desiredAmount,

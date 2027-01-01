@@ -1,3 +1,4 @@
+import { signerRoles } from '../arsredovisning/signing-roles'
 import { managementEvents } from '../arsredovisning/management-events'
 import { dispositionProblem } from '../arsredovisning/disposition'
 import { missingOverviewRow } from '../arsredovisning/overview'
@@ -357,7 +358,7 @@ export async function buildIxbrlInput(
   if (signedRequests.length !== signatureRequests.length) {
     warnings.push('Alla underskriftsförfrågningar är inte signerade ännu.')
   }
-  const harVd = signers.some((signer) => /verkställande direktör|^vd$/i.test(signer.role ?? ''))
+  const harVd = signerRoles(signers).hasCEO
   // ---- fastställelseintyg ----------------------------------------------------
   // A missing AGM date is NEVER replaced with today's date — it stays null,
   // the document renders a placeholder and preflight 1103 blocks filing
