@@ -1,5 +1,6 @@
 'use client'
 
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { roundOre } from '@/lib/money'
 import { useTranslations } from 'next-intl'
 import { Badge } from '@/components/ui/badge'
@@ -72,8 +73,8 @@ export function InvoiceReviewContent({
   for (const item of items) {
     if (item.line_type === 'text') continue
     const rate = item.vat_rate ?? 0
-    const lineTotal = roundOre(item.quantity * item.unit_price)
-    const lineVat = roundOre(lineTotal * rate / 100)
+    const lineTotal = roundInvoiceLine(item.quantity * item.unit_price)
+    const lineVat = invoiceLineVat(lineTotal, rate)
     vatByRate.set(rate, (vatByRate.get(rate) || 0) + lineVat)
   }
 
@@ -134,7 +135,7 @@ export function InvoiceReviewContent({
                   <td className="py-2 text-right">{item.vat_rate ?? 0}%</td>
                 )}
                 <td className="py-2 text-right">
-                  {formatCurrency(item.quantity * item.unit_price, currency)}
+                  {formatCurrency(roundInvoiceLine(item.quantity * item.unit_price), currency)}
                 </td>
               </tr>
             ))}
@@ -150,7 +151,7 @@ export function InvoiceReviewContent({
               {showVatColumn && <span className="text-xs">{t('mobile_vat_suffix', { rate: item.vat_rate ?? 0 })}</span>}
             </div>
             <p className="text-right font-medium">
-              {formatCurrency(item.quantity * item.unit_price, currency)}
+              {formatCurrency(roundInvoiceLine(item.quantity * item.unit_price), currency)}
             </p>
           </div>
         ))}

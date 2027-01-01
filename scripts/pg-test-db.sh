@@ -48,7 +48,7 @@ if [ "${1:-}" = "--reset" ]; then
     "ALTER DATABASE \"$DB_NAME\" SET search_path = public, extensions, pg_temp"
 fi
 
-echo "==> Bootstrapping pg-real test database: ${DATABASE_URL%%@*}@…"
+echo "==> Bootstrapping pg-real test database"
 
 # Detect plain Postgres (no auth schema) and apply the compatibility bootstrap.
 HAS_AUTH=$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM pg_namespace WHERE nspname = 'auth'")
@@ -75,4 +75,4 @@ for f in "${files[@]}"; do
 done
 
 echo "==> All $(printf '%s\n' "${files[@]}" | wc -l | tr -d ' ') migrations applied."
-echo "==> Run the suite with: DATABASE_URL=$DATABASE_URL npm run test:pg"
+echo "==> Run npm run test:pg with the same DATABASE_URL."

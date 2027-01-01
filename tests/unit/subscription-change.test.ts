@@ -100,7 +100,12 @@ const db = {
         if (table === 'fiscal_periods') rows = rows.filter(r => String(r[key]) <= value)
         return this
       }, or() { return this }, update() { return this },
-      insert: async () => ({ error: null }),
+      insert: async (row: Row) => {
+        if (table === 'stripe_webhook_events') {
+          tables[table] = [...rows, { id: row.stripe_event_id, attempt_count: 1, status: 'received', ...row }]
+        }
+        return { error: null }
+      },
       eq(key: string, value: unknown) {
         if (key !== 'arsredovisning_narratives.company_id') rows = rows.filter(r => r[key] === value)
         return this
@@ -762,6 +767,25 @@ it('Å1 keeps registration choices with the provisioned company', async () => {
     tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id, selected_plan_version_id: target }]
     expect((await customerView()).includes('vid registreringen')).toBe(provisioned_company_id === 'company')
   }
+})
+
+it.each([
+  { enabled: false, ready: true },
+  { enabled: true, ready: false },
+  { enabled: true, ready: true },
+])('a year-end feature link only recommends a purchasable matching offer %j', async ({ enabled, ready }) => {
+  const { checkFeatureAccess } = await import('@/lib/platform/entitlements')
+  await offerFixture('company_start', 799, 14)
+  for (let i = 0; i < 2; i++) vi.mocked(checkFeatureAccess).mockResolvedValueOnce({ allowed: false, reason: 'missing_entitlement' })
+  tables.signup_drafts = [{ claimed_by_user_id: user.id, provisioned_company_id: 'company', selected_plan_version_id: target }]
+  tables.platform_features = [{ id: 'year-end', code: 'year_end.projects', name: 'Bokslut' }]
+  tables.platform_plan_version_features = [{ feature_id: 'year-end', plan_version_id: target, enabled }]
+  if (!ready) tables.platform_plan_versions[1].stripe_price_id = null
+  const matches = enabled && ready
+  const html = renderToStaticMarkup(await BillingPage({ searchParams: Promise.resolve({ feature: 'year_end.projects' }) }))
+  expect(html.includes('rekommenderas <strong>company_start</strong>')).toBe(matches)
+  expect(html.includes('ingen publicerad köpbar tjänst')).toBe(!matches)
+  expect(beforeRead).not.toHaveBeenCalledWith('signup_drafts')
 })
 
 it('Å1 links blocked offers to support and does not advertise an unavailable checkout for the signup selection', async () => {

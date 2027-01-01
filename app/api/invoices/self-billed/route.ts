@@ -7,7 +7,8 @@ import { fetchExchangeRate, convertToSEK } from '@/lib/currency/riksbanken'
 import { createInvoiceJournalEntry } from '@/lib/bookkeeping/invoice-entries'
 import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
-import { roundOre } from '@/lib/money'
+import { roundOre, sumOre } from '@/lib/money'
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import type { EntityType, Invoice } from '@/types'
 
 ensureInitialized()
@@ -67,7 +68,7 @@ export const POST = withRouteContext(
     // SOC 2 CC6.3): VAT treatment derivation and the verifikat description.
     const { data: customer, error: customerError } = await supabase
       .from('customers')
-      .select('id, name, customer_type, vat_number_validated')
+      .select('id, name, customer_type, vat_number_validated, vat_number')
       .eq('id', input.customer_id)
       .eq('company_id', companyId!)
       .is('archived_at', null)
@@ -86,12 +87,30 @@ export const POST = withRouteContext(
     // VAT treatment is driven by who the customer is (domestic / EU reverse
     // charge / export), exactly like an own-issued invoice.
     const vatRules = getVatRules(customer.customer_type, customer.vat_number_validated)
-    const availableRates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
-    const allowedRates = new Set(availableRates.map((r) => r.rate))
+    if (vatRules.treatment === 'reverse_charge' && !customer.vat_number?.trim()) {
+      return errorResponseFromCode('INVOICE_CREATE_RC_VAT_NUMBER_MISSING', log, { requestId })
+    }
 
-    let vatAmount = 0
+    // Decide VAT and booking method before any write. A failed lookup must
+    // never turn a cash-method registration into an accrual posting.
+    const { data: settings, error: settingsError } = await supabase
+      .from('company_settings')
+      .select('accounting_method, entity_type, vat_registered')
+      .eq('company_id', companyId!)
+      .maybeSingle()
+    if (settingsError) return errorResponse(settingsError, log, { requestId })
+    if (!settings?.accounting_method || !settings.entity_type) {
+      return errorResponseFromCode('COMPANY_SETTINGS_MISSING', log, { requestId })
+    }
+    const accountingMethod = settings.accounting_method
+    const entityType = settings.entity_type as EntityType
+    const notVatRegistered = settings.vat_registered === false
+    const defaultRate = notVatRegistered ? 0 : vatRules.rate
+    const availableRates = getAvailableVatRates(customer.customer_type, customer.vat_number_validated)
+    const allowedRates = new Set(notVatRegistered ? [0] : availableRates.map((r) => r.rate))
+
     for (const item of input.items) {
-      const itemRate = item.vat_rate !== undefined ? item.vat_rate : vatRules.rate
+      const itemRate = item.vat_rate ?? defaultRate
       if (!allowedRates.has(itemRate)) {
         return errorResponseFromCode('INVOICE_CREATE_VAT_RULE_VIOLATION', log, {
           requestId,
@@ -102,14 +121,17 @@ export const POST = withRouteContext(
           },
         })
       }
-      const lineTotal = item.quantity * item.unit_price
-      vatAmount += roundOre((lineTotal * itemRate) / 100)
     }
 
-    const subtotal = input.items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    const lines = input.items.map((item, index) => {
+      const rate = item.vat_rate ?? defaultRate
+      const net = roundInvoiceLine(item.quantity * item.unit_price)
+      return { ...item, sort_order: index, line_total: net, vat_rate: rate, vat_amount: invoiceLineVat(net, rate) }
+    })
+    const subtotal = sumOre(lines.map(line => line.line_total))
+    const vatAmount = sumOre(lines.map(line => line.vat_amount))
     const total = roundOre(subtotal + vatAmount)
-
-    const uniqueRates = new Set(input.items.map((item) => item.vat_rate ?? vatRules.rate))
+    const uniqueRates = new Set(lines.map(line => line.vat_rate))
     const isMixedRate = uniqueRates.size > 1
 
     // Foreign currency: convert using the rate on the INVOICE date (ML 7 kap 7§),
@@ -174,10 +196,10 @@ export const POST = withRouteContext(
         total,
         total_sek: totalSek,
         remaining_amount: total,
-        vat_treatment: vatRules.treatment,
-        vat_rate: isMixedRate ? null : (uniqueRates.values().next().value ?? vatRules.rate),
-        moms_ruta: vatRules.momsRuta,
-        reverse_charge_text: vatRules.reverseChargeText || null,
+        vat_treatment: notVatRegistered ? 'exempt' : vatRules.treatment,
+        vat_rate: isMixedRate ? null : (uniqueRates.values().next().value ?? defaultRate),
+        moms_ruta: notVatRegistered ? null : vatRules.momsRuta,
+        reverse_charge_text: notVatRegistered ? null : vatRules.reverseChargeText || null,
         notes: input.notes,
         document_type: 'invoice',
       })
@@ -192,27 +214,12 @@ export const POST = withRouteContext(
       })
     }
 
-    const items = input.items.map((item, index) => {
-      const itemRate = item.vat_rate !== undefined ? item.vat_rate : vatRules.rate
-      const lineTotal = item.quantity * item.unit_price
-      return {
-        invoice_id: invoice.id,
-        sort_order: index,
-        description: item.description,
-        quantity: item.quantity,
-        unit: item.unit,
-        unit_price: item.unit_price,
-        line_total: lineTotal,
-        vat_rate: itemRate,
-        vat_amount: roundOre((lineTotal * itemRate) / 100),
-      }
-    })
-
+    const items = lines.map(line => ({ ...line, invoice_id: invoice.id }))
     const { error: itemsError } = await supabase.from('invoice_items').insert(items)
     if (itemsError) {
       // The item insert failed, so nothing was written there — just remove the
       // orphaned invoice header.
-      await supabase.from('invoices').delete().eq('id', invoice.id)
+      await supabase.from('invoices').delete().eq('id', invoice.id).eq('company_id', companyId!)
       log.error('self-billed invoice items insert failed; rolled back', itemsError, { invoiceId: invoice.id })
       return errorResponseFromCode('INVOICE_CREATE_ITEMS_FAILED', log, {
         requestId,
@@ -220,18 +227,11 @@ export const POST = withRouteContext(
       })
     }
 
-    const { data: settings } = await supabase
-      .from('company_settings')
-      .select('accounting_method, entity_type')
-      .eq('company_id', companyId!)
-      .single()
-    const accountingMethod = settings?.accounting_method || 'accrual'
-    const entityType = (settings?.entity_type as EntityType) || 'enskild_firma'
-
     const { data: completeInvoice } = await supabase
       .from('invoices')
       .select('*, customer:customers(*), items:invoice_items(*)')
       .eq('id', invoice.id)
+      .eq('company_id', companyId!)
       .single()
 
     // Faktureringsmetoden: book the registration entry now (Debit 1510, Credit
@@ -242,7 +242,7 @@ export const POST = withRouteContext(
         // The row was inserted but the re-fetch came back empty (transient DB
         // issue). Roll back rather than crash on a null cast inside the engine —
         // and surface it as a fetch failure, not an opaque booking error.
-        await supabase.from('invoices').delete().eq('id', invoice.id)
+        await supabase.from('invoices').delete().eq('id', invoice.id).eq('company_id', companyId!)
         log.error('self-billed invoice re-fetch returned no row before booking; rolled back', undefined, {
           invoiceId: invoice.id,
         })
@@ -264,7 +264,7 @@ export const POST = withRouteContext(
         if (!journalEntry) {
           // No open fiscal period for the invoice date — roll the row back so we
           // never leave an unbooked self-billing sale sitting as 'sent'.
-          await supabase.from('invoices').delete().eq('id', invoice.id)
+          await supabase.from('invoices').delete().eq('id', invoice.id).eq('company_id', companyId!)
           return NextResponse.json(
             { error: 'Ingen öppen bokföringsperiod för fakturadatumet', type: 'validation_error' },
             { status: 400 },
@@ -286,7 +286,7 @@ export const POST = withRouteContext(
           })
         }
       } catch (err) {
-        await supabase.from('invoices').delete().eq('id', invoice.id)
+        await supabase.from('invoices').delete().eq('id', invoice.id).eq('company_id', companyId!)
         log.error('failed to book self-billed invoice; rolled back', err as Error, { invoiceId: invoice.id })
         return errorResponse(err, log, { requestId })
       }
@@ -296,6 +296,7 @@ export const POST = withRouteContext(
       .from('invoices')
       .select('*, customer:customers(*), items:invoice_items(*)')
       .eq('id', invoice.id)
+      .eq('company_id', companyId!)
       .single()
 
     // The invoice is committed (and, under accrual, booked) by this point. If the

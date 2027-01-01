@@ -334,6 +334,30 @@ beforeEach(() => {
 })
 
 describe('buildArsredovisningData — K3', () => {
+  it('uses posted K3 asset movements without inventing a component allocation or rounding lives', async () => {
+    const supabase = makeSupabase({ accountingFramework: 'k3' })
+    mockedListAssets.mockResolvedValueOnce([{
+      id: 'a', name: 'System', category: 'equipment', acquisition_date: '2024-01-01',
+      acquisition_cost: 60_000, useful_life_months: 18, disposed_at: null, salvage_value: 0,
+      k3_components: [
+        { name: 'Del A', cost: 40_000, useful_life_months: 18 },
+        { name: 'Del B', cost: 20_000, useful_life_months: 36 },
+      ],
+    }] as never)
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { asset_id: 'a', planned_depreciation: 15000, entry: { id: 'ib', status: 'posted', entry_date: '2024-12-31' } },
+      { asset_id: 'a', planned_depreciation: 12500, entry: { id: 'current', status: 'posted', entry_date: '2025-12-31' } },
+    ])
+    const data = await buildArsredovisningData(supabase as never, 'co1', 'fp1')
+    const row = data.noter.find(n => n.title === 'Anläggningstillgångar')!.asset_rollforward![0]
+    expect.soft(row).toMatchObject({ ibAck: 15000, aretsAvskrivning: 12500, ubRedovisat: 32500 })
+    const body = data.noter.find(n => n.title === 'Materiella anläggningstillgångar')!.body.replace(/\s/g, ' ')
+    expect.soft(body).toContain('18 månader')
+    expect.soft(body).toContain('bokfört värde 32 500 kr')
+    expect.soft(body).toContain('Fördelningen av avskrivningar på komponenter behöver verifieras')
+    expect.soft(body).not.toContain('ackumulerad avskrivning 40 000')
+  })
+
   it.each(['k2', 'k3'] as const)('uses the year-end 2081 balance in %s without inventing registered particulars', async (accountingFramework) => {
     const supabase = makeSupabase({ accountingFramework })
     // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient

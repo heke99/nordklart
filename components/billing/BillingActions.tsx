@@ -115,6 +115,22 @@ function periodByDates(periods: FiscalPeriod[], start: string, end: string) {
   return periods.find(period => period.periodStart === start && period.periodEnd === end)
 }
 
+// Show date errors before asking for a K2 review or permission to create
+// a missing period. prepare_purchase_year still checks the full history.
+function missingYearProblem(periods: FiscalPeriod[], start: string, end: string, soleTrader: boolean) {
+  const problem = fiscalPeriodProblem(start, end)
+  if (problem === 'dates') return 'Kontrollera räkenskapsårets startdatum och slutdatum.'
+  if (problem === 'length') return 'Räkenskapsåret får omfatta högst 18 månader.'
+  const next = new Date(end)
+  next.setUTCDate(next.getUTCDate() + 1)
+  if (next.getUTCDate() !== 1) return 'Välj sista dagen i en månad som slutdatum.'
+  if (soleTrader && !end.endsWith('-12-31')) return 'För enskild firma ska räkenskapsåret sluta den 31 december.'
+  if (periods.some(period => period.periodStart <= end && period.periodEnd >= start)) {
+    return 'Datumen överlappar ett befintligt räkenskapsår. Kontrollera datumen eller välj året i listan.'
+  }
+  return null
+}
+
 // A base plan covers more than one year. Keep this optional review separate
 // from both the subscription payload and the one-time purchase confirmation.
 function SubscriptionReview({ periods, companyName, companyFramework }: { companyName: string | null; periods: FiscalPeriod[]; companyFramework?: string | null }) {
@@ -183,6 +199,8 @@ export function BillingActions({ companyId, companyEntity, companyFramework, pla
   const assessment = review?.periodStart === start && review.periodEnd === end ? review : { periodStart:start, periodEnd:end }
   const decision = assessFramework(assessment)
   const futureYear = Boolean(yearEndPeriodId && end && end > stockholmToday())
+  const dateError = checkoutPeriodId === 'new' && start && end
+    ? missingYearProblem(fiscalPeriods, start, end, companyEntity === 'enskild_firma') : null
   const isAB = companyEntity === 'aktiebolag'
   const reportFramework = selected?.reportFramework ?? companyFramework
   const k2Ready = isAB && reportFramework === 'k2' && review?.entity === 'private_ab' && decision.status === 'eligible' && decision.auditRequired !== null
@@ -351,7 +369,7 @@ export function BillingActions({ companyId, companyEntity, companyFramework, pla
         const isPreselected = plan.id === preselectedPlanVersionId
         const selectedPeriodPurchased = isYearEnd && Boolean(checkoutPeriodId) && yearEndPurchasedPeriodIds.includes(checkoutPeriodId)
         const reserved = isYearEnd && !selectedPeriodPurchased && yearEndReservedPeriodIds.includes(checkoutPeriodId)
-        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !canOrderAddon) || (isYearEnd && (!checkoutPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (checkoutPeriodId === 'new' && (!yearStart || !yearEnd || yearStart > yearEnd || !confirmYear))))
+        const disabled = reserved || pending || !plan.stripeReady || (isAddon && !canOrderAddon) || (isYearEnd && (!checkoutPeriodId || futureYear || selectedPeriodPurchased || (isAB && (reportFramework === 'unavailable' || (!external && !k2Ready))) || (checkoutPeriodId === 'new' && (!yearStart || !yearEnd || Boolean(dateError) || !confirmYear))))
         const label = reserved ? 'Kontrollera befintligt köp' : !plan.stripeReady ? 'Inte redo för betalning' : isAddon && !canOrderAddon ? 'Kräver aktivt basabonnemang' : isYearEnd ? (selectedPeriodPurchased ? 'Redan köpt för räkenskapsåret' : 'Köp bokslut') : isAddon ? 'Lägg till tjänst' : 'Välj plan'
         const anchorId = isYearEnd ? 'year-end' : plan.planCode.includes('bankgiro') ? 'bankgiro' : undefined
         return <article id={anchorId} key={plan.id} className={`scroll-mt-24 rounded-2xl border bg-background/70 p-5${isPreselected ? ' border-primary shadow-sm ring-1 ring-primary/30' : ''}`}><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">{isYearEnd ? 'Engångsköp' : isAddon ? 'Tillägg' : isPreselected ? 'Ditt planval' : 'Abonnemang'}</p><h3 className="mt-2 text-xl font-semibold">{plan.name}</h3><p className="mt-2 min-h-14 text-sm leading-6 text-muted-foreground">{isYearEnd ? yearEndDescription(companyEntity) : plan.description || 'Produktinformation saknas.'}</p><div className="mt-5 text-lg font-semibold tabular-nums">{formatPrice(plan)}</div>
@@ -366,12 +384,13 @@ export function BillingActions({ companyId, companyEntity, companyFramework, pla
           {yearEndPeriodId === 'new' && <div className="mt-3 space-y-3 text-sm">
             <label className="block">Första dagen<input className="block w-full rounded border p-2" type="date" value={yearStart} onChange={e => { setYearStart(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
             <label className="block">Sista dagen<input className="block w-full rounded border p-2" type="date" value={yearEnd} onChange={e => { setYearEnd(e.target.value); setConfirmYear(false); setReview(undefined); setExternal(false) }} /></label>
-            {selected
+            {dateError && <p role="alert">{dateError}</p>}
+            {!dateError && start && end && !futureYear && (selected
               ? <p role="status">Räkenskapsåret {yearStart} – {yearEnd} finns redan. Köpet gäller det befintliga året.</p>
-              : <label className="block"><input type="checkbox" checked={confirmYear} onChange={e => setConfirmYear(e.target.checked)} /> Skapa räkenskapsåret {yearStart} – {yearEnd} före betalning. Året finns kvar även om jag avbryter köpet.</label>}
+              : <label className="block"><input type="checkbox" checked={confirmYear} onChange={e => setConfirmYear(e.target.checked)} /> Skapa räkenskapsåret {yearStart} – {yearEnd} före betalning. Året finns kvar även om jag avbryter köpet.</label>)}
           </div>}
           {futureYear && <p role="status" className="mt-2 text-sm">Bokslut kan köpas från räkenskapsårets sista dag, {end}.</p>}
-          {isAB && !futureYear && yearEndPeriodId && start && end && !reserved && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
+          {isAB && !dateError && !futureYear && yearEndPeriodId && start && end && !reserved && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
             {reportFramework === 'unavailable' && <p role="alert">Årets regelverk kunde inte kontrolleras. Ladda om sidan före köp.</p>}
             {reportFramework === 'k3' && <p>K3 gäller för det valda året. Köpet omfattar bokslut och ett utkast till årsredovisning.</p>}
             {reportFramework === 'k2' && <>

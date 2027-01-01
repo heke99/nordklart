@@ -1,3 +1,4 @@
+import { invoiceLineVat } from '@/lib/invoices/line-amounts'
 import { roundOre } from '@/lib/money'
 import {
   Document,
@@ -653,7 +654,7 @@ export function InvoicePDF({ invoice, customer, items, company, originalInvoiceN
       const rate = item.vat_rate ?? invoice.vat_rate ?? 0
       const group = vatByRate.get(rate) || { base: 0, vat: 0 }
       group.base = roundOre(group.base + item.line_total)
-      group.vat = roundOre(group.vat + (item.vat_amount ?? roundOre(item.line_total * rate / 100)))
+      group.vat = roundOre(group.vat + (item.vat_amount ?? invoiceLineVat(item.line_total, rate)))
       vatByRate.set(rate, group)
     }
   }

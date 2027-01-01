@@ -1,3 +1,5 @@
+import { roundOre, sumOre } from '@/lib/money'
+import { formatAnnualReportAmount } from './format'
 import type {
   EgenKapitalRow,
   IncomeStatementLine,
@@ -193,10 +195,10 @@ export function buildEquityChangesNote(
     changes.arets_resultat
   rows.push({
     label: 'Summa utgående eget kapital',
-    amount: Math.round(closingTotal * 100) / 100,
+    amount: roundOre(closingTotal),
   })
 
-  return { rows, closing_total: Math.round(closingTotal * 100) / 100 }
+  return { rows, closing_total: roundOre(closingTotal) }
 }
 
 // ─── Materiella anläggningstillgångar ────────────────────────────────────
@@ -211,8 +213,8 @@ export interface K3ComponentBreakdown {
   name: string
   /** Anskaffningsvärde for this component. */
   acquisition_cost: number
-  /** Ackumulerade avskrivningar so far. */
-  accumulated_depreciation: number
+  /** Null when the ledger has no component-level breakdown. */
+  accumulated_depreciation: number | null
   /** Useful life in months (drives the avskrivningstid disclosure). */
   useful_life_months: number
 }
@@ -222,6 +224,7 @@ interface AssetWithComponents {
   category: string
   acquisition_date: string
   acquisition_cost: number
+  accumulated_depreciation?: number
   k3_components: unknown | null
   disposed_at: string | null
   useful_life_months: number
@@ -235,14 +238,14 @@ interface AssetWithComponents {
  * to call against today's column.
  */
 function isComponentArray(value: unknown): value is K3ComponentBreakdown[] {
-  if (!Array.isArray(value)) return false
+  if (!Array.isArray(value) || !value.length) return false
   return value.every((item) => {
     if (!item || typeof item !== 'object') return false
     const obj = item as Record<string, unknown>
     return (
       typeof obj.name === 'string' &&
       typeof obj.acquisition_cost === 'number' &&
-      typeof obj.accumulated_depreciation === 'number' &&
+      (obj.accumulated_depreciation === null || Number.isFinite(obj.accumulated_depreciation)) &&
       typeof obj.useful_life_months === 'number'
     )
   })
@@ -292,42 +295,49 @@ export function buildMateriellaAnlaggningsNot(params: {
     computer: 'Datorer',
     other_tangible: 'Övriga materiella anläggningstillgångar',
   }
+  const life = (months: number) => months % 12 === 0
+    ? `${months / 12} år`
+    : `${months} ${months === 1 ? 'månad' : 'månader'}`
   const byCategory = new Map<string, Set<number>>()
   for (const a of active) {
-    const years = Math.round(a.useful_life_months / 12)
-    if (!byCategory.has(a.category)) byCategory.set(a.category, new Set())
-    byCategory.get(a.category)!.add(years)
+    const months = byCategory.get(a.category) ?? new Set<number>()
+    if (isComponentArray(a.k3_components)) {
+      for (const c of a.k3_components) months.add(c.useful_life_months)
+    } else {
+      months.add(a.useful_life_months)
+    }
+    byCategory.set(a.category, months)
   }
   linesOut.push('Avskrivningstider per kategori:')
-  for (const [cat, yearsSet] of byCategory.entries()) {
-    const yrs = Array.from(yearsSet).sort((a, b) => a - b)
-    const yrsLabel =
-      yrs.length === 1 ? `${yrs[0]} år` : `${yrs[0]}–${yrs[yrs.length - 1]} år`
-    linesOut.push(`  • ${categoryLabels[cat] ?? cat}: ${yrsLabel}`)
+  for (const [cat, months] of byCategory.entries()) {
+    const durations = [...months].sort((a, b) => a - b).map(life)
+    linesOut.push(`  • ${categoryLabels[cat] ?? cat}: ${durations.join(', ')}`)
   }
 
-  // If any asset has components, render a per-component breakdown per asset.
-  const fmt = (n: number) => Math.round(n).toLocaleString('sv-SE')
+  const fmt = formatAnnualReportAmount
   const withComponents = active.filter((a) => isComponentArray(a.k3_components))
   if (withComponents.length > 0) {
     linesOut.push('', 'Komponentuppdelning per tillgång:')
     for (const asset of withComponents) {
       const components = asset.k3_components as K3ComponentBreakdown[]
       linesOut.push('', asset.name)
-      let totalCost = 0
-      let totalAccum = 0
-      for (const c of components) {
-        const bookValue = c.acquisition_cost - c.accumulated_depreciation
-        const years = Math.round(c.useful_life_months / 12)
-        linesOut.push(
-          `  • ${c.name}: anskaffningsvärde ${fmt(c.acquisition_cost)} kr, ackumulerad avskrivning ${fmt(c.accumulated_depreciation)} kr, bokfört värde ${fmt(bookValue)} kr (avskrivningstid ${years} år)`,
-        )
-        totalCost += c.acquisition_cost
-        totalAccum += c.accumulated_depreciation
+      const amounts = (cost: number, accumulated: number | null) => {
+        const acquisition = `anskaffningsvärde ${fmt(cost)} kr`
+        if (accumulated === null) return acquisition
+        return `${acquisition}, ackumulerad avskrivning ${fmt(accumulated)} kr, bokfört värde ${fmt(roundOre(cost - accumulated))} kr`
       }
-      linesOut.push(
-        `  Summa: anskaffningsvärde ${fmt(totalCost)} kr, ackumulerad avskrivning ${fmt(totalAccum)} kr, bokfört värde ${fmt(totalCost - totalAccum)} kr`,
-      )
+      for (const c of components) {
+        linesOut.push(
+          `  • ${c.name}: ${amounts(c.acquisition_cost, c.accumulated_depreciation)} (avskrivningstid ${life(c.useful_life_months)})`,
+        )
+      }
+      const missingSplit = components.some(c => c.accumulated_depreciation === null)
+      if (missingSplit) {
+        linesOut.push('  Fördelningen av avskrivningar på komponenter behöver verifieras.')
+      }
+      const totalAccum = asset.accumulated_depreciation
+        ?? (missingSplit ? null : sumOre(components.map(c => c.accumulated_depreciation!)))
+      linesOut.push(`  Summa: ${amounts(asset.acquisition_cost, totalAccum)}`)
     }
   }
 

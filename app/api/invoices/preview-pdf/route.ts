@@ -1,3 +1,4 @@
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { roundOre, sumOre } from '@/lib/money'
 import { computeDeduction, checkDeductionCaps } from '@/lib/invoices/rot-rut-rules'
 import type { InvoiceWriteItemInput } from '@/lib/invoices/build-invoice-write'
@@ -99,9 +100,9 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
   // Build items with line totals and per-item VAT
   const invoiceItems: InvoiceItem[] = items.map((item: InvoiceWriteItemInput, index: number) => {
     const text = item.line_type === 'text'
-    const lineTotal = text ? 0 : roundOre(item.quantity * item.unit_price)
+    const lineTotal = text ? 0 : roundInvoiceLine(item.quantity * item.unit_price)
     const rate = text || company.vat_registered === false ? 0 : item.vat_rate ?? vatRules.rate
-    const vat = isDeliveryNote ? 0 : roundOre(lineTotal * rate / 100)
+    const vat = isDeliveryNote ? 0 : invoiceLineVat(lineTotal, rate)
     const kind = !text && docType === 'invoice' ? item.deduction_type : null
     return {
       id: `preview-${index}`,
@@ -134,7 +135,7 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
   const total = isDeliveryNote ? 0 : roundOre(subtotal + vatAmount)
 
   // Derive vat_rate from items: single rate → that rate, mixed → null
-  const itemRates = new Set(invoiceItems.map((item) => item.vat_rate))
+  const itemRates = new Set(invoiceItems.filter(item => item.line_type !== 'text').map(item => item.vat_rate))
   const effectiveVatRate = isDeliveryNote ? 0 : (itemRates.size === 1 ? itemRates.values().next().value! : null)
 
   // Construct a temporary Invoice-like object
@@ -160,13 +161,13 @@ export const POST = withRouteContext('invoices.preview_pdf', async (request, ctx
     total_sek: null,
     deduction_total: deduction,
     ore_rounding: typeof body.ore_rounding === 'boolean' ? body.ore_rounding : null,
-    vat_treatment: vatRules.treatment,
+    vat_treatment: company.vat_registered === false ? 'exempt' : vatRules.treatment,
     vat_rate: effectiveVatRate,
-    moms_ruta: vatRules.momsRuta,
+    moms_ruta: company.vat_registered === false ? null : vatRules.momsRuta,
     your_reference: your_reference || null,
     our_reference: our_reference || null,
     notes: notes || null,
-    reverse_charge_text: vatRules.reverseChargeText || null,
+    reverse_charge_text: company.vat_registered === false ? null : vatRules.reverseChargeText || null,
     credited_invoice_id: null,
     document_type: docType,
     converted_from_id: null,

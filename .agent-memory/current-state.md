@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2027-01-01 — efter PR 31
+
+PR 31 finns på main som e4096db2. Produktionsregistret stämde efter driftsättningen med alla 612 migreringar inklusive kontrollsummor. Äldre noteringar om enbart test av 581–612 är historiska. Den nya granskningen har inga schemaändringar. Å1 återstår i den ursprungliga planen.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Migreringarna 581–612 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning.

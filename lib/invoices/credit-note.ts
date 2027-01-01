@@ -1,4 +1,4 @@
-import { roundOre } from '@/lib/money'
+import { invoiceLineVat } from '@/lib/invoices/line-amounts'
 import type { Invoice, InvoiceItem } from '@/types'
 
 /** Negate the stored sale, including discounts, rather than forcing each row negative. */
@@ -27,7 +27,7 @@ export function creditItemsFor(original: Invoice) {
       unit_price: item.unit_price,
       line_total: -item.line_total,
       vat_rate: rate,
-      vat_amount: -(item.vat_amount ?? roundOre(item.line_total * rate / 100)),
+      vat_amount: -(item.vat_amount ?? invoiceLineVat(item.line_total, rate)),
       revenue_account: item.revenue_account ?? null,
       article_id: item.article_id ?? null,
       accrual_period_start: item.accrual_period_start ?? null,

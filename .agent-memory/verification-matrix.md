@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2027-01-01 — efter PR 31
+
+Riktade kontroller med Vitest gav 39 godkända avskrivningstest och 143 godkända webhooktest. Chromium provade köp och regelverksval i 20 scenarier med testdata. tests/audit/stripe-tax.py verifierade historiska testbelopp för 15 priser och 20 fakturaförhandsvisningar. Det visar inte att Stripe levererat en ny händelse.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 Stripe Tax för 15 produkter och 20 fakturaförhandsvisningar verifierade med tests/audit/stripe-tax.py. Inga pengar har dragits.

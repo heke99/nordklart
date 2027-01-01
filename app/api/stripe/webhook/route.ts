@@ -284,12 +284,16 @@ export async function POST(request: Request) {
 
   // Claim the event so two concurrent deliveries cannot both process it. A
   // retry may take over a failed attempt, or one abandoned mid-flight.
+  // Match this attempt again on completion. A slow handler can outlive
+  // its claim and must never overwrite the new handler's result.
+  const attempt = existing ? existing.attempt_count + 1 : 1
   if (existing) {
     const staleBefore = new Date(Date.now() - IN_FLIGHT_STALE_MS).toISOString()
     const { data: claimed, error } = await service
       .from('stripe_webhook_events')
-      .update({ status: 'received', processing_error: null, attempt_count: existing.attempt_count + 1, payload: event, company_id: companyId })
+      .update({ status: 'received', processing_error: null, attempt_count: attempt, payload: event, company_id: companyId })
       .eq('id', existing.id)
+      .eq('attempt_count', existing.attempt_count)
       .or(`status.eq.failed,and(status.eq.received,updated_at.lt.${staleBefore})`)
       .select('id')
       .maybeSingle()
@@ -455,11 +459,16 @@ export async function POST(request: Request) {
       ignored = true
     }
 
-    const { error } = await service
+    const { data: finished, error } = await service
       .from('stripe_webhook_events')
       .update({ status: ignored ? 'ignored' : 'processed', processed_at: new Date().toISOString(), processing_error: null })
       .eq('stripe_event_id', event.id)
+      .eq('attempt_count', attempt)
+      .eq('status', 'received')
+      .select('id')
+      .maybeSingle()
     if (error) throw error
+    if (!finished) return NextResponse.json({ error: 'Event processing was superseded.' }, { status: 409 })
 
     return NextResponse.json({ received: true })
   } catch (error) {
@@ -468,6 +477,8 @@ export async function POST(request: Request) {
       .from('stripe_webhook_events')
       .update({ status: 'failed', processing_error: message.slice(0, 1000) })
       .eq('stripe_event_id', event.id)
+      .eq('attempt_count', attempt)
+      .eq('status', 'received')
     return NextResponse.json({ error: 'Webhook processing failed.' }, { status: 500 })
   }
 }

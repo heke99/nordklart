@@ -1,3 +1,4 @@
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { z } from 'zod'
 import { roundOre } from '@/lib/money'
 
@@ -97,9 +98,9 @@ export interface ItemForDeduction {
  */
 export function computeDeduction(item: ItemForDeduction): number {
   if (item.line_type === 'text' || !item.deduction_type) return 0
-  const net = roundOre(item.unit_price * item.quantity)
+  const net = roundInvoiceLine(item.unit_price * item.quantity)
   if (net <= 0) return 0
-  const vat = item.vat_amount ?? roundOre(net * (item.vat_rate ?? 0) / 100)
+  const vat = item.vat_amount ?? invoiceLineVat(net, item.vat_rate ?? 0)
   const gross = roundOre(net + vat)
   const percent = item.deduction_type === 'rot' ? ROT_PERCENT : RUT_PERCENT
   return roundOre(Math.max(0, Math.min(gross * percent, item.deduction_limit ?? gross)))

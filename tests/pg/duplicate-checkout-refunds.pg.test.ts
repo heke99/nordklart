@@ -80,6 +80,7 @@ async function customer() {
 // Only the PostgREST transport is substituted. The real client serialises
 // named arguments, and each call commits independently as service_role.
 // In particular, a failed HTTP response cannot roll back an earlier RPC.
+let newerAttemptFinished = false
 let loseFinalizationResponse = false
 function localService() {
   return createClient('http://127.0.0.1:1', 'synthetic', {
@@ -118,16 +119,21 @@ function localService() {
         if (init?.method === 'PATCH') {
           const set = keys.map((key, i) => `${key}=$${i + 1}`)
           const update = `update stripe_webhook_events set ${set} where `
+          const attempt = searchParams.get('attempt_count')?.replace(/^eq\./, '')
           if (event) {
-            await db.query(update + `stripe_event_id=$${values.length + 1}`, [...values, event])
-            return null
+            if (newerAttemptFinished) {
+              await db.query("update stripe_webhook_events set attempt_count=attempt_count+1,status='processed' where stripe_event_id=$1", [event])
+            }
+            const status = searchParams.get('status')?.replace(/^eq\./, '')
+            return (await db.query(update + `stripe_event_id=$${values.length + 1} and attempt_count=$${values.length + 2}
+              and status=$${values.length + 3} returning id`, [...values, event, attempt, status])).rows
           }
           const id = searchParams.get('id')?.match(/^eq\.(.+)$/)?.[1]
           const cutoff = searchParams.get('or')?.match(/^\(status\.eq\.failed,and\(status\.eq\.received,updated_at\.lt\.(.+)\)\)$/)?.[1]
           if (id && cutoff) {
             return (await db.query(update + `id=$${values.length + 1} and
-              (status='failed' or (status='received' and updated_at<$${values.length + 2})) returning id`,
-            [...values, id, cutoff])).rows
+              (status='failed' or (status='received' and updated_at<$${values.length + 2})) and attempt_count=$${values.length + 3} returning id`,
+            [...values, id, cutoff, attempt])).rows
           }
         }
         throw new Error('Unexpected webhook query')
@@ -166,6 +172,7 @@ function delivery(type: string, object: object, second: number, apiVersion?: str
 
 describe('KÖP-6 / signed webhook through PostgreSQL', () => {
   beforeEach(() => {
+    newerAttemptFinished = false
     loseFinalizationResponse = false
     vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local_test')
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_local')
@@ -179,6 +186,14 @@ describe('KÖP-6 / signed webhook through PostgreSQL', () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
+  })
+
+  it('keeps the successful takeover when an earlier delivery tries to mark its event ignored', async () => {
+    const event = delivery('invoice.upcoming', { id: 'preview' }, 1)
+    newerAttemptFinished = true
+    expect((await event.send()).status).toBe(409)
+    expect(await event.record()).toMatchObject({ status: 'processed', attempt_count: 2 })
+    expect((await event.send()).status).toBe(200)
   })
 
   // The first row replays the sandbox pair. Other rows reuse its event

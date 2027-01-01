@@ -1007,57 +1007,32 @@ async function buildK3Noter(
   // configured so the principles paragraph only mentions komponentavskrivning
   // when it's actually in use.
   //
-  // The stored K3 component shape on assets is
-  //   { name, cost, useful_life_months, salvage_value? }
-  // (per migration 20260526122000_k3_component_depreciation.sql), but the
-  // note builder consumes
-  //   { name, acquisition_cost, accumulated_depreciation, useful_life_months }
-  // We compute accumulated_depreciation here using a linear approximation
-  // (months elapsed / useful life) which matches what the per-component
-  // depreciation engine (computeComponentDepreciation) produces over a year.
-  // The fiscal period end is the as-of date for the depreciation snapshot.
+  // The journal links depreciation to an asset, not its individual
+  // components. Preserve the posted total and leave the split unverified.
   const assets = (await listAssets(supabase, companyId))
     .filter(asset => overlapsPeriod(asset, periodStartIso, periodEndIso))
     .map(asset => asset.disposed_at && asset.disposed_at > periodEndIso ? { ...asset, disposed_at: null } : asset)
-  const monthsBetween = (fromIso: string, toIso: string): number => {
-    const from = new Date(`${fromIso}T00:00:00Z`)
-    const to = new Date(`${toIso}T00:00:00Z`)
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return 0
-    const years = to.getUTCFullYear() - from.getUTCFullYear()
-    const months = to.getUTCMonth() - from.getUTCMonth()
-    const days = to.getUTCDate() - from.getUTCDate()
-    let total = years * 12 + months
-    if (days < 0) total -= 1
-    return total
-  }
-  const adaptAsset = (a: Asset) => ({
-    name: a.name,
-    category: a.category,
-    acquisition_date: a.acquisition_date,
-    acquisition_cost: a.acquisition_cost,
-    k3_components: Array.isArray(a.k3_components)
-      ? a.k3_components.map((c) => {
-          const cost = Number(c.cost) || 0
-          const salvage = Number(c.salvage_value ?? 0) || 0
-          const life = Number(c.useful_life_months) || 0
-          const elapsed = Math.max(
-            0,
-            Math.min(life, monthsBetween(a.acquisition_date, periodEndIso)),
-          )
-          const accumulated = life > 0
-            ? Math.round(((cost - salvage) * elapsed) / life)
-            : 0
-          return {
+  const posted = await loadPostedDepreciation(supabase, companyId, assets, periodStartIso, periodEndIso)
+  const adaptAsset = (a: Asset) => {
+    const movement = posted.get(a.id)
+    return {
+      name: a.name,
+      category: a.category,
+      acquisition_date: a.acquisition_date,
+      acquisition_cost: a.acquisition_cost,
+      accumulated_depreciation: sumOre([movement?.opening ?? 0, movement?.current ?? 0]),
+      k3_components: Array.isArray(a.k3_components)
+        ? a.k3_components.map(c => ({
             name: c.name,
-            acquisition_cost: cost,
-            accumulated_depreciation: accumulated,
-            useful_life_months: life,
-          }
-        })
-      : null,
-    disposed_at: a.disposed_at,
-    useful_life_months: a.useful_life_months,
-  })
+            acquisition_cost: Number(c.cost),
+            accumulated_depreciation: null,
+            useful_life_months: Number(c.useful_life_months),
+          }))
+        : null,
+      disposed_at: a.disposed_at,
+      useful_life_months: a.useful_life_months,
+    }
+  }
   const adaptedAssets = assets.map(adaptAsset)
   const hasComponents = anyAssetHasComponents(adaptedAssets)
   notes.push(buildK3RedovisningsPrinciper(hasComponents))
@@ -1083,6 +1058,7 @@ async function buildK3Noter(
     assets: assets.map((a) => ({
       category: a.category,
       bas_asset_account: a.bas_asset_account,
+      postedDepreciation: posted.get(a.id) ?? { opening: 0, current: 0 },
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       salvage_value: a.salvage_value,

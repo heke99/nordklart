@@ -372,7 +372,7 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
       if (!plan || !product || version.status !== 'active') return null
       // Only currently sold plans are purchasable — archived/paused plans
       // remain loaded above solely so existing subscriptions render names.
-      if (plan.status !== 'active') return null
+      if (plan.status !== 'active' || plan.audience_type === 'internal') return null
       if (product.product_type === 'addon' && isFeatureAddon(plan.code)) {
         if (isBankgiroOffer(plan.code) && bankgiroProblem) return null
         const codes = equivalentAddonCodes(plan.code)
@@ -446,7 +446,16 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
 
           const matchingIds = new Set((featurePlans ?? []).map((row) => String(row.plan_version_id)))
           const matchingPlans = purchasablePlans
-            .filter((plan) => matchingIds.has(plan.id))
+            .filter(plan => {
+              if (!matchingIds.has(plan.id) || !plan.stripeReady) return false
+              if (plan.productType === 'subscription') {
+                if (!activeSubscription) return !hasBaseCommercialAccess
+                return activeBase && !activeSubscription.cancel_at_period_end && plan.id !== activeSubscription.plan_version_id
+              }
+              if (plan.productType === 'addon') return canOrderAddon && (!hasComplimentaryFullAccess || isBankgiroOffer(plan.planCode))
+              return plan.productCode === 'year_end' && !yearEndAccess.allowed && yearEndAccess.reason !== 'database_error'
+                && !unavailable && !hasComplimentaryFullAccess
+            })
             .sort((a, b) => a.price - b.price)
 
           const preferredType = requestedFeatureCode.startsWith('bankgiro.')
@@ -470,7 +479,9 @@ export default async function BillingSettingsPage({ searchParams }: { searchPara
   // one place where payment actually happens. Never auto-charges; it only
   // pre-selects the plan in the purchase UI.
   let preselectedPlanVersionId: string | null = requestedPlanVersionId
-  if (!preselectedPlanVersionId && !hasBaseCommercialAccess && canManageBilling) {
+  // Never label a signup choice as a recommendation for an unrelated
+  // locked feature if the feature lookup yields no purchasable match.
+  if (!requestedFeatureCode && !hasBaseCommercialAccess && canManageBilling) {
     const { data: draft } = await createServiceClient()
       .from('signup_drafts')
       .select('selected_plan_version_id')
