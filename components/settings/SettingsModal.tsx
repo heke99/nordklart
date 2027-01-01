@@ -15,7 +15,7 @@ import { SettingsShell } from './SettingsShell'
 
 /**
  * The settings popup. Rendered only by the intercepting route
- * (`@settings/(.)settings/[[...section]]`) on in-app soft navigation, so its
+ * (`@settingsModal/(.)settings`) on in-app soft navigation, so its
  * mere presence means "open". Closing pops the history entry that opened it,
  * returning the user to the page they came from (which stayed mounted in the
  * `children` slot behind the scrim). On hard load / refresh / deep-link the
