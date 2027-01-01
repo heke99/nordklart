@@ -168,7 +168,7 @@ function SubscriptionReview({ periods, companyName, companyFramework }: { compan
         {periodStart && periodEnd && invalid && (
           <p role="alert">Kontrollera datumen. Räkenskapsåret får omfatta högst 18 månader.</p>
         )}
-        {!invalid && framework === 'k3' && <p>K3 gäller för det valda året. Årsredovisningen måste färdigställas externt.</p>}
+        {!invalid && framework === 'k3' && <p>K3 gäller för det valda året. Kontrollera villkoren för slutlig PDF i årsredovisningen.</p>}
         {!invalid && framework === 'unavailable' && <p role="alert">Årets regelverk kunde inte kontrolleras. Ladda om sidan.</p>}
         {!invalid && framework !== 'k3' && framework !== 'unavailable' && (
           <FrameworkReview purchase={companyName ? {company:companyName, type:'Abonnemang'} : undefined} {...previousYears(periods, periodStart)} value={answers} onChange={setAnswers} />
@@ -392,14 +392,14 @@ export function BillingActions({ companyId, companyEntity, companyFramework, pla
           {futureYear && <p role="status" className="mt-2 text-sm">Bokslut kan köpas från räkenskapsårets sista dag, {end}.</p>}
           {isAB && !dateError && !futureYear && yearEndPeriodId && start && end && !reserved && !selectedPeriodPurchased && <div className="mt-3 space-y-3 text-sm">
             {reportFramework === 'unavailable' && <p role="alert">Årets regelverk kunde inte kontrolleras. Ladda om sidan före köp.</p>}
-            {reportFramework === 'k3' && <p>K3 gäller för det valda året. Köpet omfattar bokslut och ett utkast till årsredovisning.</p>}
+            {reportFramework === 'k3' && <p>K3 gäller för det valda året. Köpet omfattar bokslut och K3-granskning. En slutlig PDF kräver att bolaget och årets transaktioner omfattas av stödet.</p>}
             {reportFramework === 'k2' && <>
               <FrameworkReview purchase={companyName && !fiscalPeriodProblem(start, end) ? {company:companyName, type:'Engångsköp'} : undefined} {...previousYears(fiscalPeriods, start)} value={assessment} onChange={next=>{setReview(next); setExternal(false)}} />
               {decision.auditRequired === true && <p>Revision krävs. Färdigställ årsredovisningen med revisorn utanför Nordklart. Revisorns hänvisning och revisionsberättelse behöver hanteras separat.</p>}
               <p>Vid beställning sparar vi året och ditt val av K2 eller externt färdigställande. För K2 sparar vi också regelversion och revisionsbesked. Svaren sparas inte här. Gör den slutliga prövningen i årsredovisningen.</p>
             </>}
             {reportFramework !== 'unavailable' && !k2Ready && <label className="flex items-start gap-2"><input type="checkbox" checked={external} onChange={e=>setExternal(e.target.checked)} />
-              Jag vill köpa bokslut och ansvarar för att färdigställa och lämna in årsredovisningen utanför Nordklart.</label>}
+              Jag vill köpa bokslut och ansvarar för att lämna in årsredovisningen utanför Nordklart. Om årsredovisningen inte kan färdigställas här ansvarar jag även för att färdigställa den externt.</label>}
           </div>}
           {companyEntity === 'enskild_firma' && <p className="mt-3 text-sm">{soleTraderScope(yearEndPeriodId ? start : undefined)}</p>}
           {reserved && <p role="status">Det finns redan ett köp för året. Kontrollera status under Köp och fakturering innan du försöker igen.</p>}

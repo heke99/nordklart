@@ -139,28 +139,27 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
     </fieldset>
   )
   const history = select('history', 'Vilket räkenskapsår är detta?', histories)
-  // The K3 commencement rule also distinguishes a first extended period
-  // from a later change of year. K2 eligibility questions do not apply here.
-  if (framework === 'k3') {
-    return <div className="grid gap-2 text-sm">
-      {history}
-      <p role="status">
-        {assessment?.version && <strong>{assessment.version === 'new' ? 'Ny K3-version. ' : 'Tidigare K3-version. '}</strong>}
-        {assessment?.versionReason ?? 'Kontrollera lämnade svar och räkenskapsårets datum.'}
-      </p>
-    </div>
-  }
+  const k3 = framework === 'k3'
+  const k3Lines = assessment ? [
+    assessment.version === 'new' ? 'Ny K3-version' : assessment.version === 'previous' ? 'Tidigare K3-version' : 'K3-versionen är inte avgjord.',
+    assessment.versionReason,
+    assessment.size === 'small' ? 'Mindre företag enligt uppgifterna.' : assessment.size === 'large'
+      ? 'Större företag behöver färdigställa årsredovisningen utanför Nordklart.'
+      : 'Komplettera uppgifterna om företagets storlek.',
+    lines[lines.length - 1],
+  ] : []
+  const summary = k3 ? k3Lines : lines
   const parent = value.groupRole === 'parent'
   const hasTurnover = (value.history && value.history !== 'first') ||
     (parent && value.groupHistory && value.groupHistory !== 'first')
   const newRules = value.periodStart >= '2026-01-01' || (value.history==='first' && value.periodStart > '2025-06-30' && value.periodEnd >= '2026-12-31')
-  return <details className="rounded-lg border p-3 text-sm">
-    <summary className="cursor-pointer font-semibold">Kontrollera K2 för {value.periodStart} – {value.periodEnd}</summary>
+  return <details open={k3 || undefined} className="rounded-lg border p-3 text-sm">
+    <summary className="cursor-pointer font-semibold">Kontrollera {k3 ? 'K3' : 'K2'} för {value.periodStart} – {value.periodEnd}</summary>
     <div className="mt-3 grid min-w-0 gap-3">
       <p>Utgå från företagets verkliga räkenskapsår, även om äldre år saknas i Nordklart.</p>
       {select('entity','Typ av aktiebolag',{private_ab:'Privat aktiebolag',public_ab:'Publikt aktiebolag'})}
       {history}
-      {value.history === 'established' && overviewYears !== undefined &&
+      {!k3 && value.history === 'established' && overviewYears !== undefined &&
         (overviewYears === 3 || (overviewYears >= 4 && value.overviewHistory === 'third')) && (
           <label className="grid gap-1">
             Vilket år gäller flerårsöversikten?
@@ -208,7 +207,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
         {value.groupHistory && value.groupHistory !== 'first' && figures('auditGroupPrevious','Revisionsprövning efter eliminering föregående år')}
         {value.groupHistory === 'established' && figures('auditGroupPenultimate','Revisionsprövning efter eliminering året dessförinnan')}
       </>}
-      {newRules && <>
+      {(newRules || k3) && <>
         {select('foreignBranch','Har bolaget haft en filial utomlands under året?')}
         {select('shareBasedPurchases','Har bolaget förvärvat varor eller tjänster mot aktierelaterad ersättning?')}
         {select('compoundInstruments','Har bolaget under året haft egna emitterade skuldebrev som kan regleras med egetkapitalinstrument eller liknande sammansatta finansiella instrument enligt K2 punkt 1.1A h?')}
@@ -226,7 +225,7 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
         {select('priorK2','Tillämpade bolaget K2 föregående år?')}
         {newRules && value.history === 'established' && value.priorK2 &&
           select('normallyOutside1B','Ligger bolaget normalt utanför begränsningarna i K2 punkt 1.1B?')}
-        {overviewYears !== undefined && value.priorK2 === false && <>
+        {!k3 && overviewYears !== undefined && value.priorK2 === false && <>
           {!newRules && value.history === 'established' &&
             select('firstK2Application','Är det första gången bolaget tillämpar K2?')}
           <p>Vid byte från K3 till K2 behöver du kontrollera att bytet är tillåtet, stämma av ingående balans och jämförelsetal samt bedöma om ytterligare upplysningar behövs. Nordklart beskriver bytet och möjlig bristande jämförbarhet i noten om redovisningsprinciper.</p>
@@ -238,18 +237,18 @@ export function FrameworkReview({ purchase, value, onChange, framework = 'k2', o
         select('voluntaryAuditorForYear','Har bolagsstämman frivilligt utsett en revisor för detta räkenskapsår?')}
       <div role="status" className="space-y-1 rounded bg-muted p-3">
         {assessment ? <>
-          <strong>{lines[0]}</strong>
-          {lines.slice(1).map((line,i)=><p key={i}>{line}</p>)}
+          <strong>{summary[0]}</strong>
+          {summary.slice(1).map((line,i)=><p key={i}>{line}</p>)}
         </> : 'Kontrollera att alla påbörjade talserier är kompletta och att värdena ligger inom gränserna.'}
       </div>
-      {purchase && assessment && (
+      {!k3 && purchase && assessment && (
         <a className="block underline" download={`Nordklart-K2-${value.periodStart}-${value.periodEnd}.txt`}
           href={`data:text/plain;charset=utf-8,${encodeURIComponent([
             'Nordklart – preliminär K2-bedömning före köp',
             purchase.type, purchase.company.replace(/[\r\n]+/g, ' '),
             `${value.periodStart} – ${value.periodEnd}`, '', ...lines, '',
             ...(hasTurnover ? ['Prövningen utgår från nettoomsättning omräknad till tolv månader för varje jämförelseår.', ''] : []),
-            'Gör den slutliga prövningen i årsredovisningen. K3 är endast ett utkast i Nordklart och måste färdigställas externt.',
+            'Gör den slutliga prövningen i årsredovisningen. Efter godkända kontroller kan mindre fristående privata aktiebolag inom K3-stödet få en slutlig PDF. Inlämning sker utanför Nordklart.',
           ].join('\n'))}`}>
           Hämta preliminär K2-bedömning
         </a>

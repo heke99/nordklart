@@ -9,7 +9,7 @@ const bundle = await build({
   plugins: [{
     name: 'local-annual-signatures',
     setup(builder) {
-      builder.onResolve({ filter: /^(next\/(navigation|link)|@\/components\/(common\/FiscalYearSelector|ui\/(use-toast|page-header)|bankid\/ConsentSigningDialog|bookkeeping\/year-end\/.+))$/ },
+      builder.onResolve({ filter: /^(next\/(navigation|link)|@\/components\/(common\/FiscalYearSelector|ui\/(use-toast|page-header)|bankid\/ConsentSigningDialog|bookkeeping\/year-end\/(AnnualReceipt|AnnualDeadlines|PresentationRecovery|ComparativeReview|PriorPeriodCorrectionCard)))$/ },
         ({ path }) => ({ path, namespace: 'stub' }))
       builder.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
         resolveDir: process.cwd(), loader: 'tsx', contents: `
@@ -20,8 +20,7 @@ const bundle = await build({
           export const PageHeader = () => null
           export default ({href,children})=><a href={href}>{children}</a>
           export {PageHeader as PresentationRecovery, PageHeader as AnnualReceipt,
-            PageHeader as FiscalYearSelector, PageHeader as AnnualDeadlines, PageHeader as FrameworkReview,
-            PageHeader as DispositionReview, PageHeader as ComparativeReview}
+            PageHeader as FiscalYearSelector, PageHeader as AnnualDeadlines, PageHeader as ComparativeReview}
         `,
       }))
     },
@@ -30,6 +29,7 @@ const bundle = await build({
     import {createRoot} from 'react-dom/client'
     import Page from '@/app/(dashboard)/bookkeeping/year-end/arsredovisning/page'
     import {validData} from '@/lib/bokslut/arsredovisning/__tests__/annual-fixture'
+    import {k3ReviewIssues} from '@/lib/bokslut/arsredovisning/k3-review'
     window.messages = []
     const request = { id:'current', company_id:'company', fiscal_period_id:'period', role:'Styrelseledamot',
       signer_name:'Anna Andersson', status:'pending', signed_at:null }
@@ -55,7 +55,29 @@ const bundle = await build({
           : Response.json({message:'Konflikt'},{status:409})
       }
       if(url.includes('/reopen')) return Response.json({data:[]})
-      return Response.json({data:{...validData(),accounting_framework:window.scenario === 'k3' ? 'k3' : 'k2'}})
+      if(window.scenario==='k3') {
+        if(url.includes('/narrative')) {
+          window.saved = JSON.parse(opts.body)
+          window.endpoint = url
+          return Response.json({data:window.saved})
+        }
+        const data = validData()
+        data.accounting_framework = 'k3'
+        data.k3_review = window.saved?.k3_review || {ownership_and_changes:'En tidigare ägaruppgift.'}
+        data.k3_tax = {openingAsset:0,closingAsset:0,openingProvision:0,closingProvision:206,expense:206,hasActivity:true}
+        data.generated_disposition_text = 'Till ny räkning förs 25 150 kronor.'
+        data.forvaltningsberattelse.resultatdisposition = window.saved?.resultatdisposition || 'Tidigare förslag'
+        const issues = k3ReviewIssues(data)
+        const ok = !issues.length && data.generated_disposition_text === data.forvaltningsberattelse.resultatdisposition
+        const lifecycle = {
+          status:'draft',annual_report_locked:false,final_ixbrl_url:'/invalid-ixbrl',
+          preflight:{preflight_status:ok?'passed':'failed', blocking_issue_count:ok?0:1,issues:ok?[]:[
+            {code:'K3',message:'K3-granskning saknas',actions:[{id:'open_k3_review',label:'Öppna K3-granskningen'}]}
+          ]},
+        }
+        return Response.json({data,lifecycle})
+      }
+      return Response.json({data:validData()})
     }
     createRoot(document.querySelector('main')).render(<Page/>)
   ` },
@@ -82,7 +104,7 @@ try {
   const errors = []
   for (const [scenario, changes, success] of cases) {
     const page = await browser.newPage({locale:'sv-SE',timezoneId:'America/New_York'})
-    page.setDefaultTimeout(6000)
+    page.setDefaultTimeout(15000)
     page.on('pageerror', err => { throw err })
     await page.route('**/*', route => route.abort())
     await page.setContent('<main></main>')
@@ -93,9 +115,42 @@ try {
       await page.getByText('Ladda ner PDF-utkast').waitFor()
       const ixbrl = page.getByText('Ladda ner iXBRL-utkast')
       assert.equal(await ixbrl.count(), scenario === 'k2' ? 1 : 0)
-      assert.equal(await button('Färdigställ årsredovisning').count(), scenario === 'k2' ? 1 : 0)
+      const finalize = button('Färdigställ årsredovisning')
+      assert.ok(await finalize.isDisabled())
       assert.equal(await page.locator('#ar-cert-role').inputValue(), 'Styrelseledamot')
       if (scenario === 'k2') assert.match(await ixbrl.getAttribute('href'), /company_id=company&download=1/)
+      else {
+        assert.equal(await page.getByText('Ladda ner slutlig iXBRL').count(),0)
+        await button('Öppna K3-granskningen').click()
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'annual-k3-review')
+        const panel = page.locator('#annual-k3-review')
+        assert.equal(await panel.locator('#k3-ownership_and_changes').inputValue(),'En tidigare ägaruppgift.')
+        await panel.getByLabel('Tillämpar bolaget K3 för första gången?').selectOption('true')
+        await panel.getByRole('combobox',{name:'Kontrollbalansräkning'}).selectOption('not_required')
+        for(const [key,text] of Object.entries({
+          transition_changes:'Första räkenskapsåret. Inga ändrade principer.',
+          transition_reliefs:'Inga lättnader har tillämpats.',
+          accounting_policies:'Maskiner skrivs av linjärt per komponent.',
+          deferred_tax_disclosure:'Temporär skillnad om 1 000 kronor ger 206 kronor i skatt.',
+          additional_disclosures:'En ytterligare upplysning.',
+        })) await panel.locator('#k3-'+key).fill(text)
+        for(const check of await panel.getByRole('checkbox').all()) await check.check()
+        await page.getByText('Jämför med aktuellt förslag i hela kronor').click()
+        await button('Ersätt texten i utkastet').click()
+        await button('Spara texten').click()
+        await page.waitForFunction(()=>window.saved)
+        assert.equal(await page.evaluate(()=>window.endpoint),'/api/bookkeeping/fiscal-periods/period/arsredovisning/narrative?company_id=company')
+        const saved = await page.evaluate(()=>window.saved)
+        assert.equal(saved.k3_review.components_reviewed,true)
+        assert.equal(saved.k3_review.control_balance,'not_required')
+        assert.equal(saved.k3_review.deferred_tax_reviewed,true)
+        assert.equal(saved.resultatdisposition,'Till ny räkning förs 25 150 kronor.')
+        await page.getByText('Öppna K3-granskningen').waitFor({state:'hidden'})
+        assert.ok(await finalize.isEnabled())
+        await panel.locator('#k3-additional_disclosures').fill('Nytt underlag')
+        assert.ok(await finalize.isDisabled())
+        assert.ok(!await panel.getByLabel(/Jag har kontrollerat att förvaltningsberättelsen/).isChecked())
+      }
       await page.close()
       continue
     }

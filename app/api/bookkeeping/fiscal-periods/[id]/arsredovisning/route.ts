@@ -103,9 +103,10 @@ export const GET = withRouteContext(
             && ['final', 'signed', 'filed', 'registered'].includes(projectResult.data.status)
               ? `/api/bookkeeping/fiscal-periods/${id}/arsredovisning/pdf?final=true`
               : null,
-          draft_ixbrl_url: `/api/bookkeeping/fiscal-periods/${id}/arsredovisning/ixbrl`,
+          draft_ixbrl_url: data.accounting_framework === 'k2' ? `/api/bookkeeping/fiscal-periods/${id}/arsredovisning/ixbrl` : null,
           final_ixbrl_url:
-            projectResult.data?.current_version_id
+            data.accounting_framework === 'k2' && current?.ixbrl_document_id && current.ixbrl_sha256
+            && projectResult.data?.current_version_id
             && ['final', 'signed', 'filed', 'registered'].includes(projectResult.data.status)
               ? `/api/bookkeeping/fiscal-periods/${id}/arsredovisning/ixbrl?final=true`
               : null,

@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
 import { runAnnualReportPreflight } from '../preflight'
+import { validK3Data } from './k3-fixture'
 import { validData } from './annual-fixture'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import type { ArsredovisningData } from '../types'
@@ -213,9 +214,9 @@ describe('ArsredovisningK3PDF', () => {
   it('renders as a FINAL document (isDraft=false) and as a draft with blockers', async () => {
     const data = makeMinimalK3Data()
 
-    const signed = validData()
+    const signed = validK3Data()
     const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({
-      data: { ...data, signatures: signed.signatures, forvaltningsberattelse: signed.forvaltningsberattelse },
+      data: signed,
       isDraft: false,
     }))
     expect(finalBuffer.length).toBeGreaterThan(0)

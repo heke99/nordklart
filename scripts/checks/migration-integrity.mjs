@@ -39,21 +39,44 @@ const RECEIPT = {
   prefix: '6e58ffcf5c89762d3f5adf3f6fcdc82064e03adf251021def73ba0943df5d188',
 }
 
+// Pin each subsequent batch to the exact SQL and file chain actually
+// deployed. Older environments may have only a prefix of these receipts.
+// The full registry comparison below remains mandatory in every case.
+const DEPLOYMENTS = [
+  RECEIPT,
+  {
+    version: '20261231201433',
+    name: 'nordklart_pr31_581_to_612',
+    sql: '937479678bfd58a93bfff6d4de5c5dd74988d6035f1dfb00ea9926254311128b',
+    files: 612,
+    prefix: '7f29ae4f953ee420a0c6a5fa00c897c7be9f9f555fcefd8d15c158aa1c4f3ce5',
+  },
+  {
+    version: '20270101215438',
+    name: 'nordklart_ne_k3_613',
+    sql: '9301f79f45aaadf5ea74665f631acc11c53f72c2597678b09fe244c8955ac7eb',
+    files: 613,
+    prefix: '01813ca1bfda9bc340e6acdcc5f5d5cd4ef991e59899e0f0b9a7aaee80b0e801',
+  },
+]
+
 export async function verifyReconciliationReceipt(client, migrations) {
-  // Keep the SQL itself on the server. No other history row may coexist
-  // with this receipt in this mode.
   const { rows } = await client.query(`
     select version::text, name, cardinality(statements) as statement_count,
            encode(sha256(convert_to(statements[1], 'UTF8')), 'hex') as statement_sha256
-      from supabase_migrations.schema_migrations limit 2`)
-  const row = rows[0]
-  if (rows.length !== 1 || row.version !== RECEIPT.version || row.name !== RECEIPT.name ||
-      row.statement_count !== 1 || row.statement_sha256 !== RECEIPT.sql) {
+      from supabase_migrations.schema_migrations order by version limit ${DEPLOYMENTS.length + 1}`)
+  if (!rows.length || rows.some((row, i) => {
+    const expected = DEPLOYMENTS[i]
+    return !expected || row.version !== expected.version || row.name !== expected.name ||
+      row.statement_count !== 1 || row.statement_sha256 !== expected.sql
+  })) {
     throw new Error('Unrecognized Supabase reconciliation receipt or additional history rows.')
   }
-  const prefix = migrations.slice(0, RECEIPT.files).map(m => `${m.file}:${m.sha256}`).sort().join(',')
-  if (sha256(prefix) !== RECEIPT.prefix) {
-    throw new Error('The local migration chain through #580 differs from the reconciliation receipt.')
+  for (const receipt of DEPLOYMENTS.slice(0, rows.length)) {
+    const prefix = migrations.slice(0, receipt.files).map(m => `${m.file}:${m.sha256}`).sort().join(',')
+    if (sha256(prefix) !== receipt.prefix) {
+      throw new Error(`The local migration chain through #${receipt.files} differs from the reconciliation receipt.`)
+    }
   }
   // A full join also exposes extra or duplicate registry rows. Require an
   // exact match for every later migration too, not just the original 580.
@@ -66,7 +89,7 @@ export async function verifyReconciliationReceipt(client, migrations) {
   if (totals.compared !== migrations.length || totals.matched !== migrations.length) {
     throw new Error(`Runner registry mismatch: ${totals.matched}/${migrations.length} matching checksums, ${totals.compared} rows compared.`)
   }
-  console.log(`Verified Supabase reconciliation receipt ${row.version} and ${totals.matched} Nordklart file checksums.`)
+  console.log(`Verified Supabase reconciliation receipts through ${rows.at(-1).version} and ${totals.matched} Nordklart file checksums.`)
 }
 
 /**

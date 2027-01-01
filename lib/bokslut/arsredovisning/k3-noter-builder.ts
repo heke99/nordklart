@@ -9,16 +9,9 @@ import type {
 /**
  * K3 noter builder (BFNAR 2012:1).
  *
- * K3 requires a richer note set than K2:
- *   - Verbose redovisningsprinciper covering komponentavskrivning (when used),
- *     uppskjuten skatt, intäktsredovisning, leasing och finansiella instrument.
- *   - A separate "Uppskjutna skatter" note showing the latent-tax balance
- *     movement (2240 ingående/utgående saldo + årets förändring posted to 8940).
- *   - "Förändring av eget kapital" presented as a SEPARATE statement (not just
- *     a förvaltningsberättelse line — see ÅRL 6:5 + BFNAR 2012:1 ch.6).
- *   - When component depreciation is used, the materiella anläggnings-not must
- *     break out anskaffningsvärden, avskrivningar och bokfört värde per
- *     huvudkomponent.
+ * Descriptive policies and a provisional tax note are for initial drafts.
+ * Reviewed data uses the company's actual policies and the checked balances
+ * in k3-report.ts. K3 permits a separate statement of changes in equity.
  *
  * The functions in this file are pure: they take pre-computed numbers and
  * return the note structures. The caller (buildArsredovisningData) is
@@ -68,7 +61,7 @@ export function buildK3RedovisningsPrinciper(
 // ─── Uppskjutna skatter ──────────────────────────────────────────────────
 
 /**
- * "Uppskjutna skatter" note required for K3 (ch.29). Shows the latent-tax
+ * Indicative draft disclosure of the provision for deferred tax. Shows the
  * balance movement during the year:
  *   - Opening balance on 2240 (start of period)
  *   - Change posted to 8940 (year-end provision adjustment)
@@ -86,10 +79,9 @@ export function buildUppskjutenSkattNot(params: {
   const { noteNumber, latentTaxOpening, latentTaxChange, latentTaxClosing } =
     params
   // sv-SE thousand separator, no decimals — typical for ÅR notes.
-  const fmt = (n: number) =>
-    Math.round(n).toLocaleString('sv-SE')
+  const fmt = formatAnnualReportAmount
   const lines: string[] = [
-    'Uppskjuten skatteskuld avser i huvudsak temporära skillnader på obeskattade reserver (periodiseringsfonder och överavskrivningar), beräknad med skattesatsen 20,6 %.',
+    'I juridisk person särredovisas inte uppskjuten skatt på obeskattade reserver enligt K3 punkt 29.37.',
     '',
     `Ingående saldo (2240): ${fmt(latentTaxOpening)} kr`,
     `Årets förändring (8940): ${fmt(latentTaxChange)} kr`,
@@ -135,9 +127,8 @@ export interface EquityChangesStatement {
 }
 
 /**
- * Build a "Förändring av eget kapital" statement. K3 requires this as a
- * separate financial statement (not buried in the förvaltningsberättelse —
- * BFNAR 2012:1 ch.6 + ÅRL 6:5). Each component is shown with its opening
+ * Build a draft statement of changes in equity. BFNAR 2012:1 ch.6 and
+ * ÅRL 6:2 allow a separate statement. Each component is shown with its opening
  * balance, year movements, and closing balance.
  *
  * Note: returns an EgenKapitalRow[] sequence rather than a structured table
@@ -264,6 +255,7 @@ function isComponentArray(value: unknown): value is K3ComponentBreakdown[] {
 export function buildMateriellaAnlaggningsNot(params: {
   noteNumber: number
   assets: AssetWithComponents[]
+  reviewed?: boolean
 }): NoteEntry | null {
   const { noteNumber, assets } = params
   const tangibleCategories = new Set([
@@ -332,7 +324,7 @@ export function buildMateriellaAnlaggningsNot(params: {
         )
       }
       const missingSplit = components.some(c => c.accumulated_depreciation === null)
-      if (missingSplit) {
+      if (missingSplit && !params.reviewed) {
         linesOut.push('  Fördelningen av avskrivningar på komponenter behöver verifieras.')
       }
       const totalAccum = asset.accumulated_depreciation

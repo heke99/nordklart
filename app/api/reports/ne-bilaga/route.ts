@@ -1,3 +1,7 @@
+import { z } from 'zod'
+import { validateBody } from '@/lib/api/validate'
+import { completeNE, neCompletionSchema } from '@/lib/reports/ne-bilaga/completion'
+import { readNEReview } from '@/lib/reports/ne-bilaga/review'
 import { k1ClosingResult, k1Figures, k1PeriodValid, readK1ClosingLines } from '@/lib/reports/ne-bilaga/k1'
 import { NextResponse } from 'next/server'
 import { sruArchive } from '@/lib/reports/sru/archive'
@@ -17,7 +21,7 @@ import { recordTaxDeclarationExport, upsertTaxDeclarationProject } from '@/lib/t
  *
  * Query parameters:
  *   period_id: fiscal period id (required)
- *   format:    'json' (default), 'k1' (simplified annual accounts) or 'sru' (SRU ZIP draft)
+ *   format:    'json' (default), 'k1' (simplified annual accounts) or 'sru' (review_id required for final export)
  *   allow_draft=1 permits NE export while R12–R48 are not complete.
  */
 export const GET = withRouteContext(
@@ -93,10 +97,18 @@ export const GET = withRouteContext(
         }
       }
 
-      const declaration = await generateNEDeclaration(supabase, companyId!, periodId)
+      const draft = searchParams.get('allow_draft') === '1'
+      const reviewId = searchParams.get('review_id')
+      if (format === 'sru' && !draft && !reviewId) return conflict()
+      const write = await requireYearEndAccess(supabase, companyId, user.id, periodId, {
+        operation: 'report.ne_bilaga', requestId, requireWrite: true,
+      })
+      if (format === 'sru' && !write.allowed) return yearEndAccessDeniedResponse('year_end.projects', write.reason)
+      const { declaration, review } = await readNEReview(supabase, companyId, periodId, write.allowed)
+      if (format === 'sru' && !draft && (!review.approved || review.reviewId !== reviewId)) return conflict()
       const readiness = declaration.taxAnalysis
       let projectId: string | null = null
-      if (readiness) {
+      if (readiness && write.allowed && format === 'sru') {
         projectId = await upsertTaxDeclarationProject(
           supabase,
           companyId,
@@ -111,20 +123,10 @@ export const GET = withRouteContext(
       }
 
       if (format === 'sru') {
-        if (searchParams.get('allow_draft') !== '1') {
-          return NextResponse.json(
-            {
-              error: 'NE_DECLARATION_NOT_READY',
-              message:
-                'NE-deklarationen saknar fortfarande komplett R12–R48-/EF-underlag. Exportera endast som utkast med allow_draft=1.',
-              blockers: readiness?.issues.filter((item) => item.severity === 'blocker') ?? [],
-            },
-            { status: 409 },
-          )
-        }
-
-        const submission = generateNESRUSubmission(declaration)
-        const validation = validateNESRUSubmission(submission)
+        const submission = generateNESRUSubmission(
+          draft ? { ...declaration, completion: undefined } : declaration, { requireComplete: !draft },
+        )
+        const validation = validateNESRUSubmission(submission, { requireComplete: !draft })
         if (!validation.isValid) {
           return NextResponse.json(
             {
@@ -137,7 +139,11 @@ export const GET = withRouteContext(
         }
 
         const zipArrayBuffer = await sruArchive(submission)
-        const filename = getSRUFilename(declaration)
+        const filename = getSRUFilename(declaration, draft)
+        if (!draft) {
+          const latest = await readNEReview(supabase, companyId, periodId, true)
+          if (!latest.review.approved || latest.review.basis !== review.basis) return conflict()
+        }
 
         if (!projectId) {
           return NextResponse.json({
@@ -146,7 +152,7 @@ export const GET = withRouteContext(
           }, { status: 503 })
         }
         const exportId = await recordTaxDeclarationExport(supabase, companyId, periodId, 'NE', user.id, {
-          format: 'sru_zip_draft',
+          format: draft ? 'sru_zip_draft' : 'sru_zip',
           projectId,
           filename,
           readinessScore: readiness?.readinessScore ?? 0,
@@ -190,4 +196,58 @@ export const GET = withRouteContext(
     }
   },
   { allowRequestedCompany: true },
+)
+
+function conflict() {
+  return NextResponse.json({
+    error: 'NE_DECLARATION_NOT_READY',
+    message: 'Hämta aktuellt underlag och granska NE igen innan du sparar eller exporterar.',
+  }, { status: 409 })
+}
+
+const ReviewBody = z.strictObject({
+  basis: z.string().regex(/^[0-9a-f]{64}$/),
+  input: neCompletionSchema,
+  approve: z.boolean(),
+}).refine(value => Boolean(value.input.reviewed) === value.approve, 'Bekräfta granskningen vid godkännande.')
+
+export const POST = withRouteContext(
+  'tax_declaration.ne_review',
+  async (request, { supabase, companyId, user, requestId, log }) => {
+    const periodId = new URL(request.url).searchParams.get('period_id')
+    if (!periodId) return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })
+    const parsed = await validateBody(request, ReviewBody)
+    if (!parsed.success) return parsed.response
+    const { input, basis, approve } = parsed.data
+    try {
+      const access = await requireYearEndAccess(supabase, companyId, user.id, periodId, {
+        operation: 'tax_declaration.ne_review', requestId, requireWrite: true,
+      })
+      if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
+      const current = await readNEReview(supabase, companyId, periodId, true)
+      if (current.review.basis !== basis) return conflict()
+      if (approve) {
+        const completion = completeNE(current.declaration, input)
+        const errors = [...current.review.blockers, ...completion.errors]
+        if (errors.length || !completion.ready) {
+          return NextResponse.json({ error: 'NE_INCOMPLETE', message: errors[0], errors }, { status: 422 })
+        }
+        const options = { requireComplete: true }
+        const submission = generateNESRUSubmission({ ...current.declaration, completion, review: undefined }, options)
+        const validation = validateNESRUSubmission(submission, options)
+        if (!validation.isValid) {
+          return NextResponse.json({ error: 'SRU_VALIDATION_FAILED', message: validation.errors[0], validation }, { status: 422 })
+        }
+      }
+      const revision = await current.save(input, approve)
+      if (!revision) return conflict()
+      const next = await readNEReview(supabase, companyId, periodId, true)
+      if (next.review.reviewId !== revision || next.review.stale || next.review.approved !== approve) return conflict()
+      return NextResponse.json({ data: next.declaration }, { headers: { 'Cache-Control': 'private, no-store' } })
+    } catch (err) {
+      log.error('NE review failed', err as Error)
+      return errorResponseFromCode('TAX_DECL_GENERATION_FAILED', log, { requestId })
+    }
+  },
+  { requireWrite: true, allowRequestedCompany: true },
 )

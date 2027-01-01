@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+31 riktade PostgreSQL-prov i sex filer, 133 K3-prov i fem filer samt 15 NE-API-fall godkända. Riktig PDF-rendering, återläsning av SRU och Chromium med simulerade svar. Samtliga 613 migreringar och tre databasfunktioner jämförda med produktion. Inga skarpa deklarationer.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 236 riktade tester för deklaration och import, 111 PostgreSQL-prov, 362 SIE- och periodprov samt tre nya Chromium-fall för deklarationsvyn godkända. K2/K3 provades med 15 scenarier och återöppning. Syntetiska data, inga myndighetsärenden eller Stripe-debiteringar. Se även CI för slutlig revision. Se docs/audits/system/bokslut-digital-2027.md.

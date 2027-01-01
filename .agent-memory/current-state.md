@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+Utgångspunkt main eaadf711. NE kan granskas och exporteras för 2025 och 2026. Mindre fristående privata AB inom K3-stödet kan låsa en PDF efter avstämning. Migration 613 är tillämpad i produktion. Inga myndighetsanrop.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 Utgångspunkt är main 41e35585 efter PR 32. Ny kontroll av SIE, ingående balans, skatteberäkningar, årsredovisning och överlämning av SRU för valt år. Inga nya migreringar efter de 612 i produktionsregistret. Å1 återstår. Myndighetsgodkännande är inte verifierat. Se docs/audits/system/bokslut-digital-2027.md.

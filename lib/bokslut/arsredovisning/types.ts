@@ -100,7 +100,10 @@ export interface ArsredovisningData {
   accounting_framework: 'k2' | 'k3'
   framework_assessment?: FrameworkAssessmentInput | null
   framework_version?: 'previous' | 'new' | null
-  /** Canonical row model shared by K2 PDF, preview, preflight and iXBRL. */
+  k3_review?: import('./k3-review').K3Review | null
+  k3_tax?: import('./k3-report').K3Tax
+  k3_issues?: string[]
+  /** Common ÅRL rows for PDF, preview and comparisons. Only K2 supports iXBRL. */
   formal_report?: K2FormalReportModel
   forvaltningsberattelse: {
     /** Beskrivning av verksamheten (företaget kan editera). */

@@ -1,3 +1,4 @@
+import type { K3Review } from './k3-review'
 import { parentDetails } from './parent-disclosure'
 import type { FrameworkAssessmentInput } from './framework-assessment'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -6,6 +7,7 @@ export interface NarrativeOverrides {
   description: string | null
   important_events: string | null
   turnover_comment?: string | null
+  k3_review?: K3Review | null
   framework_assessment?: FrameworkAssessmentInput | null
   report_framework?: 'k2' | 'k3' | null
   framework_version?: 'previous' | 'new' | null
@@ -54,6 +56,7 @@ export interface NarrativeRow {
   description: string | null
   important_events: string | null
   turnover_comment?: string | null
+  k3_review?: K3Review | null
   framework_assessment?: FrameworkAssessmentInput | null
   report_framework?: 'k2' | 'k3' | null
   framework_version?: 'previous' | 'new' | null
@@ -85,7 +88,7 @@ const TABLE = 'arsredovisning_narratives'
 // of API responses. GDPR Art.25.2 / ISO A.8.3 data-minimization: callers
 // only need the narrative content + last-updated timestamp.
 const NARRATIVE_API_COLUMNS =
-  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, in_liquidation, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
+  'id, company_id, fiscal_period_id, description, important_events, turnover_comment, k3_review, framework_assessment, report_framework, framework_version, events_after_balance_sheet, report_legal_name, report_registered_office, prior_legal_name, in_liquidation, resultatdisposition, report_date, agm_date, agm_accounts_adopted, agm_result_disposition_decision, certificate_signer_name, certificate_signer_role, certificate_signed_at, long_term_debt_over_five_years, securities_pledged, contingent_liabilities, parent_company_name, parent_company_org_number, parent_company_city, updated_at'
 
 /**
  * Load persisted narrative overrides for a fiscal period. Returns null when
@@ -146,6 +149,7 @@ export async function upsertNarrative(
   const editingParent = input.parent_company_name !== undefined || input.parent_company_org_number !== undefined ||
     input.parent_company_city !== undefined || input.framework_assessment?.hasConsolidatingParent === false
   const payload = {
+    ...(input.k3_review !== undefined ? { k3_review: input.k3_review } : {}),
     user_id: userId,
     company_id: companyId,
     fiscal_period_id: fiscalPeriodId,

@@ -279,7 +279,7 @@ try {
     await review.getByText(/Tidigare K3-version/).waitFor()
     await age.selectOption('first')
     await review.getByText(/Ny K3-version/).waitFor()
-    assert.equal(await review.getByLabel(/filial utomlands/).count(), 0)
+    assert.equal(await review.getByLabel(/filial utomlands/).count(), 1)
     const saved = page.waitForResponse(response => response.url().includes('/narrative'))
     await review.getByRole('button', { name: 'Spara texten' }).click()
     await saved

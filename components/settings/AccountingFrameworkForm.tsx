@@ -64,7 +64,7 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
         title: 'Sparat',
         description:
           next === 'k3'
-            ? 'K3 är valt i företagsinställningarna. Årsredovisningen behöver färdigställas externt.'
+            ? 'K3 är valt i företagsinställningarna. Kontrollera förutsättningarna för K3 i årsredovisningen för respektive år.'
             : 'K2 är valt i företagsinställningarna. Kontrollera att bolaget får använda K2 för aktuellt år.',
       })
       onSaved?.(next)
@@ -110,7 +110,7 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="k2">K2 (BFNAR 2016:10) — mindre företag</SelectItem>
-            <SelectItem value="k3">K3 (BFNAR 2012:1) — utkast i Nordklart</SelectItem>
+            <SelectItem value="k3">K3 (BFNAR 2012:1)</SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-muted-foreground">
@@ -133,9 +133,9 @@ export function AccountingFrameworkForm({ current, onSaved }: AccountingFramewor
             <DialogTitle>Byta till K3?</DialogTitle>
             <DialogDescription className="space-y-2 pt-2">
               <span className="block">
-                Nordklart ger ett K3-utkast med kassaflödesanalys. Färdigställ årsredovisningen
-                utanför Nordklart. Valet av K3 medför i sig inget krav på kassaflödesanalys
-                för mindre aktiebolag.
+                Mindre fristående privata aktiebolag som uppfyller villkoren kan låsa en slutlig PDF efter K3-granskning.
+                Övriga behöver färdigställa årsredovisningen externt. Inlämning sker utanför Nordklart.
+                Valet av K3 medför i sig inget krav på kassaflödesanalys för mindre aktiebolag.
               </span>
               <span className="block">
                 Kontrollera övergångsreglerna innan du byter. Ett sparat regelval för ett

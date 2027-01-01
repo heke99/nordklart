@@ -1,5 +1,7 @@
 import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
+import { K3ReviewSchema, k3ReviewIssues, type K3Review } from './k3-review'
+import { k3FormalReport, k3TaxFromLedger, k3ReviewedNotes, k3EquityRows, k3ReportIssues, type K3Tax } from './k3-report'
 import { k2TransitionText } from './k2-transition'
 import { columnProblems, directlyPrecedes, hasPriorAmounts } from './k2-integrity'
 import { assessFramework } from './framework-assessment'
@@ -9,6 +11,7 @@ import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { generateBalanceSheet } from '@/lib/reports/balance-sheet'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateKassaflodesanalys } from '@/lib/reports/kassaflodesanalys'
+import { validateComponents } from '@/lib/bokslut/assets/k3-components'
 import { loadPostedDepreciation } from '@/lib/bokslut/assets/posted-depreciation'
 import { listAssets } from '@/lib/bokslut/assets/asset-service'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -156,6 +159,11 @@ export async function buildArsredovisningData(
     throw Object.assign(new Error('Välj regelverk före årsredovisningen.'), {code:'ANNUAL_FRAMEWORK_REQUIRED'})
   }
   const accountingFramework: AccountingFramework = framework
+  // Older drafts without a review remain previewable. Never use their
+  // account-level rows or cash-flow estimate to finalize a report.
+  const k3Review = framework === 'k3' ? K3ReviewSchema.safeParse(narrative?.k3_review).data : undefined
+  const k3Issues: string[] = []
+  let k3Tax: K3Tax | undefined
 
   // The postal city and the registered office can be different municipalities.
   const city = narrative?.report_registered_office?.trim() || lockedCompanySnapshot?.registered_office?.trim() || null
@@ -195,9 +203,16 @@ export async function buildArsredovisningData(
         companyId,
         priorPeriodRow.id as string,
       )
-      // Only a K2 comparison column can claim verification from this
-      // source. K3 may reuse checked key figures in its overview only.
-      const columnSource = accountingFramework === 'k2' ? verifiedComparative : null
+      // A K3 transition uses the established, unadjusted prior column
+      // (ÅRL 3:5 fourth paragraph and BFNAR 2012:1 35.7).
+      const columnSource = accountingFramework === 'k2' || k3Review ? verifiedComparative : null
+      if (k3Review && verifiedComparative?.source_type === 'final_report_snapshot') {
+        const previousFramework = verifiedComparative.formal_report_snapshot?.framework
+        if ((previousFramework === 'k3' && (k3Review.first_application || narrative?.framework_assessment?.priorK2)) ||
+            (previousFramework === 'k2' && !narrative?.framework_assessment?.priorK2)) {
+          k3Issues.push('Det angivna tidigare regelverket motsäger föregående års slutliga årsredovisning.')
+        }
+      }
       let verifiedByName: string | null = null
       if (columnSource?.verified_by) {
         const { data: verifierProfile } = await supabase
@@ -239,7 +254,7 @@ export async function buildArsredovisningData(
   let equity_changes_statement:
     | { rows: EgenKapitalRow[]; closing_total: number }
     | undefined
-  if (accountingFramework === 'k3') {
+  if (accountingFramework === 'k3' && !k3Review) {
     try {
       const cashFlow = await generateKassaflodesanalys(
         supabase,
@@ -258,15 +273,10 @@ export async function buildArsredovisningData(
         total_cash_flow: cashFlow.total_cash_flow,
         reconciliation: cashFlow.reconciliation,
       }
-    } catch (cashFlowErr) {
-      // Nordklart's K3 draft always includes this statement. Keep technical
-      // failures blocking without treating this product choice as a legal duty.
-      throw new Error(
-        `Kassaflödesanalysen kunde inte genereras (${cashFlowErr instanceof Error ? cashFlowErr.message : 'okänt fel'}). ` +
-          'Nordklarts K3-utkast innehåller alltid en kassaflödesanalys. Kontrollera underlaget för likvida medel och försök igen. ' +
-          'Enligt 2 kap. 1 § årsredovisningslagen krävs analysen för större företag och bostadsrättsföreningar. ' +
-          'Valet av K3 medför i sig inget sådant krav för mindre aktiebolag.',
-      )
+    } catch {
+      // The unreviewed preview must remain accessible so the user can
+      // complete the scope decision and, for smaller ABs, omit this statement.
+      k3Issues.push('Kassaflödesanalysen kunde inte genereras. Enligt 2 kap. 1 § årsredovisningslagen krävs analysen för större företag och bostadsrättsföreningar. Valet av K3 medför i sig inget sådant krav för mindre aktiebolag.')
     }
 
     // Equity-changes statement — derived from the saved equity rows + this
@@ -287,7 +297,7 @@ export async function buildArsredovisningData(
   let resultatrakning: IncomeStatementLine[]
   let balansrakning: ArsredovisningData['balansrakning']
 
-  if (accountingFramework === 'k2') {
+  if (accountingFramework === 'k2' || k3Review) {
     const [currentFull, currentPreClosing] = await Promise.all([
       generateTrialBalance(supabase, companyId, fiscalPeriodId),
       generateTrialBalance(supabase, companyId, fiscalPeriodId, {
@@ -349,11 +359,27 @@ export async function buildArsredovisningData(
         reason: String(row.reason),
       })),
     )
+    if (k3Review) {
+      formal_report = k3FormalReport(formal_report)
+      k3Tax = k3TaxFromLedger(currentFull.rows, currentPreClosing.rows)
+      if (currentFull.rows.some(row => /^(208[23489]|101\d)$/.test(row.account_number)
+          && (row.closing_debit !== row.closing_credit || row.opening_debit !== row.opening_credit))) {
+        k3Issues.push('Ej registrerat aktiekapital, särskilda fonder eller aktiverade utvecklingsutgifter kräver separat uppställning enligt K3.')
+      }
+      if (currentFull.rows.some(row => /^13(?!7)/.test(row.account_number)
+          && (row.period_credit || row.period_debit || row.opening_credit || row.opening_debit)) &&
+          !disclosureText(k3Review.additional_disclosures)) {
+        k3Issues.push('Specificera förändringar för varje finansiell anläggningstillgång enligt 5 kap. 8 § årsredovisningslagen i övriga upplysningar.')
+      }
+      if ((presentationRows ?? []).some(row => /^(137|224)/.test(String(row.account_number)))) {
+        k3Issues.push('Omklassificering av uppskjuten skatt kräver separat avstämning enligt punkterna 29.31–29.32.')
+      }
+    }
     // A missing link alone does not establish that the business is new.
     const assessment = narrative?.framework_assessment
-    const firstYear = assessment?.history === 'first' && narrative?.report_framework === 'k2'
+    const firstYear = assessment?.history === 'first' && narrative?.report_framework === accountingFramework
       && assessment.periodStart === period.period_start && assessment.periodEnd === period.period_end
-      && assessFramework(assessment).status === 'eligible' && !period.previous_period_id
+      && (k3Review ? assessFramework(assessment).size === 'small' : assessFramework(assessment).status === 'eligible') && !period.previous_period_id
       && periodList.at(-1)?.id === period.id // periods are ordered newest first
     const resultAccount = currentFull.rows.find(row => row.account_number === '2099')
     const equityRollforward = await buildK2EquityRollforward(
@@ -366,8 +392,15 @@ export async function buildArsredovisningData(
         opening2099: resultAccount && roundOre(resultAccount.opening_credit - resultAccount.opening_debit),
       },
     )
-    egen_kapital_changes = equityRollforward.rows
-    equityWarnings.push(...equityRollforward.warnings)
+    if (k3Review) {
+      egen_kapital_changes = k3EquityRows(equityRollforward.rows, firstYear)
+      equity_changes_statement = { rows: egen_kapital_changes, closing_total: formal_report.totals.egetKapital.current }
+      k3Issues.push(...equityRollforward.warnings.filter(warning =>
+        !firstYear || !warning.startsWith('Första räkenskapsåret visas')))
+    } else {
+      egen_kapital_changes = equityRollforward.rows
+      equityWarnings.push(...equityRollforward.warnings)
+    }
     resultatrakning = formalIncomeStatementLines(formal_report)
     balansrakning = formalBalanceSheetLines(formal_report)
 
@@ -390,10 +423,6 @@ export async function buildArsredovisningData(
       soliditet_pct: k2EquityRatio(balanceSheet.total_assets, equity, reserves),
     }
 
-    // K3 comparison figures also require a verified K3 snapshot. The current
-    // snapshot schema stores the canonical K2 formal model, so no live prior
-    // ledger fallback is allowed here. Finalization preflight reports the
-    // missing verified K3 comparatives explicitly.
   }
 
   const { notes: noter, warnings: noterWarnings } =
@@ -407,6 +436,7 @@ export async function buildArsredovisningData(
           period.period_end,
           balanceSheet.equity_liability_sections,
           narrative,
+          k3Review && k3Tax ? { review: k3Review, tax: k3Tax, prior: Boolean(priorPeriodMeta), displayedShareCapital, issues: k3Issues } : undefined,
         )
       : await buildK2Noter(
           supabase,
@@ -445,7 +475,7 @@ export async function buildArsredovisningData(
   )
 
   const warnings: string[] = [...noterWarnings, ...equityWarnings]
-  if (accountingFramework === 'k2' && priorPeriodMeta && !verifiedComparative) {
+  if ((accountingFramework === 'k2' || k3Review) && priorPeriodMeta && !verifiedComparative) {
     warnings.push(
       `Jämförelsetal ${priorPeriodMeta.name} saknar verifierad källa. Importera föregående fastställda årsredovisning eller registrera manuellt verifierade jämförelsetal.`,
     )
@@ -462,11 +492,11 @@ export async function buildArsredovisningData(
       'Den här årsredovisningen genereras med K2-mallen (BFNAR 2016:10) som standard. För K3- eller annan företagsform kan strukturen behöva justeras manuellt innan inlämning.',
     )
   }
-  if (entityType === 'aktiebolag' && accountingFramework === 'k3') {
+  if (entityType === 'aktiebolag' && accountingFramework === 'k3' && !k3Review) {
     warnings.push(
       'Bolaget redovisar enligt K3 (BFNAR 2012:1). I soliditeten räknas 79,4 % av obeskattade reserver in i eget kapital. ' +
-        'Nordklarts K3-utkast innehåller kassaflödesanalys, förändring av eget kapital och utökade noter. ' +
-        'Granska uppgifterna och färdigställ årsredovisningen utanför Nordklart.',
+        'Nordklarts K3-utkast visar preliminära uppgifter före avstämning. ' +
+        'Spara K3-granskningen för att pröva om årsredovisningen kan färdigställas.',
     )
   }
   if (entityType === 'unknown') {
@@ -546,6 +576,7 @@ export async function buildArsredovisningData(
       period_end: period.period_end,
     },
     accounting_framework: accountingFramework,
+    ...(accountingFramework === 'k3' && { k3_review: k3Review ?? null, k3_tax: k3Tax, k3_issues: k3Issues }),
     framework_assessment: narrative?.framework_assessment ?? null,
     // A company default can seed the draft, but cannot turn unassigned
     // historical answers into an approved decision for this reporting year.
@@ -564,7 +595,7 @@ export async function buildArsredovisningData(
       events_after_balance_sheet:
         persistedAfterBalance ??
         '[Händelser efter balansdagen har inte verifierats.]',
-      kontrollbalans_required: overrides.kontrollbalans_required ?? false,
+      kontrollbalans_required: k3Review ? k3Review.control_balance === 'prepared' : overrides.kontrollbalans_required ?? false,
       flerarsoversikt,
       egen_kapital_changes,
       resultatdisposition:
@@ -607,6 +638,10 @@ export async function buildArsredovisningData(
       parent_company_org_number: narrative?.parent_company_org_number ?? null,
       parent_company_city: narrative?.parent_company_city ?? null,
     },
+  }
+  if (accountingFramework === 'k3') {
+    k3Issues.push(...k3ReportIssues(report))
+    warnings.push(...k3ReviewIssues(report), ...k3Issues)
   }
   const comparisonProblem = k3ComparativeProblem(report)
   if (comparisonProblem) warnings.push(comparisonProblem.message)
@@ -740,7 +775,7 @@ export async function buildFlerarsoversikt(
     if (period.id !== currentPeriodId) {
       // Sorting alone can bridge a missing year or accept overlapping imports.
       // Keep the affected row visible as missing instead of shifting older data.
-      const brokenChain = accountingFramework === 'k2' &&
+      const brokenChain = (accountingFramework === 'k2' || currentModel?.framework === 'k3') &&
         !directlyPrecedes(period.period_start, period.period_end, slice[index + 1].period_start)
       // A replacement snapshot must not change the overview between reads.
       const snapshot = brokenChain ? null : verifiedComparative?.source_fiscal_period_id === period.id
@@ -778,7 +813,7 @@ export async function buildFlerarsoversikt(
       continue
     }
 
-    if (accountingFramework === 'k2') {
+    if (accountingFramework === 'k2' || currentModel?.framework === 'k3') {
       if (!currentModel) throw new Error('K2-underlag för flerårsöversikten saknas.')
       // Reuse the classified statements. A second ledger read can disagree
       // with the report after a presentation adjustment or concurrent posting.
@@ -999,6 +1034,7 @@ async function buildK3Noter(
   periodEndIso: string,
   equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
+  reviewed?: { review: K3Review; tax: K3Tax; prior: boolean; displayedShareCapital?: number; issues: string[] },
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
   const warnings: string[] = []
@@ -1013,6 +1049,42 @@ async function buildK3Noter(
     .filter(asset => overlapsPeriod(asset, periodStartIso, periodEndIso))
     .map(asset => asset.disposed_at && asset.disposed_at > periodEndIso ? { ...asset, disposed_at: null } : asset)
   const posted = await loadPostedDepreciation(supabase, companyId, assets, periodStartIso, periodEndIso)
+  if (reviewed && assets.length) {
+    // 17.23 and 18.28 require methods together with actual lives or rates.
+    // Components are depreciated linearly, independently of the asset-level method.
+    const policies = new Set<string>()
+    for (const asset of assets) {
+      if (asset.asset_subtype === 'land') {
+        policies.add('Mark skrivs inte av.')
+        continue
+      }
+      const components = asset.k3_components
+      if (validateComponents(asset).errors.length || (asset.category === 'building' && !components?.length) ||
+          (components?.length && (components.some(c => !c.name?.trim()) ||
+            sumOre(components.map(c => c.cost)) !== roundOre(asset.acquisition_cost)))) {
+        reviewed.issues.push('Kontrollera komponenternas namn, anskaffningsvärden och nyttjandeperioder för ' + asset.name + '.')
+        continue
+      }
+      if (components?.length) {
+        for (const component of components) {
+          policies.add(asset.name + ', ' + component.name + ': linjär avskrivning över ' + component.useful_life_months + ' månader.')
+        }
+      } else {
+        const method = {
+          linear: 'linjär avskrivning över ' + asset.useful_life_months + ' månader',
+          declining_balance_30: 'degressiv avskrivning med 30 %',
+          declining_balance_20: 'degressiv avskrivning med 20 %',
+          restvardesavskrivning_25: 'restvärdesavskrivning med 25 %',
+        }[asset.depreciation_method]
+        if (!method || !(asset.useful_life_months > 0)) {
+          reviewed.issues.push('Avskrivningsmetod eller nyttjandeperiod saknas för ' + asset.name + '.')
+        } else {
+          policies.add(asset.name + ': ' + method + '.')
+        }
+      }
+    }
+    if (policies.size) notes.push({ number: 2, title: 'Avskrivningar', body: [...policies].join('\n') })
+  }
   const adaptAsset = (a: Asset) => {
     const movement = posted.get(a.id)
     return {
@@ -1035,9 +1107,14 @@ async function buildK3Noter(
   }
   const adaptedAssets = assets.map(adaptAsset)
   const hasComponents = anyAssetHasComponents(adaptedAssets)
-  notes.push(buildK3RedovisningsPrinciper(hasComponents))
+  if (reviewed) {
+    notes.push(...k3ReviewedNotes(reviewed.review, reviewed.tax, periodStartIso, reviewed.prior,
+      narrative?.framework_assessment?.priorK2 === true))
+  } else {
+    notes.push(buildK3RedovisningsPrinciper(hasComponents))
+  }
 
-  addShareCapitalNote(notes, warnings, entityType, equitySections)
+  addShareCapitalNote(notes, warnings, entityType, equitySections, reviewed?.displayedShareCapital)
 
   // 3. Materiella anläggningstillgångar — with optional per-component
   // breakdown. The note is omitted when no tangible assets exist. Uses the
@@ -1046,6 +1123,7 @@ async function buildK3Noter(
   const materialiNote = buildMateriellaAnlaggningsNot({
     noteNumber: notes.length + 1,
     assets: adaptedAssets,
+    reviewed: reviewed?.review.components_reviewed === true,
   })
   if (materialiNote) notes.push(materialiNote)
 
@@ -1070,43 +1148,23 @@ async function buildK3Noter(
   })
   if (rollforwardNote) notes.push(rollforwardNote)
 
-  // 4. Uppskjutna skatter. K3 ch.29 requires disclosure of opening,
-  // movement, and closing balance of uppskjuten skatteskuld. We derive
-  // these from the trial balance for 2240 (latent tax liability) and
-  // 8940 (latent tax expense).
-  try {
-    const { rows } = await generateTrialBalance(supabase, companyId, fiscalPeriodId)
-    const row2240 = rows.find((r) => r.account_number === '2240')
-    const row8940 = rows.find((r) => r.account_number === '8940')
-    // 2240 is credit-normal liability: opening = opening_credit - opening_debit
-    const opening2240 = row2240
-      ? (row2240.opening_credit || 0) - (row2240.opening_debit || 0)
-      : 0
-    const closing2240 = row2240
-      ? (row2240.closing_credit || 0) - (row2240.closing_debit || 0)
-      : 0
-    // 8940 is an expense (debit-normal): movement = period_debit - period_credit
-    // A positive movement = additional avsättning (cost incurred = liability
-    // grew). The 2240 balance moves by the same magnitude (with opposite
-    // sign convention since 2240 is on the credit side).
-    const change8940 = row8940
-      ? (row8940.period_debit || 0) - (row8940.period_credit || 0)
-      : closing2240 - opening2240
-    if (opening2240 !== 0 || closing2240 !== 0 || change8940 !== 0) {
-      notes.push(
-        buildUppskjutenSkattNot({
+  // Unreviewed legacy drafts have no pre-closing snapshot. Keep their
+  // indicative note separate from verified 1370/2240/8940 balances.
+  if (!reviewed) {
+    try {
+      const { rows } = await generateTrialBalance(supabase, companyId, fiscalPeriodId)
+      const tax = k3TaxFromLedger(rows, rows)
+      if (tax.hasActivity) {
+        notes.push(buildUppskjutenSkattNot({
           noteNumber: notes.length + 1,
-          latentTaxOpening: opening2240,
-          latentTaxChange: change8940,
-          latentTaxClosing: closing2240,
-        }),
-      )
+          latentTaxOpening: tax.openingProvision,
+          latentTaxChange: tax.expense,
+          latentTaxClosing: tax.closingProvision,
+        }))
+      }
+    } catch {
+      warnings.push('Uppskjutna skatter-noten kunde inte beräknas automatiskt. Kontrollera kontot 2240 och kör om bokslutet.')
     }
-  } catch {
-    // Trial-balance failure should not block the document; flag as warning.
-    warnings.push(
-      'Uppskjutna skatter-noten kunde inte beräknas automatiskt. Kontrollera kontot 2240 och kör om bokslutet.',
-    )
   }
 
   // 5. Medelantal anställda — FTE-weighted average per ÅRL 5:20 §. The note is

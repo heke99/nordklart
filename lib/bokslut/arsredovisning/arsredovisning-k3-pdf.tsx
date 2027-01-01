@@ -1,4 +1,7 @@
-import { liquidationProblem } from './k2-integrity'
+import { k3ReviewIssues } from './k3-review'
+import { k3ReportIssues } from './k3-report'
+import { k3ComparativeProblem } from './comparatives'
+import { annualIntegrityProblems, liquidationProblem } from './k2-integrity'
 import { managementEvents } from './management-events'
 import { overviewCells } from './overview'
 import { labelWithNotes } from './note-references'
@@ -7,31 +10,14 @@ import { cashFlowRows } from '@/lib/reports/cash-flow-rows'
 import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer'
 import type { ArsredovisningData } from './types'
 import { formatAnnualReportAmount, normalizeAnnualReportText } from './format'
-import { FaststallelseText } from './arsredovisning-pdf'
+import { EquityTable, FaststallelseText, incomePeriod } from './arsredovisning-pdf'
 
 /**
  * K3 årsredovisning PDF template (BFNAR 2012:1).
  *
- * Layout extends the K2 template with two additional statements required
- * for K3:
- *   - Kassaflödesanalys (K3 ch.7)
- *   - Förändring av eget kapital (K3 ch.6 — separate statement, not a
- *     förvaltningsberättelse table).
- *
- * Page order:
- *   1. Cover
- *   2. Förvaltningsberättelse (+ flerårsöversikt + förslag till
- *      resultatdisposition)
- *   3. Resultaträkning
- *   4. Balansräkning
- *   5. Kassaflödesanalys
- *   6. Förändring av eget kapital
- *   7+ Noter (paginates automatically — the richer K3 note set rarely fits
- *      on one page so we let @react-pdf wrap)
- *   last. Underskrifter + Fastställelseintyg
- *
- * Styling intentionally matches arsredovisning-pdf.tsx so K2 and K3
- * documents are visually consistent for users that switch between them.
+ * BFNAR 2012:1 3.10 places a separate equity statement after the
+ * balance sheet. Smaller ABs can omit the cash-flow statement. Legacy
+ * account-level drafts may include an indicative cash-flow statement.
  */
 const styles = StyleSheet.create({
   page: {
@@ -221,6 +207,19 @@ export function ArsredovisningK3PDF({
   }
   const events = managementEvents(data.forvaltningsberattelse)
   const dates = annualPdfDates(data, isDraft)
+  if (!isDraft) {
+    if (data.accounting_framework !== 'k3' || !Array.isArray(data.k3_issues)) {
+      throw new Error('En slutlig K3-rapport kräver avstämt K3-underlag.')
+    }
+    const issues = [
+      ...data.k3_issues,
+      ...k3ReviewIssues(data),
+      ...k3ReportIssues(data),
+      ...annualIntegrityProblems(data).map(issue => issue.message),
+      k3ComparativeProblem(data)?.message,
+    ]
+    if (issues[0]) throw new Error(issues[0])
+  }
   return (
     <Document>
       {/* Cover */}
@@ -232,6 +231,8 @@ export function ArsredovisningK3PDF({
             för räkenskapsåret {data.fiscal_period.period_start} - {data.fiscal_period.period_end}
           </Text>
           <Text style={styles.k3Banner}>Upprättad enligt K3 (BFNAR 2012:1)</Text>
+          <Text style={styles.paragraph}>Årsredovisning för juridisk person. Redovisningsvaluta SEK.</Text>
+          <Text style={styles.paragraph}>Balansdag {data.fiscal_period.period_end}</Text>
           <Text style={styles.paragraph}>{clean(data.company.name)}</Text>
           <Text style={styles.paragraph}>Organisationsnummer: {clean(data.company.org_number)}</Text>
           {data.company.prior_legal_name ? (
@@ -268,6 +269,18 @@ export function ArsredovisningK3PDF({
           <Text style={styles.paragraph}>{events.turnover}</Text>
         )}
 
+        {data.k3_review?.ownership_and_changes ? (
+          <>
+            <Text style={styles.sectionTitle}>Ägarförhållanden och andra viktiga förhållanden</Text>
+            <Text style={styles.paragraph}>{clean(data.k3_review.ownership_and_changes)}</Text>
+          </>
+        ) : null}
+        {data.k3_review?.control_balance === 'required' ? (
+          <>
+            <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
+            <Text style={styles.paragraph}>Bolaget är skyldigt att upprätta en kontrollbalansräkning enligt 25 kap. 13 § aktiebolagslagen.</Text>
+          </>
+        ) : null}
         {!!events.capital && (
           <>
             <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
@@ -291,8 +304,9 @@ export function ArsredovisningK3PDF({
           </View>
         ))}
 
+        <Text style={styles.paragraph}>Soliditet beräknas som eget kapital med tillägg för 79,4 % av obeskattade reserver i förhållande till balansomslutningen.</Text>
         <Text style={styles.sectionTitle}>Förslag till resultatdisposition</Text>
-        <Text style={styles.paragraph}>{data.forvaltningsberattelse.resultatdisposition}</Text>
+        <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.resultatdisposition)}</Text>
       </Page>
 
       {/* Resultaträkning */}
@@ -301,14 +315,14 @@ export function ArsredovisningK3PDF({
         <Text style={styles.sectionTitle}>Resultaträkning (kr)</Text>
         <View style={styles.tableHeader} fixed>
           <Text style={styles.colLabel}>Post</Text>
-          <Text style={styles.colAmount}>{data.fiscal_period.name}</Text>
+          <Text style={styles.colAmount}>{incomePeriod(data.fiscal_period)}</Text>
           {data.prior_period ? (
-            <Text style={styles.colAmount}>{data.prior_period.name}</Text>
+            <Text style={styles.colAmount}>{incomePeriod(data.prior_period)}</Text>
           ) : null}
         </View>
         {data.resultatrakning.map((line, i) => (
           <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
-            <Text style={styles.colLabel}>{labelWithNotes(data, line.label)}</Text>
+            <Text style={styles.colLabel}>{clean(labelWithNotes(data, line.label, line.taxonomyConcept))}</Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
               <Text style={styles.colAmount}>
@@ -327,13 +341,13 @@ export function ArsredovisningK3PDF({
           <Text style={styles.colLabel}>Post</Text>
           <Text style={styles.colAmount}>{data.fiscal_period.period_end}</Text>
           {data.prior_period ? (
-            <Text style={styles.colAmount}>{data.prior_period.name}</Text>
+            <Text style={styles.colAmount}>{data.prior_period.period_end ?? clean(data.prior_period.name)}</Text>
           ) : null}
         </View>
         {data.balansrakning.assets.map((line, i) => (
           <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {labelWithNotes(data, line.label)}
+              {clean(labelWithNotes(data, line.label, line.taxonomyConcept))}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -359,7 +373,7 @@ export function ArsredovisningK3PDF({
         {data.balansrakning.equity_liabilities.map((line, i) => (
           <View key={i} wrap={false} style={line.is_total ? styles.tableRowTotal : styles.tableRow}>
             <Text style={line.indent ? styles.colLabelIndent : styles.colLabel}>
-              {labelWithNotes(data, line.label)}
+              {clean(labelWithNotes(data, line.label, line.taxonomyConcept))}
             </Text>
             <Text style={styles.colAmount}>{fmt(line.amount)}</Text>
             {data.prior_period ? (
@@ -381,6 +395,31 @@ export function ArsredovisningK3PDF({
           ) : null}
         </View>
       </Page>
+
+      {/* Förändring av eget kapital — K3 separate statement */}
+      {data.equity_changes_statement && (
+        <Page size="A4" style={styles.page}>
+          <PageChrome data={data} isDraft={isDraft} pageLabel="Förändring av eget kapital" />
+          <Text style={styles.sectionTitle}>Förändring av eget kapital (kr)</Text>
+          {data.k3_review ? (
+            <EquityTable rows={data.equity_changes_statement.rows} />
+          ) : data.equity_changes_statement.rows.map((row, i) => {
+            // Heuristic: "Summa" rows are subtotals/totals; render them
+            // with the totals style so the layout reads like a financial
+            // statement.
+            const isTotal = row.label.startsWith('Summa')
+            return (
+              <View
+                key={i}
+                style={isTotal ? styles.tableRowTotal : styles.tableRow}
+              >
+                <Text style={styles.colLabel}>{row.label}</Text>
+                <Text style={styles.colAmount}>{fmt(row.amount)}</Text>
+              </View>
+            )
+          })}
+        </Page>
+      )}
 
       {/* Kassaflödesanalys — K3 only. Rendered as a flat list of rows so the
           page is laid out consistently with the other statements in this
@@ -539,29 +578,6 @@ export function ArsredovisningK3PDF({
               </View>
             )}
           </View>
-        </Page>
-      )}
-
-      {/* Förändring av eget kapital — K3 separate statement */}
-      {data.equity_changes_statement && (
-        <Page size="A4" style={styles.page}>
-          <PageChrome data={data} isDraft={isDraft} pageLabel="Förändring av eget kapital" />
-          <Text style={styles.sectionTitle}>Förändring av eget kapital (kr)</Text>
-          {data.equity_changes_statement.rows.map((row, i) => {
-            // Heuristic: "Summa" rows are subtotals/totals; render them
-            // with the totals style so the layout reads like a financial
-            // statement.
-            const isTotal = row.label.startsWith('Summa')
-            return (
-              <View
-                key={i}
-                style={isTotal ? styles.tableRowTotal : styles.tableRow}
-              >
-                <Text style={styles.colLabel}>{row.label}</Text>
-                <Text style={styles.colAmount}>{fmt(row.amount)}</Text>
-              </View>
-            )
-          })}
         </Page>
       )}
 

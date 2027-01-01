@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+Delad granskning av NE, K3, UI och arkiv. Rättade även separat provberäkning, K3-länkar, R28 för naturvårdskonto och migreringskontrollen. Provkörningen fångade en äldre kvittofunktion före driftsättning. Korrigerad migration 20270101214500_k3_pdf_and_ne_review.sql verifierades lokalt och driftsattes med kvitto 20270101215438.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 Efter PR 32. Parallell omgranskning av engångsköp och SIE, bokslut och årsredovisning. Jämförde SKV 269 för 2026P4, lade till kontroll av avsändare, fält och överförda summor, läste tillbaka paketet och prövade rapportval i Chromium. Ingen ändring av schema eller kundbokföring. Se docs/audits/system/bokslut-digital-2027.md.

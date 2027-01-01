@@ -75,7 +75,8 @@ export function noteNumbers(notes: NoteEntry[], concept?: string | null, account
         case 'Materiella anläggningstillgångar':
           return account && /^1[12]/.test(account)
         case 'Uppskjutna skatter':
-          return account === '2240' || account === '8940'
+          return account === '2240' || account === '8940' || account === '1370' ||
+            concept === 'SkattAretsResultat' || concept === 'OvrigaAvsattningar' || concept === 'AndraLangfristigaFordringar'
         default:
           return false
       }

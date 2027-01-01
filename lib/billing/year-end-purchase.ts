@@ -35,12 +35,12 @@ export function purchaseFramework(rows: unknown, companyDefault: unknown): 'k2' 
 }
 
 export const annualReportScope =
-  'För aktiebolag prövas rätten att använda K2 för varje räkenskapsår. K3 är endast ett utkast och måste färdigställas och lämnas in utanför Nordklart. ' +
+  'För aktiebolag prövas rätten att använda K2 för varje räkenskapsår. K3 kan låsas som PDF för mindre fristående privata aktiebolag som klarar samtliga kontroller. Övriga K3-rapporter färdigställs externt. Årsredovisningen lämnas in utanför Nordklart. ' +
   'Vid likvidation ger Nordklart endast utkast. Färdigställ årsredovisningen med likvidatorn utanför Nordklart.'
 
 export function yearEndDescription(entity?: string | null) {
   if (entity === 'aktiebolag') return 'Ladda upp SIE och förbered bokslut och INK2. ' + annualReportScope
-  if (entity === 'enskild_firma') return 'Ladda upp SIE och förbered bokslut och utkast till NE-bilaga för enskild firma.'
+  if (entity === 'enskild_firma') return 'Ladda upp SIE och förbered bokslut och NE-bilaga för enskild firma. För inkomstår 2025 och 2026 kan granskade NE-bilagor exporteras som SRU när villkoren är uppfyllda. Inlämning sker utanför Nordklart.'
   return 'Ladda upp SIE och förbered bokslut. Kontrollera vilka handlingar som stöds för din företagsform före köp.'
 }
 
