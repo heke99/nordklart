@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — granskad NE och K3 som PDF
 
-31 riktade PostgreSQL-prov i sex filer, 133 K3-prov i fem filer samt 15 NE-API-fall godkända. Riktig PDF-rendering, återläsning av SRU och Chromium med simulerade svar. Samtliga 613 migreringar och tre databasfunktioner jämförda med produktion. Inga skarpa deklarationer.
+31 riktade PostgreSQL-prov i sex filer, 133 K3-prov i fem filer samt 15 NE-API-fall godkända. Riktig PDF-rendering, återläsning av SRU och Chromium med simulerade svar. Samtliga 613 migreringar och tre databasfunktioner jämförda med produktion. Inga skarpa deklarationer. Separata lokala prov via PostgREST av NE i mobilvyn och K3 i arkivet beskrivs i docs/audits/system/bokslut-digital-2027.md.
 
 ## 2027-01-01 — bokslut och digitala underlag
 

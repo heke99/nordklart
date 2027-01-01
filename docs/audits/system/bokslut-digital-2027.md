@@ -40,6 +40,8 @@ Omprov den 1 januari 2027 mot main efter PR 32. Kontrollerna gäller valda svens
 
 - Migration 613 inför lagring och versionskontroll för NE samt K3-granskning och PDF-arkiv. Produktionsregistrets 613 filnamn och SHA-256-värden överensstämmer med manifestet. Databasfunktionerna för sparande, arkivering och kvitton matchar den lokalt provade versionen.
 - 31 riktade PostgreSQL-prov med syntetiska företag omfattade bland annat engångsköp, samtidiga revisioner, öppet år, ändrat bokslut, K2, K3, arkivlås och kvitton. NE-API och komponenter provades även med simulerade svar, inklusive nekad åtkomst, ändrad period, fel på exportlogg och avbruten nedladdning. K3-PDF kontrollerades genom textextraktion. Ingen ansluten myndighetstjänst provades.
+- Separat prov av syntetiska engångsköp i lokal PostgreSQL 17 via PostgREST med autentiserad databasroll. I mobilvyn för NE sparades ett utkast, laddades om, godkändes och exporterades via de faktiska API-funktionerna. Med 1 000 kr i resultat och 25 procents schablonavdrag lästes 750 kr i R47 ur BLANKETTER.SRU. Exportloggen visade två varningar och inga blockerande fel. Testet ersatte inloggning och HTTP-transport mellan webbläsaren och API-funktionerna.
+- K3-provet gick från bokföring till PDF och låst arkiv med samma kontrollsumma. Skatten var 2 060 kr, årets resultat 7 940 kr och balansomslutningen 32 940 kr. Objektlagringen ersattes av lokal fil och registrerad databasbilaga. Underskriftsuppgifter simulerades. Inlämning var spärrad. Vid visuell granskning hamnade en notrubrik ensam på en sida. Rättningen provas med 42 noter, varav en är längre än en sida.
 
 ### Föregående granskning före migration 613
 

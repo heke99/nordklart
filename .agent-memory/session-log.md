@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — granskad NE och K3 som PDF
 
-Delad granskning av NE, K3, UI och arkiv. Rättade även separat provberäkning, K3-länkar, R28 för naturvårdskonto och migreringskontrollen. Provkörningen fångade en äldre kvittofunktion före driftsättning. Korrigerad migration 20270101214500_k3_pdf_and_ne_review.sql verifierades lokalt och driftsattes med kvitto 20270101215438.
+Delad granskning av NE, K3, UI och arkiv. Rättade även separat provberäkning, K3-länkar, R28 för naturvårdskonto och migreringskontrollen. Provkörningen fångade en äldre kvittofunktion före driftsättning. Korrigerad migration 20270101214500_k3_pdf_and_ne_review.sql verifierades lokalt och driftsattes med kvitto 20270101215438. Sidbrytning rättad efter visuell kontroll av K3-PDF. Test med 42 noter inklusive en flersidig not.
 
 ## 2027-01-01 — bokslut och digitala underlag
 

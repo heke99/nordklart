@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     lineHeight: 1.4,
   },
   noteBody: {
-    marginBottom: 4,
+    marginBottom: 20,
     lineHeight: 1.4,
   },
   tableHeader: {
@@ -585,13 +585,12 @@ export function ArsredovisningK3PDF({
       <Page size="A4" style={styles.page} wrap>
         <PageChrome data={data} isDraft={isDraft} pageLabel="Noter" />
         <Text style={styles.sectionTitle}>Noter</Text>
+        {/* Treat the heading as the first line so it cannot be stranded at a page break. */}
         {data.noter.map((note) => (
-          <View key={note.number} style={{ marginBottom: 16 }} wrap>
-            <Text style={{ fontFamily: 'Helvetica-Bold', marginBottom: 4 }}>
-              Not {note.number} - {clean(note.title)}
-            </Text>
-            <Text style={styles.noteBody}>{clean(note.body)}</Text>
-          </View>
+          <Text key={note.number} style={styles.noteBody} orphans={3} widows={2}>
+            <Text style={{ fontFamily: 'Helvetica-Bold' }}>Not {note.number} - {clean(note.title)}</Text>
+            {'\n'}{clean(note.body)}
+          </Text>
         ))}
       </Page>
 
