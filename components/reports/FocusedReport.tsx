@@ -125,6 +125,7 @@ function FocusedReportInner({ slug }: { slug: string }) {
       ) : isPeriodless || selectedPeriod ? (
         <FocusedView
           slug={slug}
+          companyId={company?.id}
           periodId={selectedPeriod}
           periodBounds={selectedPeriodBounds}
           dateRange={dateRange}
@@ -147,6 +148,7 @@ function FocusedReportInner({ slug }: { slug: string }) {
 
 function FocusedView({
   slug,
+  companyId,
   periodId,
   periodBounds,
   dateRange,
@@ -156,6 +158,7 @@ function FocusedView({
   onNavigateToAccount,
 }: {
   slug: string
+  companyId?: string
   periodId: string
   periodBounds: { start: string; end: string } | null
   dateRange: DateRangeValue
@@ -180,7 +183,7 @@ function FocusedView({
     case 'periodisk-sammanstallning':
       return <PeriodiskSammanstallningView />
     case 'ne-declaration':
-      return isEnskildFirma ? <NEDeclarationView periodId={periodId} /> : null
+      return isEnskildFirma ? <NEDeclarationView periodId={periodId} companyId={companyId} /> : null
     case 'ink2-declaration':
       return isAktiebolag ? <INK2DeclarationView periodId={periodId} /> : null
     case 'huvudbok':

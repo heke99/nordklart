@@ -72,14 +72,15 @@ describe('buildUppskjutenSkattNot', () => {
     expect(note.body).toMatch(/Utgående saldo.*60/)
   })
 
-  it('mentions the 20.6% latent tax rate so readers understand the figures', () => {
+  it('does not infer deferred tax on untaxed reserves for a legal entity', () => {
     const note = buildUppskjutenSkattNot({
       noteNumber: 1,
       latentTaxOpening: 0,
       latentTaxChange: 0,
       latentTaxClosing: 0,
     })
-    expect(note.body).toMatch(/20,6/)
+    expect(note.body).toMatch(/särredovisas inte.*29.37/)
+    expect(note.body).not.toMatch(/20,6/)
   })
 })
 

@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+Inlämning och verifiering hos myndighet är uppskjutna. K3 omfattar mindre fristående privata AB inom angivet stöd. Ingen K3-iXBRL. Separata personliga bilagor och NE-specialfall behöver egen hantering. Tidigare hinder för skarpt Stripe-köp kvarstår.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 Å1 kvarstår för verklig Stripe-testleverans till isolerad mottagare och databas. Läskontroll visade att alla 15 aktiva prisversioner på aktiva planer saknar Stripe-pris och produktens momskod i produktion. Verkliga SIE-filer, personliga skattefall, styrelse och myndighetens godkännande måste kontrolleras per företag. NE R12–R48 och K3 färdigställs externt. Ingen kvittens från Skatteverket eller Bolagsverket. Se docs/audits/system/bokslut-digital-2027.md.

@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+När myndighetsdelen återupptas, kontrollera faktiska filer i respektive testtjänst och håll isär underskrift, mottagning och registrering. Pröva SKV-fälten för ett nytt år före utökning av perioderna. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 Prova representativa originalfiler och båda köpvägar i isolerad miljö. Kontrollera periodberoende SRU i Skatteverkets testtjänst och aktuell taxonomi i anslutet program för Bolagsverket. Slutför Å1 och stäm av historiska bokslut utan automatisk ombokning. Granska nästa SKV 269 före 2027P4. Se docs/audits/system/bokslut-digital-2027.md.

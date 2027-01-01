@@ -35,6 +35,7 @@ import { execFileSync } from 'node:child_process'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { validK3Data } from './k3-fixture'
 import { annualIntegrityProblems } from '../k2-integrity'
 import { buildArsredovisningData } from '../build-data'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
@@ -395,16 +396,16 @@ describe('buildArsredovisningData — K3', () => {
     expect(data.kassaflodesanalys).toBeDefined()
     expect(data.kassaflodesanalys?.total_cash_flow).toBe(300_000)
     expect(data.kassaflodesanalys?.reconciliation.is_reconciled).toBe(true)
-    expect(data.warnings.join(' ')).toMatch(/K3-utkast.*färdigställ årsredovisningen utanför Nordklart/)
+    expect(data.warnings.join(' ')).toMatch(/K3-utkast.*Spara K3-granskningen/)
   })
 
   it('Å3 explains the K3 draft requirement without treating it as a statutory duty for every small AB', async () => {
     const supabase = makeSupabase({ accountingFramework: 'k3' })
     mockedKassaflode.mockRejectedValueOnce(new Error('Saldon saknas'))
     // @ts-expect-error — chainable mock isn't fully typed as SupabaseClient
-    const result = buildArsredovisningData(supabase, 'co1', 'fp1')
-    await expect(result).rejects.toThrow(/Nordklarts K3-utkast.*2 kap[.] 1 §.*större företag och bostadsrättsföreningar.*mindre aktiebolag/)
-    await expect(result).rejects.not.toThrow(/K3-årsredovisning kan inte upprättas|kör om bokslutet/)
+    const result = await buildArsredovisningData(supabase, 'co1', 'fp1')
+    expect(result.kassaflodesanalys).toBeUndefined()
+    expect(result.k3_issues?.join(' ')).toMatch(/2 kap[.] 1 §.*större företag och bostadsrättsföreningar.*mindre aktiebolag/)
   })
 
   it('includes a separate equity_changes_statement when framework is K3', async () => {
@@ -705,7 +706,7 @@ it('Å4 skiljer ett avstämt K2-nyckeltal från en verifierad K3-kolumn och beh�
     name: 'AnnualReportFinalizationError',
     report: { preflight_status: 'failed', issues: expect.arrayContaining([
       expect.objectContaining({ code: 'K3_COMPARATIVES_MISSING', severity: 'blocking' }),
-      expect.objectContaining({ code: 'K3_DIGITAL_SUBMISSION_NOT_SUPPORTED', severity: 'blocking' }),
+      expect.objectContaining({ code: 'K3_REVIEW_REQUIRED', severity: 'blocking' }),
     ]) },
   })
   expect(rpc).toHaveBeenCalledOnce()
@@ -763,6 +764,50 @@ describe('Å3 saved annual decisions after a company default change', () => {
     settings.accountingFramework = initialFramework === 'k2' ? 'k3' : 'k2'
     return { save, read, blocked, row, answers, version, writes, period, db } as const
   }
+
+  it('builds a reviewed smaller AB from booked K3 values and retains the framework after a change of default', async () => {
+    const { db, save, period } = await scenario('2026', 'k3')
+    const { k3_review, approved_disposition, disclosures } = validK3Data()
+    await save({
+      k3_review: { ...k3_review, deferred_tax_disclosure: 'Temporär skillnad vid avskrivning av inventarier.' },
+      ...disclosures,
+      in_liquidation: false,
+      report_registered_office: 'Malmö',
+      description: 'Konsultverksamhet.', important_events: 'Inga.', events_after_balance_sheet: 'Inga.',
+    })
+    const source = { from(table: string) {
+      if (table !== 'year_end_profit_dispositions') return db.from(table)
+      return {
+        select() { return this }, eq() { return this }, in() { return this },
+        maybeSingle: async () => ({ data: approved_disposition }),
+      }
+    } } as typeof db
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
+    const row = (account_number: string, credit: number) => ({
+      account_number, account_name: account_number, account_class: Number(account_number[0]),
+      opening_debit: 0, opening_credit: 0, period_debit: Math.max(-credit, 0), period_credit: Math.max(credit, 0),
+      closing_debit: Math.max(-credit, 0), closing_credit: Math.max(credit, 0),
+    })
+    const common = [row('1930', -35000), row('2081', 25000), row('2240', 2060)]
+    const totals = { totalDebit: 35000, totalCredit: 35000, isBalanced: true }
+    mockedTrialBalance.mockResolvedValueOnce({
+      ...totals, rows: [...common, row('2099', 7940)],
+    }).mockResolvedValueOnce({
+      ...totals, rows: [...common, row('3041', 10000), row('8940', -2060)],
+    })
+    const report = await buildArsredovisningData(source, 'co1', 'fp1')
+    expect(report.k3_issues).toEqual([])
+    expect(report.k3_tax).toMatchObject({ expense: 2060, closingProvision: 2060, openingProvision: 0 })
+    expect(report.formal_report).toMatchObject({ framework: 'k3', modelVersion: 'k3-arl-ab-v1' })
+    expect(report.formal_report!.nodes.every(node => node.framework === 'k3')).toBe(true)
+    expect(report.formal_report!.totals.aretsResultat.current).toBe(7940)
+    expect(report.formal_report!.br.OvrigaAvsattningar.current).toBe(2060)
+    expect(report.balansrakning.total_assets).toBe(35000)
+    expect(report.equity_changes_statement?.closing_total).toBe(32940)
+    expect(report.noter.find(note => note.title === 'Uppskjutna skatter')?.body).toContain('Temporär skillnad')
+    expect(report.noter[0].body).toContain('2026-01-01')
+    expect(mockedKassaflode).not.toHaveBeenCalled()
+  })
 
   it.each([0, 1000])('Å4 keeps the 2081 note and proposal consistent with rounding when 2080 is %i', async account2080 => {
     const shareCapital = 50_000.49 - account2080

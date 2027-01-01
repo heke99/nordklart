@@ -1,3 +1,5 @@
+import { k3ReviewIssues } from './k3-review'
+import { k3ReportIssues } from './k3-report'
 import { certificateRole, invalidCertificateRole, invalidSignerRoles, signerRoles } from './signing-roles'
 import { isCalendarDate, signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
@@ -249,6 +251,18 @@ export function runAnnualReportPreflight(
     add(issue('AUDIT_REPORT_EXTERNAL', 'warning', 'annual_report',
       'Revisorns hänvisning och revisionsberättelse ingår inte i Nordklarts handlingar. ' +
       'Samordna färdigställande och inlämning med revisorn utanför Nordklart (ABL 9 kap. 5 och 28 §§).', []))
+  }
+
+  if (data.accounting_framework === 'k3') {
+    const problems = new Set([
+      ...k3ReviewIssues(data),
+      ...k3ReportIssues(data),
+      ...(data.k3_issues ?? ['Stäm av K3-rapporten mot bokslutet innan du färdigställer.']),
+    ])
+    for (const message of problems) {
+      add(issue('K3_REVIEW_REQUIRED', 'blocking', 'annual_report', message,
+        [{ id: 'open_k3_review', label: 'Granska K3' }]))
+    }
   }
 
   const comparisonProblem = k3ComparativeProblem(data)

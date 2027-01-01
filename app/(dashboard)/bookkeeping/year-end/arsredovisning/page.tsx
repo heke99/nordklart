@@ -7,6 +7,8 @@ import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlin
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { DispositionReview } from '@/components/bookkeeping/year-end/DispositionReview'
+import { K3ReviewFields } from '@/components/bookkeeping/year-end/K3Review'
+import type { K3Review } from '@/lib/bokslut/arsredovisning/k3-review'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
 import { parentDetails } from '@/lib/bokslut/arsredovisning/parent-disclosure'
 import { assessmentForPeriod, type FrameworkAssessmentInput } from '@/lib/bokslut/arsredovisning/framework-assessment'
@@ -149,6 +151,8 @@ function AnnualPeriod() {
   const [description, setDescription] = useState('')
   const [assessment, setAssessment] = useState<FrameworkAssessmentInput>()
   const [savedAssessment, setSavedAssessment] = useState<FrameworkAssessmentInput>()
+  const [k3Review, setK3Review] = useState<K3Review>({})
+  const [savedK3Review, setSavedK3Review] = useState<K3Review>({})
   const [chosenFramework, setChosenFramework] = useState<'k2'|'k3'>()
   const [turnoverComment, setTurnoverComment] = useState('')
   const [savedTurnoverComment, setSavedTurnoverComment] = useState('')
@@ -247,6 +251,9 @@ function AnnualPeriod() {
         const answers = assessmentForPeriod(d.fiscal_period, d.framework_assessment, hasPrior, hasTwoPrior)
         setAssessment(answers)
         setSavedAssessment(d.framework_assessment ?? answers)
+        const k3 = d.k3_review ?? {}
+        setK3Review(k3)
+        setSavedK3Review(k3)
         setChosenFramework(d.accounting_framework)
         setTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
         setSavedTurnoverComment(d.forvaltningsberattelse.turnover_comment ?? '')
@@ -323,6 +330,7 @@ function AnnualPeriod() {
     inLiquidation !== savedLiquidation ||
     description !== savedDescription ||
     assessment !== savedAssessment ||
+    (chosenFramework === 'k3' && k3Review !== savedK3Review) ||
     (chosenFramework !== undefined && chosenFramework !== data?.accounting_framework) ||
     turnoverComment !== savedTurnoverComment ||
     importantEvents !== savedImportantEvents ||
@@ -389,6 +397,8 @@ function AnnualPeriod() {
               framework_assessment: assessment,
               report_framework: chosenFramework,
             }),
+            ...(chosenFramework === 'k3' && (k3Review !== savedK3Review || !data.k3_review ||
+              chosenFramework !== data.accounting_framework) && { k3_review: k3Review }),
             turnover_comment: turnoverComment.trim() || null,
             events_after_balance_sheet: eventsAfterBalanceSheet,
             report_legal_name: reportLegalName.trim() || null,
@@ -428,6 +438,7 @@ function AnnualPeriod() {
       setSavedDescription(description)
       setSavedImportantEvents(importantEvents)
       setSavedAssessment(assessment)
+      if (chosenFramework === 'k3') setSavedK3Review(k3Review)
       setSavedTurnoverComment(turnoverComment)
       setSavedEventsAfterBalanceSheet(eventsAfterBalanceSheet)
       setSavedReportLegalName(reportLegalName)
@@ -472,6 +483,8 @@ function AnnualPeriod() {
     savedParentOrgNr,
     savedParentCity,
     chosenFramework,
+    k3Review,
+    savedK3Review,
     eventsAfterBalanceSheet,
     reportLegalName,
     reportRegisteredOffice,
@@ -860,6 +873,12 @@ function AnnualPeriod() {
   }, [periodId, companySuffix, refreshAnnualReportState, toast])
 
   const focusIssueAction = useCallback((actionId: string, requiresReopen: boolean) => {
+    if (actionId === 'open_k3_review') {
+      const field = document.getElementById('annual-k3-review') ?? document.getElementById('ar-framework')
+      field?.focus()
+      field?.scrollIntoView({ block: 'start' })
+      return
+    }
     if (actionId === 'confirm_overview_history') {
       const field = document.getElementById('annual-overview-history')
       const review = field?.closest('details')
@@ -998,7 +1017,7 @@ function AnnualPeriod() {
 
   // PDF route reads persisted narrative from the new arsredovisning_narratives
   // table. The save button below writes overrides; the URL stays clean.
-  const supportsIxbrl = data.accounting_framework === 'k2'
+  const supportsIxbrl = data.accounting_framework === 'k2' && chosenFramework === 'k2'
   const pdfUrl = `/api/bookkeeping/fiscal-periods/${periodId}/arsredovisning/pdf${companySuffix}`
   const { hasPrior, hasTwoPrior } = knownHistory(data)
 
@@ -1026,15 +1045,14 @@ function AnnualPeriod() {
 
       {yearSelector}
       <AnnualReceipt status={lifecycle?.submission_status} receipt={lifecycle?.submission_receipt} />
-      {data.accounting_framework === 'k2' && (
-        <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />
-      )}
+      {!lifecycle?.annual_report_locked &&
+        <ComparativeReview report={data} companySuffix={companySuffix} onSaved={refreshAnnualReportState} />}
       {data.accounting_framework === 'k3' && (
         <Card>
           <CardContent className="p-4 text-sm">
             <p className="font-medium">Årsredovisning enligt K3 (BFNAR 2012:1)</p>
             <p className="text-muted-foreground mt-1">
-              K3 stöds här som utkast. Färdigställande och digital inlämning av K3 är inte tillgängliga.
+              För mindre fristående privata aktiebolag kan en granskad K3-rapport låsas som PDF när samtliga kontroller är godkända. K3 saknar iXBRL-export i Nordklart.
             </p>
           </CardContent>
         </Card>
@@ -1055,7 +1073,7 @@ function AnnualPeriod() {
               att redigera dokumentuppgifter utan att öppna huvudboken.
             </div>
           )}
-          <fieldset disabled={lifecycle?.annual_report_locked} className="space-y-4 disabled:opacity-70">
+          <fieldset disabled={lifecycle?.annual_report_locked || savingNarrative || finalizing} className="min-w-0 space-y-4 disabled:opacity-70">
           <div className="grid gap-1 text-sm">
             <Label htmlFor="ar-in-liquidation">Är bolaget i likvidation?</Label>
             <select
@@ -1082,10 +1100,10 @@ function AnnualPeriod() {
             </p>
           </div>
           <label className="grid gap-1 text-sm">Regelverk för detta räkenskapsår
-            <select className="rounded border bg-background p-2" value={chosenFramework ?? data.accounting_framework}
+            <select id="ar-framework" className="rounded border bg-background p-2" value={chosenFramework ?? data.accounting_framework}
               onChange={event => setChosenFramework(event.target.value === 'k3' ? 'k3' : 'k2')}>
               <option value="k2">K2 för mindre aktiebolag</option>
-              <option value="k3">K3 – endast utkast</option>
+              <option value="k3">K3 enligt BFNAR 2012:1</option>
             </select>
           </label>
           {savedAssessment && (savedAssessment.periodStart !== data.fiscal_period.period_start ||
@@ -1100,7 +1118,9 @@ function AnnualPeriod() {
               hasPrior={hasPrior} hasTwoPrior={hasTwoPrior}
               overviewYears={data.forvaltningsberattelse.flerarsoversikt.length} />
           )}
-          {chosenFramework === 'k3' && <p>K3 behöver färdigställas externt. Kontrollera ingångsbalans, jämförelsetal och övergångsupplysningar enligt kapitel 35 vid första tillämpning.</p>}
+          {chosenFramework === 'k3' && assessment && (
+            <K3ReviewFields report={data} assessment={assessment} value={k3Review} onChange={setK3Review} />
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ar-legal-name">Juridiskt företagsnamn i årsredovisningen</Label>
@@ -1167,10 +1187,13 @@ function AnnualPeriod() {
               placeholder="Exempel: Div3rsa AB"
             />
           </div>
+          {chosenFramework === 'k3' && !data.generated_disposition_text && <p className="text-sm">
+            Godkänn resultatdispositionen i bokslutet och spara K3-granskningen för att kunna jämföra med det beräknade förslaget.
+          </p>}
           <DispositionReview
             value={resultatdisposition}
             onChange={setResultatdisposition}
-            proposal={data.accounting_framework === 'k2' ? data.generated_disposition_text : null}
+            proposal={chosenFramework === data.accounting_framework ? data.generated_disposition_text : null}
             saving={savingNarrative}
           />
           <div className="space-y-1.5">
@@ -1806,7 +1829,7 @@ function AnnualPeriod() {
           <p className="text-muted-foreground">
             {supportsIxbrl
               ? 'Färdigställ K2 efter stängt bokslut och godkända lokala kontroller. Kontrollera slutversionen mot det undertecknade originalet och stämmoprotokollet.'
-              : 'Bara PDF-utkast är tillgängligt för K3. Färdigställ och kontrollera årsredovisningen externt.'}
+              : 'För K3 kan du låsa en slutlig PDF för företag som uppfyller villkoren efter stängt bokslut och godkända kontroller. Kontrollera handlingarna mot originalet och stämmoprotokollet. Digital inlämning kräver ett separat program med K3-stöd.'}
           </p>
           <p>
             Nedladdningen skickar ingenting till Bolagsverket. För digital inlämning behöver du
@@ -1819,6 +1842,7 @@ function AnnualPeriod() {
               ? 'Vid likvidation kan du enbart hämta utkast. Kontakta likvidatorn för att färdigställa årsredovisningen.'
               : <a className="underline" href="#ar-in-liquidation">Ange och spara svaret på frågan om likvidation före färdigställandet.</a>}</p>
           )}
+          {hasUnsavedNarrative && <p role="status">Utkasten visar senast sparade uppgifter. Spara texten för att få med dina ändringar.</p>}
           <div className="flex flex-wrap gap-3">
             <Button variant="outline" asChild>
               <Link href={pdfUrl} target="_blank" rel="noopener noreferrer">
@@ -1847,7 +1871,7 @@ function AnnualPeriod() {
                 )}
                 Skapa ny version
               </Button>
-            ) : supportsIxbrl && (
+            ) : (
               <Button
                 onClick={handleFinalize}
                 disabled={
@@ -1855,7 +1879,8 @@ function AnnualPeriod() {
                   savingNarrative ||
                   liquidationBlocksFinal ||
                   hasUnsavedNarrative ||
-                  (lifecycle?.preflight.blocking_issue_count ?? 1) > 0
+                  lifecycle?.preflight.preflight_status !== 'passed' ||
+                  lifecycle.preflight.blocking_issue_count !== 0
                 }
               >
                 {finalizing ? (
@@ -1877,7 +1902,7 @@ function AnnualPeriod() {
                 </Link>
               </Button>
             )}
-            {lifecycle?.final_ixbrl_url && (
+            {supportsIxbrl && lifecycle?.final_ixbrl_url && (
               <Button variant="outline" asChild>
                 <Link
                   href={`${lifecycle.final_ixbrl_url}${companyId ? `&company_id=${encodeURIComponent(companyId)}` : ''}`}
@@ -1917,7 +1942,7 @@ function AnnualPeriod() {
                 </Badge>
               </div>
               {lifecycle.preflight.issues.map((issue) => (
-                <div key={issue.code} className="rounded border border-border p-2">
+                <div key={issue.code + issue.message} className="rounded border border-border p-2">
                   <p className="font-medium">{issue.message}</p>
                   <p className="text-muted-foreground mt-1">
                     {issue.scope === 'ledger'

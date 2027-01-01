@@ -5,7 +5,6 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
-import { upsertTaxDeclarationProject } from '@/lib/tax-declaration/adjustments'
 
 /**
  * GET /api/bookkeeping/fiscal-periods/:id/ef-declaration
@@ -34,20 +33,6 @@ export const GET = withRouteContext(
         return NextResponse.json({error:'Ogiltiga NE-uppgifter. Kontrollera kategori och ange belopp i hela kronor.'}, {status:400})
       }
       const declaration = await generateNEDeclaration(supabase, companyId, id)
-      const readiness = declaration.taxAnalysis
-      if (readiness) {
-        await upsertTaxDeclarationProject(
-          supabase,
-          companyId,
-          id,
-          'NE',
-          user.id,
-          readiness.status,
-          readiness.readinessScore,
-          readiness.issues.filter((item) => item.severity === 'blocker'),
-          readiness.issues.filter((item) => item.severity === 'warning'),
-        )
-      }
       return NextResponse.json({ data: { ...declaration, ...buildEfPreview(declaration, input) } }, {
         headers: { 'Cache-Control': 'private, no-store' },
       })

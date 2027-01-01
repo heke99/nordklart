@@ -406,7 +406,7 @@ export async function POST(request: Request) {
     if (needsAssessment) {
       const framework = purchaseFramework(period.arsredovisning_narratives, company.accounting_framework)
       if (framework === 'unavailable') return jsonError('Årets regelverk kunde inte kontrolleras. Försök igen senare.', 503)
-      if (framework === 'k3') return jsonError('K3 gäller för det valda året. Bekräfta extern färdigställning för att köpa bokslut.', 422)
+      if (framework === 'k3') return jsonError('K3 gäller för det valda året. Bekräfta ansvaret för inlämning och eventuell extern färdigställning före köpet.', 422)
       if (!framework) return jsonError('Välj regelverk för året eller bekräfta extern färdigställning.', 422)
     }
     if (needsAssessment && assessment?.history === 'first' && period.previous_period_id) {

@@ -1,7 +1,8 @@
 // Real purchase form, local simulated HTTP only. Never navigate outside the test origin.
 import {build} from 'esbuild'
-import {chromium} from 'playwright'
+import {createRequire} from 'node:module'
 import assert from 'node:assert/strict'
+const {chromium}=createRequire(import.meta.url)('playwright')
 
 const bundle=await build({stdin:{resolveDir:process.cwd(),loader:'tsx',contents:`
   import {createRoot} from 'react-dom/client'
@@ -74,7 +75,7 @@ try{
       assert(await buy.isDisabled())
       await page.getByLabel(/Jag vill köpa bokslut/).check()
       assert.match(await page.locator('article').innerText(),/INK2/)
-    } else assert.match(await page.locator('article').innerText(),/utkast till NE-bilaga/)
+    } else assert.match(await page.locator('article').innerText(),/NE-bilaga för enskild firma/)
     await buy.press('Enter')
     await page.waitForFunction(()=>document.querySelector('select').matches(':disabled'))
     assert(await buy.isDisabled())

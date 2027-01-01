@@ -94,7 +94,7 @@ export function k3ComparativeProblem(data: ArsredovisningData) {
       lines.some(line => !Number.isFinite(line.prior_amount))) {
     return {
       code: 'K3_COMPARATIVES_MISSING',
-      message: `K3-utkastet saknar fullständiga jämförelsetal för ${year}. Kontrollera uppgifterna mot föregående årsredovisning och komplettera dem vid extern färdigställning.`,
+      message: `K3-utkastet saknar fullständiga jämförelsetal för ${year}. Kontrollera uppgifterna mot föregående årsredovisning och verifiera jämförelsetalen.`,
     }
   }
 

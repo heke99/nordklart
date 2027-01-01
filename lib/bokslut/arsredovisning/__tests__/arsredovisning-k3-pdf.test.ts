@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
 import { runAnnualReportPreflight } from '../preflight'
+import { validK3Data } from './k3-fixture'
 import { validData } from './annual-fixture'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import type { ArsredovisningData } from '../types'
@@ -213,9 +214,9 @@ describe('ArsredovisningK3PDF', () => {
   it('renders as a FINAL document (isDraft=false) and as a draft with blockers', async () => {
     const data = makeMinimalK3Data()
 
-    const signed = validData()
+    const signed = validK3Data()
     const finalBuffer = await renderToBuffer(ArsredovisningK3PDF({
-      data: { ...data, signatures: signed.signatures, forvaltningsberattelse: signed.forvaltningsberattelse },
+      data: signed,
       isDraft: false,
     }))
     expect(finalBuffer.length).toBeGreaterThan(0)
@@ -332,6 +333,25 @@ it('Å4 renders K3 note numbers beside the corresponding BAS accounts in the PDF
   expect(text).toContain('2081 Aktiekapital (Not 2) 50 000')
   expect(text).toContain('Not 2 - Aktiekapital')
 })
+
+it('keeps each K3 note heading with its first line and lets long notes continue on the next page', async () => {
+  const data = makeMinimalK3Data()
+  data.noter = Array.from({ length: 42 }, (_, index) => ({
+    number: index + 1,
+    title: 'Upplysning',
+    body: `Belopp ${index + 1} kr.` + (index === 23 ? '\nÅrets förändring'.repeat(65) + '\nSlutrad.' : ''),
+  }))
+  const input = await renderToBuffer(ArsredovisningK3PDF({ data, isDraft: true }))
+  const pages = execFileSync('/usr/bin/pdftotext', ['-raw', '-', '-'], { input, encoding: 'utf8' })
+    .split('\f').map(page => page.replace(/\s+/g, ' '))
+  for (const { number } of data.noter) {
+    const firstLine = `Not ${number} - Upplysning Belopp ${number} kr.`
+    expect(pages.filter(page => page.includes(firstLine)), firstLine).toHaveLength(1)
+  }
+  expect(pages.findIndex(page => page.includes('Slutrad.'))).toBeGreaterThan(
+    pages.findIndex(page => page.includes('Not 24 - Upplysning')),
+  )
+}, 30000)
 
 it('Å4 keeps both period labels and opposite signs across page breaks in a long K3 draft', async () => {
   const data = makeMinimalK3Data()

@@ -4,7 +4,7 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { validateBody } from '@/lib/api/validate'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { generateINK2Declaration } from '@/lib/reports/ink2/ink2-engine'
-import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
+import { readNEReview, NE_REVIEW_KEY } from '@/lib/reports/ne-bilaga/review'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { listTaxDeclarationAdjustments } from '@/lib/tax-declaration/adjustments'
 import { INK2S_ADJUSTABLE_CODES } from '@/lib/reports/ink2/types'
@@ -38,7 +38,7 @@ const AdjustmentSchema = z.object({
 
 const AnswerSchema = z.object({
   declaration_type: z.enum(['INK2', 'NE']).optional(),
-  question_key: z.string().trim().min(2).max(120),
+  question_key: z.string().trim().min(2).max(120).refine(key => key !== NE_REVIEW_KEY),
   answer: z.unknown(),
   requires_review: z.boolean().default(false),
 })
@@ -86,7 +86,7 @@ export const GET = withRouteContext(
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
       const declaration = declarationType === 'NE'
-        ? await generateNEDeclaration(supabase, companyId, id)
+        ? (await readNEReview(supabase, companyId, id, false)).declaration
         : await generateINK2Declaration(supabase, companyId, id)
       const adjustments = await listTaxDeclarationAdjustments(supabase, companyId, id, declarationType)
 

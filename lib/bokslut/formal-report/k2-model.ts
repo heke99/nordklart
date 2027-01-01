@@ -18,7 +18,7 @@ export type FormalBalanceSide = 'assets' | 'equity_liabilities' | null
 
 export interface K2FormalReportNode {
   key: string
-  framework: 'k2'
+  framework: 'k2' | 'k3'
   reportType: FormalReportType
   kind: FormalNodeKind
   label: string
@@ -36,9 +36,9 @@ export interface K2FormalReportNode {
 }
 
 export interface K2FormalReportModel {
-  modelVersion: 'k2-risbs-2024-09-12-v1'
+  modelVersion: 'k2-risbs-2024-09-12-v1' | 'k3-arl-ab-v1'
   mappingVersion: 'k2-bas-2026-v1' | 'k2-bas-2026-v2' | typeof K2_MAPPING_VERSION
-  framework: 'k2'
+  framework: 'k2' | 'k3'
   taxonomyEntryPointId: string
   taxonomyRegistryId: string
   nodes: K2FormalReportNode[]

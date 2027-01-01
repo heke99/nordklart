@@ -21,6 +21,7 @@ import { formatVoucher } from '@/lib/bookkeeping/voucher-series-resolver'
 import { yearEndHref } from '@/lib/year-end/period-selection'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 
+import { NEDeclarationView } from '@/components/reports/NEDeclarationView'
 import { SoleTraderStatement } from './SoleTraderStatement'
 
 interface ResultStepProps {
@@ -108,6 +109,10 @@ function RunResult({ result, companyId, entityType, periodStart, periodEnd }: Re
       {entityType === 'enskild_firma' && periodEnd && (
         <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodStart={periodStart ?? ''} periodEnd={periodEnd}
           companyId={companyId ?? result.closingEntry.company_id} acknowledged={reviewed} />
+      )}
+      {entityType === 'enskild_firma' && (
+        <NEDeclarationView periodId={result.closingEntry.fiscal_period_id}
+          companyId={companyId ?? result.closingEntry.company_id} />
       )}
       <Card>
         <CardHeader>

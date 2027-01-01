@@ -1,3 +1,4 @@
+import { K3ReviewSchema } from '@/lib/bokslut/arsredovisning/k3-review'
 import { certificateRole, invalidCertificateRole } from '@/lib/bokslut/arsredovisning/signing-roles'
 import { parentOrgNumber } from '@/lib/bokslut/arsredovisning/parent-disclosure'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
@@ -38,6 +39,7 @@ const PostSchema = z.object({
   // control bytes (NUL, ESC, etc.) at the schema layer — otherwise a
   // tampered payload could corrupt PDF output or hide content from auditors.
   description: sanitizedText(4000).nullable().optional(),
+  k3_review: K3ReviewSchema.nullish(),
   framework_assessment: FrameworkAssessmentSchema.optional(),
   report_framework: z.enum(['k2','k3']).optional(),
   turnover_comment: sanitizedText(4000).nullable().optional(),

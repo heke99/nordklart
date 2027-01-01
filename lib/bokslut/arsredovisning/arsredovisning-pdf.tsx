@@ -115,7 +115,7 @@ function clean(value: string | null | undefined): string {
   return normalizeAnnualReportText(value ?? '')
 }
 
-function incomePeriod({ name, period_start: start, period_end: end }: NonNullable<ArsredovisningData['prior_period']>): string {
+export function incomePeriod({ name, period_start: start, period_end: end }: NonNullable<ArsredovisningData['prior_period']>): string {
   if (!start || !end) return clean(name)
   const year = start.slice(0, 4)
   return start === year + '-01-01' && end === year + '-12-31' ? year : clean(start + ' - ' + end)
@@ -237,6 +237,25 @@ function EquityRow({ row, columns }: { row: EgenKapitalRow; columns: EquityColum
   )
 }
 
+export function EquityTable({ rows }: { rows: EgenKapitalRow[] }) {
+  const equityCols = equityColumns(rows)
+  return <>
+    <View style={styles.tableHeader}>
+      <Text style={styles.equityLabel}>Förändring</Text>
+      <Text style={styles.equityAmount}>Aktiekapital</Text>
+      {equityCols.bundnaFonder ? <Text style={styles.equityAmount}>Bundna fonder</Text> : null}
+      {equityCols.overkursfond ? <Text style={styles.equityAmount}>Överkursfond</Text> : null}
+      <Text style={styles.equityAmount}>Balanserat</Text>
+      <Text style={styles.equityAmount}>Årets resultat</Text>
+      <Text style={styles.equityAmount}>Summa</Text>
+    </View>
+    {rows.map((row, index) => (
+      <EquityRow key={`${row.label}-${index}`} row={row} columns={equityCols} />
+    ))}
+
+  </>
+}
+
 export function ArsredovisningPDF({
   data,
   isDraft = true,
@@ -253,7 +272,6 @@ export function ArsredovisningPDF({
   const events = managementEvents(data.forvaltningsberattelse)
   const dates = annualPdfDates(data, isDraft)
   const comparison = comparisonSource(data)
-  const equityCols = equityColumns(data.forvaltningsberattelse.egen_kapital_changes)
   return (
     <Document>
       <Page size="A4" style={styles.page}>
@@ -328,18 +346,7 @@ export function ArsredovisningPDF({
         ))}
 
         <Text style={styles.sectionTitle}>Förändring av eget kapital (kr)</Text>
-        <View style={styles.tableHeader}>
-          <Text style={styles.equityLabel}>Förändring</Text>
-          <Text style={styles.equityAmount}>Aktiekapital</Text>
-          {equityCols.bundnaFonder ? <Text style={styles.equityAmount}>Bundna fonder</Text> : null}
-          {equityCols.overkursfond ? <Text style={styles.equityAmount}>Överkursfond</Text> : null}
-          <Text style={styles.equityAmount}>Balanserat</Text>
-          <Text style={styles.equityAmount}>Årets resultat</Text>
-          <Text style={styles.equityAmount}>Summa</Text>
-        </View>
-        {data.forvaltningsberattelse.egen_kapital_changes.map((row, index) => (
-          <EquityRow key={`${row.label}-${index}`} row={row} columns={equityCols} />
-        ))}
+        <EquityTable rows={data.forvaltningsberattelse.egen_kapital_changes} />
 
         <Text style={styles.sectionTitle}>Styrelsens förslag till resultatdisposition</Text>
         <Text style={styles.paragraph}>{clean(data.forvaltningsberattelse.resultatdisposition)}</Text>

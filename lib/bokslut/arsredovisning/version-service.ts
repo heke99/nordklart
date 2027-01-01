@@ -1,3 +1,4 @@
+import { ArsredovisningK3PDF } from './arsredovisning-k3-pdf'
 import { renderToBuffer } from '@react-pdf/renderer'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -77,9 +78,9 @@ export interface FinalizeAnnualReportResult {
   version_number: number
   status: 'signed'
   pdf_document_id: string
-  ixbrl_document_id: string
+  ixbrl_document_id: string | null
   pdf_sha256: string
-  ixbrl_sha256: string
+  ixbrl_sha256: string | null
   combined_sha256: string
   validation_report: Record<string, unknown>
 }
@@ -140,26 +141,7 @@ export async function finalizeAnnualReport(
   ])
   if (periodError || !period) throw new Error('Annual report fiscal period not found')
 
-  if (annualReport.accounting_framework !== 'k2') {
-    const report = runAnnualReportPreflight(annualReport, {
-      period_closed: Boolean(period.is_closed),
-      ledger_locked: Boolean(period.ledger_locked),
-      closing_entry_id: period.closing_entry_id ?? null,
-    })
-    report.issues.push({
-      code: 'K3_DIGITAL_SUBMISSION_NOT_SUPPORTED',
-      severity: 'blocking',
-      scope: 'archive',
-      message: 'K3 kan ännu inte färdigställas med matchande digital iXBRL-inlämningsfil.',
-      requires_reopen: false,
-      actions: [{ id: 'download_k3_draft', label: 'Ladda ned K3-utkast' }],
-    })
-    report.preflight_status = 'failed'
-    report.blocking_issue_count += 1
-    await persistPreflightSafely(supabase, actorUserId, companyId, fiscalPeriodId, report)
-    throw new AnnualReportFinalizationError('Årsredovisningen kan inte färdigställas.', report)
-  }
-
+  const k3 = annualReport.accounting_framework === 'k3'
   const initialReport = runAnnualReportPreflight(annualReport, {
     period_closed: Boolean(period.is_closed),
     ledger_locked: Boolean(period.ledger_locked),
@@ -179,9 +161,9 @@ export async function finalizeAnnualReport(
     )
   }
 
-  const ixbrlInput = await buildIxbrlInput(supabase, companyId, fiscalPeriodId, { annualReport })
-  const ixbrlPreflight = runPreflightChecks(ixbrlInput)
-  if (!ixbrlPreflight.ok) {
+  const ixbrlInput = k3 ? null : await buildIxbrlInput(supabase, companyId, fiscalPeriodId, { annualReport })
+  const ixbrlPreflight = ixbrlInput ? runPreflightChecks(ixbrlInput) : null
+  if (ixbrlPreflight && !ixbrlPreflight.ok) {
     const report: AnnualReportPreflightReport = {
       ...initialReport,
       preflight_status: 'failed',
@@ -212,25 +194,19 @@ export async function finalizeAnnualReport(
   }
 
   const pdfCore = coreAmountsFromAnnualReport(annualReport)
-  const ixbrlCore = coreAmountsFromIxbrl(ixbrlInput)
-  const coreComparison = compareCoreAmounts(pdfCore, ixbrlCore)
-
-  const pdfBuffer = await renderToBuffer(
-    ArsredovisningPDF({ data: annualReport, isDraft: false, draftBlockers: [] }),
-  )
+  const coreComparison = ixbrlInput ? compareCoreAmounts(pdfCore, coreAmountsFromIxbrl(ixbrlInput)) : null
+  const Pdf = k3 ? ArsredovisningK3PDF : ArsredovisningPDF
+  const pdfBuffer = await renderToBuffer(Pdf({ data: annualReport, isDraft: false, draftBlockers: [] }))
   const pdfBytes = new Uint8Array(pdfBuffer)
-  const { xhtml, warnings: generationWarnings } = generateK2IxbrlDocument(ixbrlInput, {
-    isDraft: false,
-  })
-  const ixbrlBytes = new TextEncoder().encode(xhtml)
+  const ixbrl = ixbrlInput ? generateK2IxbrlDocument(ixbrlInput, { isDraft: false }) : null
   const pdfContainsDraft = containsDraftToken(pdfBytes)
-  const ixbrlContainsDraft = /UTKAST/i.test(xhtml)
+  const ixbrlContainsDraft = ixbrl !== null && /UTKAST/i.test(ixbrl.xhtml)
 
   const finalReport = runAnnualReportPreflight(annualReport, {
     period_closed: Boolean(period.is_closed),
     ledger_locked: Boolean(period.ledger_locked),
     closing_entry_id: period.closing_entry_id ?? null,
-    pdf_ixbrl_match: coreComparison.match,
+    pdf_ixbrl_match: coreComparison?.match,
     final_pdf_requested: true,
     pdf_text_contains_draft: pdfContainsDraft,
   })
@@ -266,7 +242,7 @@ export async function finalizeAnnualReport(
   const pdfName = `arsredovisning-${slug}-${year}-slutlig.pdf`
   const ixbrlName = `arsredovisning-${slug}-${year}-slutlig.xhtml`
   const pdfArrayBuffer = exactArrayBuffer(pdfBytes)
-  const ixbrlArrayBuffer = exactArrayBuffer(ixbrlBytes)
+  const ixbrlArrayBuffer = ixbrl ? exactArrayBuffer(new TextEncoder().encode(ixbrl.xhtml)) : null
 
   let pdfDocumentId: string | null = null
   let ixbrlDocumentId: string | null = null
@@ -279,32 +255,35 @@ export async function finalizeAnnualReport(
       { upload_source: 'system' },
     )
     pdfDocumentId = pdfDocument.id
-    const ixbrlDocument = await uploadDocument(
+    const ixbrlDocument = ixbrlArrayBuffer ? await uploadDocument(
       supabase,
       actorUserId,
       companyId,
       { name: ixbrlName, buffer: ixbrlArrayBuffer, type: 'application/xhtml+xml' },
       { upload_source: 'system' },
-    )
-    ixbrlDocumentId = ixbrlDocument.id
+    ) : null
+    ixbrlDocumentId = ixbrlDocument?.id ?? null
 
     const pdfHash = pdfDocument.sha256_hash
-    const ixbrlHash = ixbrlDocument.sha256_hash
-    const aggregateHash = await combinedHash(pdfHash, ixbrlHash)
+    const ixbrlHash = ixbrlDocument?.sha256_hash ?? null
+    const aggregateHash = ixbrlHash ? await combinedHash(pdfHash, ixbrlHash) : pdfHash
     const validationReport = {
       ...finalReport,
-      pdf_ixbrl_match: coreComparison.match,
-      core_amounts: coreComparison.fields,
-      ixbrl_preflight: ixbrlPreflight,
-      ixbrl_generation_warnings: generationWarnings,
+      ...(coreComparison ? {
+        archive_format: 'k2_pdf_ixbrl',
+        pdf_ixbrl_match: coreComparison.match,
+        core_amounts: coreComparison.fields,
+        ixbrl_preflight: ixbrlPreflight,
+        ixbrl_generation_warnings: ixbrl?.warnings,
+        final_ixbrl_proof: {
+          render_mode: 'final',
+          text_scan_contains_draft: ixbrlContainsDraft,
+        },
+      } : { archive_format: 'k3_pdf', core_amounts: pdfCore }),
       final_pdf_proof: {
         render_mode: 'final',
         binary_scan_contains_draft: pdfContainsDraft,
         template_watermark_enabled: false,
-      },
-      final_ixbrl_proof: {
-        render_mode: 'final',
-        text_scan_contains_draft: ixbrlContainsDraft,
       },
     }
 
@@ -321,7 +300,7 @@ export async function finalizeAnnualReport(
         p_core_amounts: pdfCore,
         p_validation_report: validationReport,
         p_pdf_document_id: pdfDocument.id,
-        p_ixbrl_document_id: ixbrlDocument.id,
+        p_ixbrl_document_id: ixbrlDocumentId,
         p_pdf_sha256: pdfHash,
         p_ixbrl_sha256: ixbrlHash,
         p_combined_sha256: aggregateHash,

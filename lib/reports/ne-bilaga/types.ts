@@ -61,6 +61,16 @@ export interface NEAccountMapping {
 
 // NE declaration response
 export interface NEDeclaration {
+  completion?: import('./completion').NECompletion
+  review?: {
+    companyId: string
+    canWrite: boolean
+    basis: string
+    approved: boolean
+    stale: boolean
+    blockers: string[]
+    reviewId: string | null
+  }
   fiscalYear: {
     id: string
     name: string

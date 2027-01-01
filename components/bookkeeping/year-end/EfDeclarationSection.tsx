@@ -192,7 +192,7 @@ function EfForm({fiscalPeriodId,companyId,fiscalYear,periodStart,periodEnd}: EfD
             Prova dina val i hela kronor. Uppgifterna sparas lokalt i webbläsaren. Inga verifikationer skapas.
             Privata uttag, insättningar och ägarens inkomstskatt ska hållas utanför verksamhetens resultat.
           </p>
-          <p className="text-sm">Slutlig export är spärrad tills NE-underlaget har granskats och kompletterats.</p>
+          <p className="text-sm">Det här är en separat provberäkning. Dina val förs inte över automatiskt. Fyll i och granska NE efter stängning eller under Rapporter → NE-bilaga.</p>
           {storageFailed && <p role="alert">Ändringarna kunde inte sparas i webbläsaren.</p>}
         </CardHeader>
         <CardContent>

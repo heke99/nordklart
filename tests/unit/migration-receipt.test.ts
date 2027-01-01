@@ -65,3 +65,21 @@ it('R3 requires all subsequent migrations in the runner registry', async () => {
     .rejects.toThrow('Runner registry mismatch')
   await verifyReconciliationReceipt(fixture([receipt], appended.length, appended.length), appended)
 })
+
+it('matches the exact ordered production receipts and all 613 registry entries', async () => {
+  const batch = {
+    version: '20261231201433', name: 'nordklart_pr31_581_to_612', statement_count: 1,
+    statement_sha256: '937479678bfd58a93bfff6d4de5c5dd74988d6035f1dfb00ea9926254311128b',
+  }
+  const neK3 = {
+    version: '20270101215438', name: 'nordklart_ne_k3_613', statement_count: 1,
+    statement_sha256: '9301f79f45aaadf5ea74665f631acc11c53f72c2597678b09fe244c8955ac7eb',
+  }
+  const history = [receipt, batch, neK3]
+  await verifyReconciliationReceipt(fixture(history), files)
+  for (const rows of [[receipt, neK3], [...history, batch], [receipt, batch, { ...neK3, statement_sha256: '0'.repeat(64) }]]) {
+    await expect(verifyReconciliationReceipt(fixture(rows), files)).rejects.toThrow('Unrecognized Supabase')
+  }
+  const edited = files.map((item, index) => index === 612 ? { ...item, sha256: '0'.repeat(64) } : item)
+  await expect(verifyReconciliationReceipt(fixture(history), edited)).rejects.toThrow('through #613')
+})

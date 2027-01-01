@@ -38,6 +38,14 @@ export async function generateNEDeclaration(
   fiscalPeriodId: string,
   precision: 'sru' | 'statement' = 'sru',
   expectedClosingEntryId?: string,
+  onLedger?: (ledger: {
+    closingEntryId: string | null
+    locked: boolean
+    nets: [string, number][]
+    blockers: string[]
+    vatRegistered: boolean | null
+    voluntaryRental: boolean
+  }) => void,
 ): Promise<NEDeclaration> {
 
   const amountForForm = precision === 'statement' ? roundOre : toKrona
@@ -113,6 +121,7 @@ export async function generateNEDeclaration(
   ) as unknown as NEDeclaration['breakdown']
 
   const warnings: string[] = []
+  const blockers: string[] = []
   let equityAccounts = 0
 
   for (const [accountNumber, rawNet] of accountBalances) {
@@ -129,6 +138,7 @@ export async function generateNEDeclaration(
       const row = NE_BALANCE_MAPPINGS.find((m) => m.ranges.some(([a, b]) => accountNumber >= a && accountNumber <= b))
       if (!row) {
         warnings.push(`Konto ${accountNumber} (${nameOf(accountNumber)}) kunde inte placeras i NE:s balansräkning.`)
+        blockers.push(warnings[warnings.length - 1])
         continue
       }
       balance[row.row] += row.asset ? net : -net
@@ -141,6 +151,7 @@ export async function generateNEDeclaration(
     // 899x = årets resultat, calculated below; 89xx otherwise is income tax,
     // which a sole trader does not book in the business.
     if (accountNumber >= '8900' && accountNumber <= '8999') {
+      blockers.push(`Konto ${accountNumber} har ett saldo före resultatöverföringen. Kontrollera bokslutet innan NE godkänns.`)
       if (accountNumber < '8990') warnings.push(`Konto ${accountNumber} (${nameOf(accountNumber)}) används inte i enskild firma och har inte tagits med i NE.`)
       continue
     }
@@ -151,6 +162,7 @@ export async function generateNEDeclaration(
     }
     if (!mapping) {
       warnings.push(`Konto ${accountNumber} (${nameOf(accountNumber)}) kunde inte mappas till en NE-ruta och ingår inte i R1–R10.`)
+      blockers.push(warnings[warnings.length - 1])
       continue
     }
 
@@ -210,6 +222,16 @@ export async function generateNEDeclaration(
     }
   }
 
+  if (onLedger) {
+    const nets = [...accountBalances].map(([key, net]): [string, number] => [key, roundOre(net)])
+      .sort(([a], [b]) => a.localeCompare(b))
+    if (sumOre(nets.map(([, net]) => net)) !== 0) blockers.push('Huvudboken balanserar inte på öresnivå.')
+    onLedger({
+      closingEntryId: period.closing_entry_id ?? null,
+      locked: period.ledger_locked === true,
+      nets, blockers, vatRegistered: settings?.vat_registered ?? null, voluntaryRental,
+    })
+  }
   const readinessIssues = [
     issue('ne_r1_r11_calculated', 'ok', 'NE R1–R11 och B1–B16 har beräknats från bokföringen.', 'ne-engine'),
     issue('ne_r12_r48_requires_questionnaire', 'blocker', 'NE R12–R48 kräver komplett EF-frågeflöde för egenavgifter, räntefördelning, expansionsfond, periodiseringsfond, underskott och privata poster innan export kan markeras som färdig.', 'ne-engine'),

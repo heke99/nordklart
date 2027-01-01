@@ -49,7 +49,7 @@ export function ComparativeReview({ report, companySuffix, onSaved }: Props) {
         !Number.isFinite(row.result_after_financial) ||
         (row.soliditet_pct !== null && !Number.isFinite(row.soliditet_pct))
       ) {
-        throw new Error('Kontrollera företag, jämförelseår och att underlaget innehåller samtliga K2-rader.')
+        throw new Error('Kontrollera företag, jämförelseår och att underlaget innehåller samtliga årsredovisningsposter.')
       }
       setFromFile(!!file)
       setCandidate(source)

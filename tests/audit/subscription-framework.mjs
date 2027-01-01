@@ -53,7 +53,7 @@ try {
     })
     await page.addScriptTag({ content:bundle.outputFiles[0].text })
     const subscription = page.locator('article').filter({hasText:'Välj plan'})
-    assert.match(await subscription.innerText(), /K3 är endast ett utkast.*lämnas in utanför Nordklart/)
+    assert.match(await subscription.innerText(), /K3 kan låsas som PDF för mindre fristående privata aktiebolag.*lämnas in utanför Nordklart/)
     const oneTime = page.locator('article').filter({hasText:'Köp bokslut'})
     const review = page.getByText('Pröva K2 före planvalet')
     if (extended) {
@@ -107,7 +107,7 @@ try {
     if (saved === 'k3') {
       await review.click()
       await page.getByLabel('Räkenskapsår för K2-kontrollen').selectOption('2025')
-      await page.getByText(/K3 gäller för det valda året.*måste färdigställas/).waitFor()
+      await page.getByText(/K3 gäller för det valda året.*slutlig PDF/).waitFor()
       await oneTime.getByRole('combobox').selectOption('2025')
       assert.equal(await page.getByText(/Kontrollera K2 för 2025/).count(), 0)
       assert(await oneTime.getByRole('button', { name:'Köp bokslut' }).isDisabled())
@@ -216,7 +216,7 @@ try {
       await reviewAudit(page.locator('details').filter({ has: review }).first())
       if (saved) {
         await period.selectOption('2026')
-        await page.getByText(/K3 gäller för det valda året.*måste färdigställas/).waitFor()
+        await page.getByText(/K3 gäller för det valda året.*slutlig PDF/).waitFor()
         assert.equal(await history.count(), 0)
       } else {
         await period.selectOption('2026')

@@ -34,15 +34,15 @@ it('Å3 conditions public price claims on catalogue features and company form', 
       expect(card).not.toContain('K3')
     } else {
       expect(card).toContain('varje räkenskapsår')
-      expect(card).toContain('K3 är endast ett utkast')
+      expect(card).toContain('K3 kan låsas som PDF för mindre fristående privata aktiebolag')
       expect(card).toContain('lämnas in utanför Nordklart')
-      expect(card.indexOf('K3 är endast ett utkast')).toBeLessThan(card.indexOf('Välj plan'))
+      expect(card.indexOf('K3 kan låsas som PDF för mindre fristående privata aktiebolag')).toBeLessThan(card.indexOf('Välj plan'))
     }
   }
 })
 
 it('Å3 states the same limits on the public one-time purchase page', () => {
-  expect(renderToStaticMarkup(BokslutPage())).toContain('K3 är endast ett utkast')
+  expect(renderToStaticMarkup(BokslutPage())).toContain('K3 kan låsas som PDF för mindre fristående privata aktiebolag')
 })
 
 it('Å1 shows fractional prices and suppresses a monthly minimum across currencies', async () => {

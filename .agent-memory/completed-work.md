@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2027-01-01 — granskad NE och K3 som PDF
+
+Sparad NE med beräkning R12–R48, övriga uppgifter och slutlig SRU. K3 har egna kontroller, jämförelser, noter, skatteavstämning och PDF-arkiv. Utökad kontroll av migrationskvitton för 612 och 613. Höll ihop notrubrik och inledning även vid sidbrytning i K3.
+
 ## 2027-01-01 — bokslut och digitala underlag
 
 Rättade SIE och manuell IB, skatteförslag med bokad skatt och fonder, egenavgiftsprognos, signatärroller samt rapportval och SRU-kontroller. Visar INK2 1.1 och 1.2 separat och NE:s balans. Utkast raderar inte längre projektets kontrollpunkter. Lagt till svensk arbetsgång och primärkällor. Se docs/audits/system/bokslut-digital-2027.md.

@@ -3,11 +3,12 @@ import { execFileSync } from 'node:child_process'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { ArsredovisningPDF } from '../arsredovisning-pdf'
 import { ArsredovisningK3PDF } from '../arsredovisning-k3-pdf'
+import { validK3Data } from './k3-fixture'
 import { validData } from './annual-fixture'
 
 for (const framework of ['k2', 'k3'] as const) {
   const render = framework === 'k2' ? ArsredovisningPDF : ArsredovisningK3PDF
-  const fixture = () => ({ ...validData(), accounting_framework: framework })
+  const fixture = () => framework === 'k3' ? validK3Data() : validData()
 
   it('F140 ' + framework + ' omits future dates and unverified adoption from draft certificates', async () => {
     const data = fixture()
