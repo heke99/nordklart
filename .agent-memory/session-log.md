@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2027-01-01 — bokslut och digitala underlag
+
+Efter PR 32. Parallell omgranskning av engångsköp och SIE, bokslut och årsredovisning. Jämförde SKV 269 för 2026P4, lade till kontroll av avsändare, fält och överförda summor, läste tillbaka paketet och prövade rapportval i Chromium. Ingen ändring av schema eller kundbokföring. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 Granskning efter PR 31. Kontrollerade inkomstskattelagen 18 kap. 13 och 17 §§ mot riksdagens SFS 1999:1229. Degressiv planavskrivning med 20 procent av kvarvarande värde ska inte kallas kompletteringsregeln. Hela räkenskapsmånader räknas i tolftedelar för degressiva förslag. Linjär avskrivning följer dagfördelningen. K3-utkast visar bokförda belopp och markerar när fördelning per komponent saknas. Ingen skarp betalning eller inlämning.

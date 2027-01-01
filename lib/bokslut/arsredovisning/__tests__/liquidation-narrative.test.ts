@@ -91,3 +91,13 @@ it.each(['one_time_purchase', 'feature_entitlement'])('Å4 clears stale parent d
   await call({ ...details })
   expect((await (await call()).json()).data).toMatchObject(empty)
 })
+
+it.each(['one_time_purchase', 'feature_entitlement'])('requires a valid certificate role before saving for %s', async source => {
+  const { call, writes } = fixture(source)
+  expect((await call({ certificate_signer_role: 'Revisor' })).status).toBe(400)
+  expect(writes).toEqual([])
+  for (const role of ['Styrelseledamot', 'Styrelseordförande', 'VD', 'Verkställande direktör', null]) {
+    expect((await call({ certificate_signer_role: role })).status).toBe(200)
+    expect(writes.at(-1)).toMatchObject({ certificate_signer_role: role })
+  }
+})

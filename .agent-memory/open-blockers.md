@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2027-01-01 — bokslut och digitala underlag
+
+Å1 kvarstår för verklig Stripe-testleverans till isolerad mottagare och databas. Verifiera prisreferenser och moms i rätt miljö. Verkliga SIE-filer, personliga skattefall, styrelse och myndighetens godkännande måste kontrolleras per företag. NE R12–R48 och K3 färdigställs externt. Ingen kvittens från Skatteverket eller Bolagsverket. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 Å1. Trafexa Nordic AB hade vid läsning i testläge noll webhookmottagare och noll händelsedestinationer. Supabase visade inga grenar för Nordklart. Direkt leverans till separat installation med egen testdatabas och retur till appen saknar bevis. Följ upp gamla bokslut separat. Ingen automatisk rättelse av bokförda belopp.

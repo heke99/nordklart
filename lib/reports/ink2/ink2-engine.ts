@@ -1,3 +1,4 @@
+import { senderProblem } from '../sru/transfer'
 import { pensionDeclaration } from './pension'
 import { fundIncome, fundIncomeRate, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
 import { sruCompanyId } from './identity'
@@ -190,11 +191,13 @@ export async function generateINK2Declaration(
   }
 
   // Fetch company settings
-  const { data: settings } = await supabase
+  const { data: settings, error: settingsError } = await supabase
     .from('company_settings')
     .select('company_name, org_number, entity_type, address_line1, postal_code, city, email')
     .eq('company_id', companyId)
     .single()
+
+  if (settingsError) throw settingsError
 
   // Resolve entity_type: prefer company_settings, fall back to companies table (NOT NULL, always reliable)
   let entityType = settings?.entity_type
@@ -413,8 +416,18 @@ export async function generateINK2Declaration(
     warnings.push(message)
     readinessIssues.push(issue('pension_tax_reconciliation', 'warning', message, 'ink2'))
   }
+  if (period.period_end >= '2027-09-01') {
+    const message = 'Kontrollera en ny utgåva av SKV 269 för denna period innan slutlig SRU-export.'
+    readinessIssues.push(issue('sru_period_unverified', 'blocker', message, 'ink2'))
+    warnings.push(message)
+  }
+  const senderError = senderProblem(settings?.company_name, settings?.postal_code, settings?.city)
+  if (senderError) {
+    warnings.push(senderError)
+    readinessIssues.push(issue('invalid_sru_sender', 'blocker', senderError, 'company_settings'))
+  }
   if (!sruCompanyId(settings?.org_number)) {
-    const message = 'Ett organisationsnummer krävs för deklarationsfilen.'
+    const message = 'Kontrollera organisationsnumret och dess kontrollsiffra före export.'
     warnings.push(message)
     readinessIssues.push(issue('invalid_company_id', 'blocker', message, 'company_settings'))
   }

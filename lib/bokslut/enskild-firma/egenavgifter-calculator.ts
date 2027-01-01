@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import type { EfDeclarationItem } from './types'
 
 /** Full egenavgifter rate (born 1959 or later, active business, 7 karensdagar). */
@@ -36,7 +37,8 @@ export interface EgenavgifterComputation {
   /** R43: schablonavdrag applied to net surplus. */
   schablonavdrag: number
   egenavgifterRate: number
-  /** Estimated egenavgifter for the year — for planning only; the exact
+  estimatedContributionBasis: number
+  /** Estimated egenavgifter before individual reductions for the year — for planning only; the exact
    *  amount is set by Skatteverket. */
   estimatedEgenavgifter: number
 }
@@ -49,7 +51,6 @@ export interface EgenavgifterComputation {
  */
 export function calculateEgenavgifter(input: EgenavgifterInput): EfDeclarationItem {
   const category = input.category ?? 'full'
-  const r1 = (x: number) => Math.round(x * 100) / 100
 
   const ratesByCategory = {
     full: { schablon: SCHABLONAVDRAG_FULL, avgifter: EGENAVGIFTER_FULL },
@@ -65,10 +66,16 @@ export function calculateEgenavgifter(input: EgenavgifterInput): EfDeclarationIt
     input.surplusBeforeEgenavgifter + priorSchablon - priorActual,
   )
   const schablonavdrag = Math.floor(netSurplus * rates.schablon)
-  const estimatedEgenavgifter = Math.round(netSurplus * rates.avgifter)
+  // SAL 3 kap. 10, 12, 14 §§ and 2 § SFS 1990:659. The estimate uses
+  // taxable net income after R43, excluding sickness benefit in R44.
+  // This is a single-business estimate before any personal reductions.
+  const estimatedContributionBasis = roundOre(netSurplus - schablonavdrag)
+  const estimatedEgenavgifter = estimatedContributionBasis < 1_000
+    ? 0
+    : Math.round(estimatedContributionBasis * Math.round(rates.avgifter * 10_000) / 10_000)
 
   const warnings: string[] = []
-  if (category === 'full' && netSurplus > 40_000) {
+  if (category === 'full' && estimatedContributionBasis > 40_000) {
     warnings.push(
       'Kontrollera om villkoren för nedsättning av egenavgifter är uppfyllda (7,5 %, högst 15 000 kr per år).',
     )
@@ -79,20 +86,21 @@ export function calculateEgenavgifter(input: EgenavgifterInput): EfDeclarationIt
 
   const computation: EgenavgifterComputation = {
     category,
-    surplusBeforeEgenavgifter: r1(input.surplusBeforeEgenavgifter),
-    priorYearSchablonavdrag: r1(priorSchablon),
-    priorYearActualCharged: r1(priorActual),
+    surplusBeforeEgenavgifter: roundOre(input.surplusBeforeEgenavgifter),
+    priorYearSchablonavdrag: roundOre(priorSchablon),
+    priorYearActualCharged: roundOre(priorActual),
     netSurplusForSchablon: netSurplus,
     schablonavdragRate: rates.schablon,
     schablonavdrag,
     egenavgifterRate: rates.avgifter,
+    estimatedContributionBasis,
     estimatedEgenavgifter,
   }
 
   return {
     kind: 'egenavgifter',
     label: 'Egenavgifter — schablonavdrag',
-    description: `Schablonavdrag ${(rates.schablon * 100).toFixed(0)} % av nettoöverskott. Faktiska avgifter beräknas av Skatteverket.`,
+    description: `Schablonavdrag ${(rates.schablon * 100).toFixed(0)} % av nettoöverskott. Prognosen gäller en verksamhet före eventuell nedsättning. Skatteverket beräknar de faktiska avgifterna.`,
     amount: schablonavdrag,
     ne_ruta: 'R43',
     computation: computation as unknown as Record<string, unknown>,

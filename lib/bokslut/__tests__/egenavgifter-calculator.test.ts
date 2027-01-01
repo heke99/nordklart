@@ -57,3 +57,26 @@ describe('calculateEgenavgifter', () => {
     expect(r.warnings.some((w) => /7,5/.test(w))).toBe(true)
   })
 })
+
+it.each([
+  ['full', 50_000, 150_000, 43_455],
+  ['pensioner', 20_000, 180_000, 18_378],
+  ['passive', 40_000, 160_000, 38_816],
+] as const)('estimates %s fees on net income after R43', (category, deduction, basis, estimate) => {
+  const result = calculateEgenavgifter({ surplusBeforeEgenavgifter: 200_000, category })
+  expect(result.amount).toBe(deduction)
+  expect(result.computation).toMatchObject({
+    estimatedContributionBasis: basis,
+    estimatedEgenavgifter: estimate,
+  })
+})
+
+it.each(['full', 'pensioner', 'passive'] as const)('does not estimate %s fees below the minimum', category => {
+  const result = calculateEgenavgifter({ surplusBeforeEgenavgifter: 1_000, category })
+  expect(result.computation.estimatedEgenavgifter).toBe(0)
+})
+
+it('tests the reduction threshold after the standard deduction', () => {
+  const result = calculateEgenavgifter({ surplusBeforeEgenavgifter: 50_000, category: 'full' })
+  expect(result.warnings.some(w => w.includes('7,5'))).toBe(false)
+})

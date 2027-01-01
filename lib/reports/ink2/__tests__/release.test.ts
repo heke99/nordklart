@@ -2,7 +2,7 @@ import { pensionBasis } from '../pension'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateINK2Declaration } from '../ink2-engine'
-import { generateSRUSubmission } from '../sru-generator'
+import { generateSRUSubmission, validateSRUSubmission } from '../sru-generator'
 
 const state = vi.hoisted(() => ({
   accounts: {} as Record<string, number>,
@@ -28,10 +28,15 @@ function report(start = '2026-01-01', end = '2026-12-31') {
       entity_type: 'aktiebolag',
       company_name: 'Prov AB',
       org_number: state.org,
+      postal_code: '111 22', city: 'Stockholm',
     },
     year_end_rulesets: { schablonintakt_rate: state.rate },
   }
   const client = {
+    async rpc(name: string) {
+      expect(name).toBe('compute_prior_opening_balances_snapshot')
+      return { data: [{ account_number: '2125', credit: state.previous, debit: 0 }], error: null }
+    },
     from(table: string) {
       let period = ''
       let previous = false
@@ -199,4 +204,19 @@ it.each([
   const declaration = await report(start,end)
   expect(declaration.ink2s['7654']).toBe(expected)
   expect(generateSRUSubmission(declaration).blanketterSru).toContain(`#UPPGIFT 7654 ${expected}`)
+})
+
+it('reconciles all three blocks against calculations from the ledger for 2026P4', async () => {
+  const declaration = await report()
+  const files = generateSRUSubmission(declaration)
+  expect(files.blanketterSru).toContain('#BLANKETT INK2-2026P4')
+  expect(files.blanketterSru).toContain('#UPPGIFT 7104 100000')
+  expect(validateSRUSubmission(files).errors).toEqual([])
+})
+
+it('requires a new SKV 269 review for periods after 2027P3', async () => {
+  const declaration = await report('2027-01-01', '2027-12-31')
+  expect(declaration.taxAnalysis?.issues).toContainEqual(expect.objectContaining({
+    code: 'sru_period_unverified', severity: 'blocker',
+  }))
 })

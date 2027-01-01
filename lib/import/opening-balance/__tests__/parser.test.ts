@@ -215,3 +215,36 @@ describe('parseOpeningBalanceFile', () => {
     expect(result.total_credit).toBe(40000)
   })
 })
+
+describe('opening amounts must be unambiguous', () => {
+  const csv = async (value: string) => {
+    const { parseOpeningBalanceFile } = await import('../parser')
+    const data = 'Konto;Kontonamn;Saldo\n1930;Bank;' + value + '\n2440;Skuld;−1 234,56'
+    return parseOpeningBalanceFile(new TextEncoder().encode(data).buffer, 'balans.csv')
+  }
+
+  it.each(['1 234,56', '1.234,56', '1234.56', '1\u00a0234,56'])('preserves %s without losing öre', async value => {
+    const result = await csv(value)
+    expect(result.total_debit).toBe(1234.56)
+    expect(result.total_credit).toBe(1234.56)
+    expect(result.is_balanced).toBe(true)
+  })
+
+  it.each(['1.234', '1 23,45', '1,234.56', '12e2', '0x10', '1234;56', '12.3456'])('rejects ambiguous %s', async value => {
+    await expect(csv(value)).rejects.toThrow('Rad 2')
+  })
+})
+
+it('rejects fractional öre and two-sided opening lines at the API boundary', async () => {
+  const { OpeningBalanceExecuteSchema } = await import('@/lib/api/schemas')
+  const valid = (debit: number, credit: number) => OpeningBalanceExecuteSchema.safeParse({
+    fiscal_period_id: '6300da93-3236-428e-8620-213824c11a99',
+    lines: [
+      { account_number: '1930', debit_amount: debit, credit_amount: credit },
+      { account_number: '2440', debit_amount: 0, credit_amount: 1.01 },
+    ],
+  }).success
+  expect(valid(1.01, 0)).toBe(true)
+  expect(valid(1.009, 0)).toBe(false)
+  expect(valid(2.01, 1)).toBe(false)
+})

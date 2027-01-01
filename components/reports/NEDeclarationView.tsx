@@ -1,21 +1,26 @@
 'use client'
 
+import { downloadSruArchive, reportEndpoint, type DeclarationSelection } from './sru-download'
+
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Download, AlertCircle } from 'lucide-react'
 import { AccountNumber } from '@/components/ui/account-number'
-import type { NEDeclaration } from '@/lib/reports/ne-bilaga/types'
-import { NE_RUTA_LABELS } from '@/lib/reports/ne-bilaga/types'
+import { SKV_NE_FIELDS } from '@/lib/reports/sru/skv-field-codes'
+import type { NEBalanceRutor, NEDeclaration } from '@/lib/reports/ne-bilaga/types'
+import { NE_RUTA_LABELS, NE_SRU_FIELD_CODES } from '@/lib/reports/ne-bilaga/types'
 import { formatCurrency } from '@/lib/utils'
 
-export function NEDeclarationView({ periodId }: { periodId: string }) {
-  return <PeriodDeclaration key={periodId} periodId={periodId} />
+export function NEDeclarationView(props: DeclarationSelection) {
+  return <PeriodDeclaration key={JSON.stringify([props.companyId, props.periodId])} {...props} />
 }
 
-function PeriodDeclaration({ periodId }: { periodId: string }) {
+function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
+  const endpoint = reportEndpoint('ne-bilaga', { periodId, companyId })
   const [data, setData] = useState<NEDeclaration | null>(null)
+  const [downloading, setDownloading] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,7 +29,7 @@ function PeriodDeclaration({ periodId }: { periodId: string }) {
     setData(null)
     setError(null)
     try {
-      const res = await fetch(`/api/reports/ne-bilaga?period_id=${encodeURIComponent(periodId)}`, { cache: 'no-store' })
+      const res = await fetch(endpoint, { cache: 'no-store' })
       const result = await res.json()
       if (!res.ok || result.error || result.data?.fiscalYear?.id !== periodId) {
         setError('Kunde inte hämta NE-bilaga')
@@ -38,10 +43,16 @@ function PeriodDeclaration({ periodId }: { periodId: string }) {
     }
   }
 
-  const canExport = data?.taxAnalysis?.status === 'ready_to_export' && data.taxAnalysis.blockerCount === 0
-  const downloadSRU = () => {
-    if (!canExport) return
-    window.open(`/api/reports/ne-bilaga?period_id=${encodeURIComponent(periodId)}&format=sru`, '_blank')
+  const downloadSRU = async () => {
+    setError(null)
+    setDownloading(true)
+    try {
+      await downloadSruArchive(endpoint, true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kunde inte ladda ner SRU-filer.')
+    } finally {
+      setDownloading(false)
+    }
   }
 
   // NE ruta labels (Skatteverket SKV 2161)
@@ -63,19 +74,21 @@ function PeriodDeclaration({ periodId }: { periodId: string }) {
             NE-bilagan används för att deklarera resultat från enskild näringsverksamhet.
             Uppgifterna hämtas från bokföringen för valt räkenskapsår.
           </p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={fetchDeclaration} disabled={loading}>
               {loading ? 'Laddar...' : 'Hämta NE-bilaga'}
             </Button>
             {data && (
-              <Button variant="outline" onClick={downloadSRU} disabled={!canExport}>
+              <Button variant="outline" onClick={downloadSRU} disabled={downloading}>
                 <Download className="h-4 w-4 mr-2" />
-                Ladda ner SRU-fil
+                {downloading ? 'Laddar ner…' : 'Ladda ner SRU-utkast'}
               </Button>
             )}
           </div>
-          {data && !canExport && (
-            <p className="mt-2 text-sm">Utkast i hela kronor. Kontorader visas med ören. Slutlig SRU-export är spärrad tills NE-underlaget inklusive R12–R48 är komplett och granskat.</p>
+          {data && (
+            <p className="mt-2 text-sm"><strong>Lämna inte in utkastet.</strong> Det visar bokföringen i hela kronor. Kontorader visas med ören.
+              Komplettera och granska R12–R48 i Skatteverkets e-tjänst eller ett deklarationsprogram.
+              NE är en bilaga till Inkomstdeklaration 1. Slutlig SRU-export är spärrad.</p>
           )}
         </CardContent>
       </Card>
@@ -124,6 +137,24 @@ function PeriodDeclaration({ periodId }: { periodId: string }) {
                 </p>
               )}
             </CardHeader>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle className="text-lg">Balansräkning B1–B16</CardTitle></CardHeader>
+            <CardContent>
+              <table className="w-full text-sm">
+                <tbody>
+                  {(Object.keys(data.balance) as (keyof NEBalanceRutor)[]).map(row => (
+                    <tr key={row} className="border-b">
+                      <th scope="row" className="py-2 text-left font-normal">
+                        {SKV_NE_FIELDS.find(field => field.code === NE_SRU_FIELD_CODES[row])?.label ?? row}
+                      </th>
+                      <td className="py-2 text-right">{formatCurrency(data.balance[row])}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
           </Card>
 
           {/* Revenue section */}

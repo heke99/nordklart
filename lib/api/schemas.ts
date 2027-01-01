@@ -1518,9 +1518,9 @@ export const OpeningBalanceExecuteSchema = z.object({
   fiscal_period_id: uuid,
   lines: z.array(z.object({
     account_number: accountNumber,
-    debit_amount: nonNegativeAmount,
-    credit_amount: nonNegativeAmount,
-  })).min(2, 'At least two lines are required for double-entry'),
+    debit_amount: nonNegativeAmount.refine(value => roundOre(value) === value, 'Debet ska anges i hela ören.'),
+    credit_amount: nonNegativeAmount.refine(value => roundOre(value) === value, 'Kredit ska anges i hela ören.'),
+  }).refine(line => !line.debit_amount || !line.credit_amount, 'Ange antingen debet eller kredit.')).min(2, 'At least two lines are required for double-entry'),
 })
 
 // ============================================================

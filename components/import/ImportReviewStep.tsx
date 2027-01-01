@@ -382,8 +382,8 @@ export default function ImportReviewStep({
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              De ingående balanserna i filen balanserar inte helt. En justeringspost kommer
-              att skapas automatiskt mot konto 2099 (Årets resultat).
+              Ingående balans stämmer inte. Kontrollera föregående bokslut och rätta filen
+              innan du importerar ingående balans. Ingen automatisk motbokning görs.
             </p>
           </CardContent>
         </Card>

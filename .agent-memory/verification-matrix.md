@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2027-01-01 — bokslut och digitala underlag
+
+235 riktade tester för deklaration och import, 55 första PostgreSQL-prov, 362 SIE- och periodprov samt tre nya Chromium-fall för deklarationsvyn godkända. K2/K3 provades med 15 scenarier och återöppning. Syntetiska data, inga myndighetsärenden eller Stripe-debiteringar. Se även CI för slutlig revision. Se docs/audits/system/bokslut-digital-2027.md.
+
 ## 2027-01-01 — efter PR 31
 
 Riktade kontroller med Vitest gav 39 godkända avskrivningstest och 143 godkända webhooktest. Chromium provade köp och regelverksval i 20 scenarier med testdata. tests/audit/stripe-tax.py verifierade historiska testbelopp för 15 priser och 20 fakturaförhandsvisningar. Det visar inte att Stripe levererat en ny händelse.

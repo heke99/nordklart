@@ -1,3 +1,4 @@
+import { certificateRole, invalidCertificateRole } from '@/lib/bokslut/arsredovisning/signing-roles'
 import { parentOrgNumber } from '@/lib/bokslut/arsredovisning/parent-disclosure'
 import { frameworkHistoryProblem } from '@/lib/bokslut/arsredovisning/framework-history'
 import { FrameworkAssessmentSchema, assessFramework } from '@/lib/bokslut/arsredovisning/framework-assessment'
@@ -55,7 +56,9 @@ const PostSchema = z.object({
   agm_accounts_adopted: z.boolean().nullable().optional(),
   agm_result_disposition_decision: sanitizedText(2000).nullable().optional(),
   certificate_signer_name: sanitizedText(200).nullable().optional(),
-  certificate_signer_role: sanitizedText(100).nullable().optional(),
+  certificate_signer_role: sanitizedText(100)
+    .refine(value => Boolean(certificateRole(value)), { message: invalidCertificateRole })
+    .nullable().optional(),
   certificate_signed_at: isoDate.nullable().optional(),
   // Disclosure fields per ÅRL 5:13-15 § + BFNAR koncernförhållanden. All
   // optional; null clears the override and the builder falls back to

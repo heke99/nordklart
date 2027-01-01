@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { NextResponse } from 'next/server'
 import { ensureInitialized } from '@/lib/init'
 import { validateBody } from '@/lib/api/validate'
@@ -85,11 +86,11 @@ export const POST = withRouteContext(
       let totalDebit = 0
       let totalCredit = 0
       for (const line of validLines) {
-        totalDebit = Math.round((totalDebit + line.debit_amount) * 100) / 100
-        totalCredit = Math.round((totalCredit + line.credit_amount) * 100) / 100
+        totalDebit = roundOre(totalDebit + line.debit_amount)
+        totalCredit = roundOre(totalCredit + line.credit_amount)
       }
 
-      const diff = Math.round((totalDebit - totalCredit) * 100) / 100
+      const diff = roundOre(totalDebit - totalCredit)
       if (Math.abs(diff) >= 0.01) {
         return errorResponseFromCode('OB_UNBALANCED', opLog, {
           requestId,

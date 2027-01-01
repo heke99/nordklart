@@ -1,3 +1,4 @@
+import { certificateRole, invalidCertificateRole, invalidSignerRoles, signerRoles } from './signing-roles'
 import { isCalendarDate, signatureDay } from './annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { assessFramework } from './framework-assessment'
@@ -283,6 +284,10 @@ export function runAnnualReportPreflight(
       ),
     )
   }
+  if (data.signatures.length && !signerRoles(data.signatures).valid) {
+    add(issue('SIGNER_ROLES_INVALID', 'blocking', 'annual_report', invalidSignerRoles,
+      [{ id: 'manage_signatures', label: 'Kontrollera roller' }]))
+  }
   const today = stockholmToday()
   for (const signature of data.signatures) {
     if (signature.status === 'signed' && signature.evidence === 'bankid' && signature.registry_verified === false) {
@@ -375,6 +380,11 @@ export function runAnnualReportPreflight(
         [{ id: 'complete_certificate', label: 'Komplettera fastställelseintyget' }],
       ),
     )
+  }
+
+  if (fb.certificate_signer_role?.trim() && !certificateRole(fb.certificate_signer_role)) {
+    add(issue('CERTIFICATE_SIGNER_ROLE_INVALID', 'blocking', 'annual_report', invalidCertificateRole,
+      [{ id: 'complete_certificate', label: 'Kontrollera intygets undertecknare' }]))
   }
 
   const latestOverview = data.forvaltningsberattelse.flerarsoversikt.at(-1)

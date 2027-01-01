@@ -197,7 +197,7 @@ async function runForWidth(s, ctx, width) {
       await onward.waitFor()
       await amount(0, 0).fill('123.45')
       compare(
-        'Spärr och erbjudande om avrundning vid differens på 45 öre',
+        'Spärr utan automatisk motbokning vid differens på 45 öre',
         [
           await onward.isDisabled(),
           await root
@@ -205,27 +205,9 @@ async function runForWidth(s, ctx, width) {
             .first()
             .isVisible(),
         ],
-        [true, true],
+        [true, false],
       )
-      const rounding = root.getByRole('button', { name: /Avrunda.*2099/ }).first()
-      await click(rounding)
-      const target = rows.last()
-      compare(
-        'Avrunda lägger en kreditrad på 2099 utan att bokföra',
-        [
-          await rows.count(),
-          (await target.locator('input').first().inputValue()) === '2099',
-          await money(amount(2, 1)),
-          await onward.isEnabled(),
-        ],
-        [3, true, 0.45, true],
-      )
-      await click(target.locator('button').last())
-      compare(
-        'Ta bort avrundningsraden återställer spärren',
-        [await rows.count(), await onward.isDisabled()],
-        [2, true],
-      )
+      compare('Differensen skapar ingen resultatpost', await rows.count(), 2)
       await amount(1, 1).fill('123.45')
       compare('Manuellt rättade ören tillåter nästa steg', await onward.isEnabled(), true)
       await click(button('Lägg till rad'))

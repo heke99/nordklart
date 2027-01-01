@@ -9,7 +9,7 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { recordTaxDeclarationExport, upsertTaxDeclarationProject } from '@/lib/tax-declaration/adjustments'
-import JSZip from 'jszip'
+import { sruArchive } from '@/lib/reports/sru/archive'
 
 /**
  * GET /api/reports/ink2
@@ -42,8 +42,9 @@ export const GET = withRouteContext(
 
       const declaration = await generateINK2Declaration(supabase, companyId!, periodId)
       const readiness = declaration.taxAnalysis
+      let projectId: string | null = null
       if (readiness) {
-        await upsertTaxDeclarationProject(
+        projectId = await upsertTaxDeclarationProject(
           supabase,
           companyId,
           periodId,
@@ -60,7 +61,7 @@ export const GET = withRouteContext(
         const draft = searchParams.get('allow_draft') === '1'
         const invalidInput = readiness?.issues.some(item =>
           item.code === 'invalid_company_id' || item.code === 'invalid_loss_amount')
-        if (invalidInput || (readiness?.blockerCount && !draft)) {
+        if (!readiness || invalidInput || (readiness?.blockerCount && !draft)) {
           return NextResponse.json({
             error: 'TAX_DECLARATION_NOT_READY',
             message: invalidInput ? 'Rätta organisationsnummer eller underskottsbelopp före export.' :
@@ -79,18 +80,17 @@ export const GET = withRouteContext(
           }, { status: 422 })
         }
 
-        // Skatteverket requires ISO 8859-1 (Latin-1)
-        const infoBytes = encodeISO88591(submission.infoSru)
-        const blanketterBytes = encodeISO88591(submission.blanketterSru)
-
-        const zip = new JSZip()
-        zip.file('INFO.SRU', infoBytes)
-        zip.file('BLANKETTER.SRU', blanketterBytes)
-
-        const zipArrayBuffer = await zip.generateAsync({ type: 'arraybuffer' })
+        const zipArrayBuffer = await sruArchive(submission)
         const filename = getZipFilename(declaration, draft)
-        await recordTaxDeclarationExport(supabase, companyId, periodId, 'INK2', user.id, {
-          format: 'sru_zip',
+        if (!projectId) {
+          return NextResponse.json({
+            error: 'TAX_DECLARATION_PROJECT_NOT_AVAILABLE',
+            message: 'Underlaget kunde inte sparas. Kontrollera skrivbehörigheten för företaget och försök igen.',
+          }, { status: 503 })
+        }
+        const exportId = await recordTaxDeclarationExport(supabase, companyId, periodId, 'INK2', user.id, {
+          format: draft ? 'sru_zip_draft' : 'sru_zip',
+          projectId,
           filename,
           readinessScore: readiness?.readinessScore ?? 0,
           blockerCount: readiness?.blockerCount ?? 0,
@@ -98,9 +98,16 @@ export const GET = withRouteContext(
           validation,
         })
 
+        if (!exportId) {
+          return NextResponse.json({
+            error: 'TAX_DECLARATION_EXPORT_NOT_SAVED',
+            message: 'Nedladdningen kunde inte registreras. Läs in underlaget och försök igen.',
+          }, { status: 503 })
+        }
         return new NextResponse(zipArrayBuffer, {
           status: 200,
           headers: {
+            'Cache-Control': 'private, no-store',
             'Content-Type': 'application/zip',
             'Content-Disposition': `attachment; filename="${filename}"`,
             'X-Request-Id': requestId,
@@ -108,7 +115,7 @@ export const GET = withRouteContext(
         })
       }
 
-      return NextResponse.json({ data: declaration })
+      return NextResponse.json({ data: declaration }, { headers: { 'Cache-Control': 'private, no-store' } })
     } catch (err) {
       opLog.error('ink2 declaration generation failed', err as Error)
       return errorResponseFromCode('TAX_DECL_GENERATION_FAILED', opLog, {
@@ -117,14 +124,5 @@ export const GET = withRouteContext(
       })
     }
   },
+  { allowRequestedCompany: true },
 )
-
-/** Encode a string as ISO 8859-1 bytes; characters outside Latin-1 become '?'. */
-function encodeISO88591(str: string): Uint8Array {
-  const bytes = new Uint8Array(str.length)
-  for (let i = 0; i < str.length; i++) {
-    const code = str.charCodeAt(i)
-    bytes[i] = code <= 0xFF ? code : 0x3F
-  }
-  return bytes
-}

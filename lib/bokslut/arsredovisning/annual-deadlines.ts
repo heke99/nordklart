@@ -1,3 +1,4 @@
+import { certificateRole, invalidCertificateRole, invalidSignerRoles, signerRoles } from './signing-roles'
 import type { ArsredovisningData } from './types'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { isSwedishHolidayISO } from '@/lib/tax/swedish-holidays'
@@ -121,14 +122,16 @@ export function annualPdfDates(data: ArsredovisningData, isDraft: boolean, today
     && signedDays.every(day => report <= day)
   const dateError = annualDateError(period_end, report, meeting, fb.agm_accounts_adopted === true,
     certificate, signedDays, today)
+  const roleProblem = !signerRoles(data.signatures).valid ? invalidSignerRoles
+    : !certificateRole(fb.certificate_signer_role) ? invalidCertificateRole : null
   const ready = Boolean(
-    !dateError && (reportValid || (!report && period_start < '2024-07-01'))
+    !roleProblem && !dateError && (reportValid || (!report && period_start < '2024-07-01'))
     && signedDays.length > 0 && signedDays.length === data.signatures.length
     && meeting && fb.agm_accounts_adopted === true && fb.agm_result_disposition_decision?.trim()
     && certificate && fb.certificate_signer_name?.trim() && fb.certificate_signer_role?.trim(),
   )
   const problem = 'Fastställelseintyget kan inte bekräftas. ' +
-    (dateError ?? 'Kontrollera årsredovisningens datum, underskrifterna, stämmobeslutet och intygsuppgifterna.')
+    (dateError ?? roleProblem ?? 'Kontrollera årsredovisningens datum, underskrifterna, stämmobeslutet och intygsuppgifterna.')
   if (!isDraft && !ready) throw new Error(problem)
   return {
     report: reportValid ? report : null,

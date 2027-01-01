@@ -434,7 +434,9 @@ describe('B7 independent NE limits and reconciliation', () => {
     expect(buildEfPreview(d,base).inputWarnings.join(' ')).toContain('Intäktsgränsen för R28')
     expect(buildEfPreview(d,{...input,depositType:'forest'}).scenario).toBeNull()
     expect(buildEfPreview(d,{...input,depositType:undefined}).scenario).toBeNull()
-    expect(buildEfPreview(d,{authorIncome:0,adjustmentsBeforeAllocation:0}).scenario).toBeNull()
+    for (const key of ['authorIncome', 'priorAuthorIncome', 'earlierAuthorIncome'] as const) {
+      expect(buildEfPreview(d, { [key]: 0, adjustmentsBeforeAllocation: 0 }).scenario).toBeNull()
+    }
     expect((await http('authorIncome=-1')).status).toBe(400)
     expect((await http('authorIncome=0&authorIncome=30000')).status).toBe(400)
   })

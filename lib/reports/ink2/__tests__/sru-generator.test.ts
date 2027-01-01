@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   generateSRUSubmission,
   validateBlanketterSru,
+  validateSRUSubmission,
   getZipFilename,
 } from '../sru-generator'
 import type { INK2Declaration } from '../types'
@@ -340,3 +341,51 @@ function extractBlock(content: string, blockPrefix: string): string {
   const match = content.match(regex)
   return match ? match[0] : ''
 }
+
+describe('SKV 269 transfer controls', () => {
+  it.each([
+    ['7104 302000', '7104 302001'],
+    ['7650 302000', '7650 302001'],
+    ['7650 302000', '7650 302000\r\n#UPPGIFT 7654 1000'],
+    ['7104 302000', '7104 302000\r\n#UPPGIFT 7104 302000'],
+    ['7215 50000', '7215 50000.00'],
+    ['7215 50000', '7215 1000000000000'],
+    ['7215 50000', '9999 50000'],
+    ['INK2R-2025P4', 'INK2R-2025P3'],
+    ['7012 20251231', '7012 20251232'],
+    ['7012 20251231', '7012 2025-12-31'],
+    ['7011 20250101', '7011 20250201'],
+    ['165566778899', '165566778898'],
+    ['\r\n', '\n'],
+  ])('refuses to upload inconsistent or invalid %s as %s', (before, after) => {
+    const { blanketterSru } = generateSRUSubmission(makeDeclaration())
+    expect(blanketterSru).toContain(before)
+    expect(validateBlanketterSru(blanketterSru.replace(before, after)).isValid).toBe(false)
+  })
+
+  it('distinguishes the 2026P4 change on the main form and supports a restricted loss', () => {
+    const d = makeDeclaration()
+    d.ink2['7114'] = d.ink2s['7672'] = d.ink2s['7763'] = 250
+    const old = generateSRUSubmission(d).blanketterSru
+    expect(validateBlanketterSru(old).errors).toEqual([])
+    const next = old.replaceAll(/2025(?=P4|0101|1231)/g, '2026')
+    const add = (file: string, code: string) => file.replace('#BLANKETTSLUT', '#UPPGIFT ' + code + ' 10\r\n#BLANKETTSLUT')
+    expect(validateBlanketterSru(add(old, '1581')).isValid).toBe(false)
+    expect(validateBlanketterSru(add(next, '1581')).errors).toEqual([])
+    expect(validateBlanketterSru(add(next, '1582')).isValid).toBe(false)
+  })
+
+  it('requires real sender details and a valid organisation check digit', () => {
+    const d = makeDeclaration()
+    expect(validateSRUSubmission(generateSRUSubmission(d)).errors).toEqual([])
+    for (const fields of [{ postalCode: null }, { postalCode: '00000' }, { city: null }, { city: 'Okänd' }, { companyName: 'Test 🏦' }]) {
+      const companyInfo = { ...d.companyInfo, ...fields }
+      expect(validateSRUSubmission(generateSRUSubmission({ ...d, companyInfo })).isValid).toBe(false)
+    }
+    const files = generateSRUSubmission(d)
+    files.infoSru = files.infoSru.replace('165566778899', '165560168068')
+    expect(validateSRUSubmission(files).isValid).toBe(false)
+    d.companyInfo.orgNumber = '556677-8898'
+    expect(() => generateSRUSubmission(d)).toThrow('organisationsnummer')
+  })
+})

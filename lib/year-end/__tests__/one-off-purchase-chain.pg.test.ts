@@ -20,7 +20,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
-import { getPool, getClient } from '@/tests/pg/setup'
+import { getPool, getClient, withUserContext } from '@/tests/pg/setup'
 import {
   seedCompany,
   insertAuthUser,
@@ -388,5 +388,38 @@ describe('one-off year-end purchase — the resolver is not reachable by tenants
         [seeded.userId, seeded.companyId, seeded.fiscalPeriodId],
       ),
     ).rejects.toThrow()
+  })
+})
+
+
+it('lets the one-off buyer save the declaration review and export event for the purchased year', async () => {
+  const { companyId, fiscalPeriodId, userId } = await seedCompany()
+  await insertPurchase(companyId, fiscalPeriodId)
+  const access = await capability(userId, companyId, fiscalPeriodId, true)
+  expect(access).toMatchObject({ allowed: true, one_time_access: true, feature_access: false })
+  await withUserContext(userId, async client => {
+    const project = await client.query(
+      `insert into public.tax_declaration_projects
+        (company_id, fiscal_period_id, declaration_type, generated_by, status, warnings)
+       values ($1, $2, 'INK2', $3, 'needs_review', '[{"code":"review"}]'::jsonb)
+       on conflict (company_id, fiscal_period_id, declaration_type) do update set warnings = excluded.warnings
+       returning id`,
+      [companyId, fiscalPeriodId, userId],
+    )
+    const projectId = project.rows[0].id
+    const event = await client.query(
+      `insert into public.tax_declaration_exports
+        (company_id, fiscal_period_id, tax_declaration_project_id, declaration_type, format, filename, exported_by)
+       values ($1, $2, $3, 'INK2', 'sru_zip', 'test.zip', $4) returning id`,
+      [companyId, fiscalPeriodId, projectId, userId],
+    )
+    expect(event.rowCount).toBe(1)
+    const result = await client.query(
+      `update public.tax_declaration_projects set status = 'exported'
+       where id = $1 and company_id = $2 and fiscal_period_id = $3 and declaration_type = 'INK2'
+       and status in ('ready_to_export','needs_review') returning warnings`,
+      [projectId, companyId, fiscalPeriodId],
+    )
+    expect(result.rows).toEqual([{ warnings: [{ code: 'review' }] }])
   })
 })

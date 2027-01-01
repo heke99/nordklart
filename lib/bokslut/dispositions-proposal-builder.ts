@@ -11,7 +11,19 @@ import {
   proposeAteforing,
 } from './reserves/periodiseringsfond-service'
 import type { DispositionsProposal, ProposedDisposition } from './types'
+import { sumOre } from '@/lib/money'
 import type { ProjectedLedger } from '@/lib/core/bookkeeping/projected-ledger'
+
+// The projected balance includes posted tax, e.g. when importing a SIE
+// after a provisional closing. Undo that expense for the reserve and tax
+// bases, then book only the remaining tax. Never mutate the original entry.
+export function projectedTaxInput(projected: ProjectedLedger) {
+  const taxAlreadyBooked = projected.debitMovementInRange('8910', '8910')
+  return {
+    resultBeforeTax: sumOre([projected.resultBeforeTax(), taxAlreadyBooked]),
+    taxAlreadyBooked,
+  }
+}
 
 export function automaticTaxAdjustments(projected: ProjectedLedger, schablonintaktPeriodiseringsfond: number) {
   return {
@@ -77,7 +89,7 @@ export async function buildDispositionsProposal(
       excludeGroups: ['disposition'],
     }),
   ])
-  const resultBeforeTax = projected.resultBeforeTax()
+  const { resultBeforeTax } = projectedTaxInput(projected)
 
   const proposals: ProposedDisposition[] = []
 
@@ -105,7 +117,7 @@ export async function buildDispositionsProposal(
   }
 
   const adjustments = automaticTaxAdjustments(projected, ateforing.schablonintaktAmount)
-  const taxableBeforeAvsattning = taxBasis(projected.resultBeforeTax(), adjustments).taxableResult
+  const taxableBeforeAvsattning = taxBasis(projectedTaxInput(projected).resultBeforeTax, adjustments).taxableResult
   const avsattning = proposeAvsattning({
     skattemassigtResultatBeforeAvsattning: taxableBeforeAvsattning,
     fiscalYear,
@@ -117,7 +129,7 @@ export async function buildDispositionsProposal(
   }
 
   const bolagsskatt = await calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
-    resultBeforeTax: projected.resultBeforeTax(),
+    ...projectedTaxInput(projected),
     taxRate: ruleset.corporate_tax_rate,
     manualAdjustments: adjustments,
   })

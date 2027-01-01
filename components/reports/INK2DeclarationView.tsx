@@ -1,5 +1,7 @@
 'use client'
 
+import { downloadSruArchive, reportEndpoint, type DeclarationSelection } from './sru-download'
+
 import { PensionReview } from './PensionReview'
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,19 +10,22 @@ import { Badge } from '@/components/ui/badge'
 import { Download, AlertCircle, Info } from 'lucide-react'
 import { AccountNumber } from '@/components/ui/account-number'
 import { formatCurrency } from '@/lib/utils'
+import { SKV_INK2_FIELDS, SKV_INK2S_FIELDS } from '@/lib/reports/sru/skv-field-codes'
 import type { INK2Declaration, INK2RSRUCode } from '@/lib/reports/ink2/types'
 import {
   INK2R_RUTA_LABELS,
+  INK2S_NUMERIC_CODES,
   INK2R_ASSET_CODES,
   INK2R_EQUITY_LIABILITY_CODES,
   INK2R_INCOME_CODES,
 } from '@/lib/reports/ink2/types'
 
-export function INK2DeclarationView({ periodId }: { periodId: string }) {
-  return <PeriodDeclaration key={periodId} periodId={periodId} />
+export function INK2DeclarationView(props: DeclarationSelection) {
+  return <PeriodDeclaration key={JSON.stringify([props.companyId, props.periodId])} {...props} />
 }
 
-function PeriodDeclaration({periodId}: {periodId: string}) {
+function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
+  const endpoint = reportEndpoint('ink2', { periodId, companyId })
   const [data, setData] = useState<INK2Declaration | null>(null)
   const [loading, setLoading] = useState(false)
   const [downloading, setDownloading] = useState(false)
@@ -31,7 +36,7 @@ function PeriodDeclaration({periodId}: {periodId: string}) {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch(`/api/reports/ink2?period_id=${periodId}`)
+      const res = await fetch(endpoint, { cache: 'no-store' })
       const result = await res.json()
       if (!res.ok || result.error || result.data?.fiscalYear?.id !== periodId) {
         setError(typeof result.error === 'string' ? result.error : result.error?.message ?? 'Deklarationen för valt år kunde inte läsas.')
@@ -46,20 +51,12 @@ function PeriodDeclaration({periodId}: {periodId: string}) {
   }
 
   const downloadSRU = async () => {
+    setError(null)
     setDownloading(true)
     try {
-      const res = await fetch(`/api/reports/ink2?period_id=${periodId}&format=sru`)
-      if (!res.ok) throw new Error('Download failed')
-      const blob = await res.blob()
-      const filename = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] || 'INK2_SRU.zip'
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      setError('Kunde inte ladda ner SRU-filer')
+      await downloadSruArchive(endpoint, false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kunde inte ladda ner SRU-filer.')
     } finally {
       setDownloading(false)
     }
@@ -77,30 +74,24 @@ function PeriodDeclaration({periodId}: {periodId: string}) {
             <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
             <div className="text-sm text-primary space-y-1">
               <p>
-                INK2 visar det bokföringsmässiga resultatet baserat på din bokföring.
-                Skattemässiga justeringar (ej avdragsgilla kostnader, periodiseringsfonder m.m.)
-                hanteras av din revisor/redovisningskonsult.
+                Granska INK2, räkenskapsschemat INK2R och justeringarna i INK2S.
+                Kontrollera skattemässiga avdrag och eventuella ytterligare bilagor innan du lämnar uppgifterna.
               </p>
-              <p>
-                SRU-filen laddas ner som en ZIP med INFO.SRU och BLANKETTER.SRU.
-                Ladda upp båda filerna till{' '}
-                <a
-                  href="https://www1.skatteverket.se/fv/fv_web/start.do"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline"
-                >
-                  Skatteverkets filöverföringstjänst
-                </a>.
-              </p>
+              <ol className="list-decimal space-y-1 pl-5">
+                <li>Packa upp ZIP-filen och behåll filnamnen INFO.SRU och BLANKETTER.SRU.</li>
+                <li>Överför båda filerna tillsammans i <a href="https://www.skatteverket.se/filoverforing" target="_blank" rel="noopener noreferrer" className="underline">Skatteverkets Filöverföring</a> när tjänsten öppnat för perioden.</li>
+                <li>Läs hela mottagningskvittensen och åtgärda eventuella avvisningar.</li>
+                <li>En behörig person ska granska och skriva under deklarationen på Mina sidor. Spara kvittensen.</li>
+              </ol>
+              <p>Nordklart skickar inte in deklarationen. Årsredovisningen lämnas separat till Bolagsverket.</p>
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={fetchDeclaration} disabled={loading}>
               {loading ? 'Laddar...' : 'Hämta INK2'}
             </Button>
             {data && (
-              <Button variant="outline" onClick={downloadSRU} disabled={downloading || Boolean(data.taxAnalysis?.blockerCount)}>
+              <Button variant="outline" onClick={downloadSRU} disabled={downloading || data.taxAnalysis?.blockerCount !== 0}>
                 <Download className="h-4 w-4 mr-2" />
                 {downloading ? 'Laddar ner...' : 'Ladda ner SRU-filer'}
               </Button>
@@ -251,53 +242,38 @@ function PeriodDeclaration({periodId}: {periodId: string}) {
             </CardContent>
           </Card>
 
-          <PensionReview key={data.fiscalYear.id} report={data} refresh={fetchDeclaration} />
+          <PensionReview key={data.fiscalYear.id} companyId={companyId} report={data} refresh={fetchDeclaration} />
           {/* INK2S summary */}
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">INK2S — Skattemässiga justeringar</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex items-start gap-2 mb-4 p-3 bg-primary/10 rounded-md">
-                <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-                <p className="text-sm text-primary">
-                  Grundläggande justeringar beräknas automatiskt. Manuella justeringar
-                  (periodiseringsfonder, koncernbidrag m.m.) hanteras av din redovisningskonsult.
-                </p>
-              </div>
+              <p className="mb-4 text-sm">
+                Här visas beräknade belopp och registrerade justeringar. Kontrollera även poster som kräver
+                eget underlag, till exempel koncernbidrag, spärrade underskott och skattereduktion för gåvor.
+                Ytterligare bilagor kan behövas.
+              </p>
               <table className="w-full text-sm">
                 <tbody>
-                  <tr className="border-b">
-                    <td className="py-2">
-                      <span className="font-mono text-xs bg-muted px-1 rounded mr-2">4.1</span>
-                      Årets resultat (vinst)
-                    </td>
-                    <td className="py-2 text-right">{formatCurrency(data.ink2s['7650'])}</td>
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2">
-                      <span className="font-mono text-xs bg-muted px-1 rounded mr-2">4.2</span>
-                      Årets resultat (förlust)
-                    </td>
-                    <td className="py-2 text-right">{formatCurrency(data.ink2s['7750'])}</td>
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2">
-                      <span className="font-mono text-xs bg-muted px-1 rounded mr-2">4.3a</span>
-                      Skatt på årets resultat (ej avdragsgill)
-                    </td>
-                    <td className="py-2 text-right">{formatCurrency(data.ink2s['7651'])}</td>
-                  </tr>
+                  {SKV_INK2S_FIELDS.map(field => {
+                    const code = INK2S_NUMERIC_CODES.find(value => value === field.code)
+                    if (!code || (!data.ink2s[code] && !['7650', '7750', '7651'].includes(code))) return null
+                    return (
+                      <tr key={code} className="border-b">
+                        <th scope="row" className="py-2 text-left font-normal">{field.label}</th>
+                        <td className="py-2 text-right">{formatCurrency(data.ink2s[code])}</td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t-2 font-semibold">
-                    <td className="py-2">
-                      {data.ink2s['7670'] > 0 ? 'Överskott (punkt 1.1)' : 'Underskott (punkt 1.2)'}
-                    </td>
-                    <td className={`py-2 text-right ${data.ink2s['7670'] > 0 ? 'text-success' : 'text-destructive'}`}>
-                      {formatCurrency(data.ink2s['7670'] > 0 ? data.ink2s['7670'] : data.ink2s['7770'])}
-                    </td>
-                  </tr>
+                  {(['7104', '7114', '7132', '7133'] as const).map(code => (
+                    <tr key={code} className="border-t font-semibold">
+                      <th scope="row" className="py-2 text-left">INK2 {SKV_INK2_FIELDS.find(field => field.code === code)?.label}</th>
+                      <td className="py-2 text-right">{formatCurrency(data.ink2[code] ?? 0)}</td>
+                    </tr>
+                  ))}
                 </tfoot>
               </table>
             </CardContent>

@@ -10,6 +10,8 @@
  * Reference: https://sie.se/format/
  */
 
+import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
+import { roundOre } from '@/lib/money'
 import type {
   SIEType,
   SIEEncoding,
@@ -78,16 +80,9 @@ const WIN1252_SWEDISH_BYTES = new Set([
 ])
 
 /**
- * Detect the encoding of a SIE file by looking for Swedish characters.
- *
- * Strategy:
- * 1. UTF-8 BOM → utf8
- * 2. `#FORMAT PC8` in raw bytes → cp437 (SIE standard header for CP437)
- * 3. Range-based discrimination: CP437 Swedish chars live in 0x80-0x9F,
- *    Windows-1252 Swedish chars live in 0xC0-0xFF. These ranges don't overlap,
- *    so presence in one range rules out the other.
- * 4. UTF-8 multi-byte sequences (0xC3 + continuation) are detected with proper
- *    skipping of continuation bytes to avoid false CP437 counts.
+ * PC8 declarations are unreliable. Prefer valid UTF-8 before comparing
+ * legacy byte ranges. Continuation bytes in punctuation and non-Swedish
+ * names otherwise look like CP437 letters. Bound temporary allocations.
  *
  * Scans the entire buffer (not a sample): SIE files are capped at 50 MB and
  * Swedish characters often only appear deep in voucher descriptions, well past
@@ -101,29 +96,23 @@ export function detectEncoding(buffer: ArrayBuffer): SIEEncoding {
     return 'utf8'
   }
 
-  // NOTE: #FORMAT PC8 is NOT used for encoding detection.
-  // Almost all SIE files declare #FORMAT PC8 regardless of actual encoding
-  // (Fortnox, Bokio, Dooer etc. export UTF-8 with #FORMAT PC8).
-  // Instead, we detect encoding from actual byte patterns.
+  try {
+    const decoder = new TextDecoder('utf-8', { fatal: true })
+    const chunk = 65536
+    for (let i = 0; i < bytes.length; i += chunk) {
+      decoder.decode(bytes.subarray(i, i + chunk), { stream: true })
+    }
+    decoder.decode()
+    return 'utf8'
+  } catch {
+    // Invalid UTF-8. Compare CP437 and Windows-1252 below.
+  }
 
   let cp437Count = 0   // Swedish chars in 0x80-0x9F (CP437 range)
-  let utf8Count = 0     // Valid UTF-8 multi-byte Swedish sequences
   let win1252Count = 0  // Swedish chars in 0xC0-0xFF (Win-1252 range)
 
   for (let i = 0; i < bytes.length; i++) {
     const byte = bytes[i]
-
-    // Check for UTF-8 multi-byte sequences for Swedish chars FIRST
-    // to avoid false CP437/Win-1252 counts from continuation bytes.
-    // Ä = C3 84, Å = C3 85, Ö = C3 96, ä = C3 A4, å = C3 A5, ö = C3 B6, é = C3 A9
-    if (byte === 0xc3 && i + 1 < bytes.length) {
-      const nextByte = bytes[i + 1]
-      if ([0x84, 0x85, 0x96, 0xa4, 0xa5, 0xb6, 0xa9].includes(nextByte)) {
-        utf8Count++
-        i++ // Skip continuation byte to avoid false CP437 count (e.g. 0x84 = ä in CP437)
-        continue
-      }
-    }
 
     // Check for CP437 Swedish characters (0x80-0x9F range)
     if (CP437_MAP[byte]) {
@@ -136,12 +125,10 @@ export function detectEncoding(buffer: ArrayBuffer): SIEEncoding {
     }
   }
 
-  if (utf8Count > cp437Count && utf8Count > win1252Count) return 'utf8'
   if (cp437Count > win1252Count) return 'cp437'
   if (win1252Count > 0) return 'windows1252'
 
-  // Pure ASCII (no high bytes) — UTF-8 is a superset of ASCII
-  return 'utf8'
+  return 'windows1252'
 }
 
 /**
@@ -203,7 +190,7 @@ function decodeBufferRaw(buffer: ArrayBuffer, encoding: SIEEncoding): string {
  * Used for voucher dates where Date arithmetic is needed.
  */
 function parseSIEDate(dateStr: string): Date | null {
-  if (!dateStr || dateStr.length !== 8) {
+  if (!dateStr || !/^\d{8}$/.test(dateStr)) {
     return null
   }
 
@@ -231,7 +218,7 @@ function parseSIEDate(dateStr: string): Date | null {
  * during JSON serialization (Date objects shift when crossing UTC boundaries).
  */
 function parseSIEDateString(dateStr: string): string | null {
-  if (!dateStr || dateStr.length !== 8) {
+  if (!dateStr || !/^\d{8}$/.test(dateStr)) {
     return null
   }
 
@@ -279,6 +266,25 @@ function parseNumberField(field: string): number {
   // Strip quotes and use dot as decimal separator
   const cleaned = parseStringField(field)
   return parseFloat(cleaned.replace(',', '.')) || 0
+}
+
+// The ledger stores öre. Never parse a numeric prefix, coerce a missing
+// amount to zero or silently round a source value with fractional öre.
+function parseMoney(field: string, tag: string) {
+  const value = parseStringField(field).trim().replace(',', '.')
+  if (!value) throw new Error('Belopp saknas i #' + tag)
+  if (!/^[+-]?(?:\d+(?:\.\d{0,2}0*)?|\.\d{1,2}0*)$/.test(value)) {
+    throw new Error('Ogiltigt belopp i #' + tag)
+  }
+  const amount = Number(value)
+  if (!Number.isSafeInteger(Math.round(amount * 100))) throw new Error('För stort belopp i #' + tag)
+  return amount
+}
+
+function yearField(field: string) {
+  const text = parseStringField(field)
+  if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(Number(text))) throw new Error('Ogiltigt årsindex')
+  return Number(text)
 }
 
 /**
@@ -389,7 +395,7 @@ function addIssue(
  * Parse a SIE file content string
  */
 export function parseSIEFile(content: string): ParsedSIEFile {
-  const lines = content.split(/\r?\n/)
+  const lines = content.split(/\r\n?|\n/)
   const issues: ParseIssue[] = []
 
   // Initialize header with defaults
@@ -420,6 +426,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
 
   // Track current voucher being parsed (inside #VER { ... })
   let currentVoucher: SIEVoucher | null = null
+  let voucherLine = 0
 
   for (let i = 0; i < lines.length; i++) {
     const lineNum = i + 1
@@ -491,9 +498,14 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           }
           break
 
-        case 'ORGNR':
-          header.orgNumber = parseStringField(fields[1])
+        case 'ORGNR': {
+          const orgNumber = parseStringField(fields[1])
+          if (header.orgNumber && header.orgNumber.replace(/[\s-]/g, '') !== orgNumber.replace(/[\s-]/g, '')) {
+            throw new Error('Motstridiga organisationsnummer i #ORGNR')
+          }
+          header.orgNumber = orgNumber
           break
+        }
 
         case 'FNAMN':
           header.companyName = parseStringField(fields[1])
@@ -507,7 +519,10 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           break
 
         case 'VALUTA':
-          header.currency = parseStringField(fields[1]) || 'SEK'
+          header.currency = parseStringField(fields[1]).toUpperCase() || 'SEK'
+          if (header.currency !== 'SEK') {
+            throw new Error('Bokföringen måste vara i SEK. Importen räknar inte om utländsk redovisningsvaluta.')
+          }
           break
 
         case 'KPTYP':
@@ -516,9 +531,9 @@ export function parseSIEFile(content: string): ParsedSIEFile {
 
         case 'RAR': {
           // #RAR yearIndex start end
-          const yearIndex = parseInt(fields[1], 10)
-          const start = parseSIEDateString(fields[2])
-          const end = parseSIEDateString(fields[3])
+          const yearIndex = yearField(fields[1])
+          const start = parseSIEDateString(parseStringField(fields[2]))
+          const end = parseSIEDateString(parseStringField(fields[3]))
 
           if (start && end) {
             header.fiscalYears.push({ yearIndex, start, end })
@@ -530,7 +545,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
 
         case 'KONTO': {
           // #KONTO number "name"
-          const number = fields[1]
+          const number = parseStringField(fields[1])
           const name = parseStringField(fields[2])
 
           if (number && name) {
@@ -543,7 +558,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
 
         case 'SRU': {
           // #SRU accountNumber sruCode
-          const accountNum = fields[1]
+          const accountNum = parseStringField(fields[1])
           const sruCode = fields[2]
           const account = accounts.find((a) => a.number === accountNum)
           if (account) {
@@ -556,7 +571,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           // #KTYP accountNumber type
           // Bollbok 2025 writes the type unquoted (T), Bollbok 2026 writes it
           // quoted ("T"). parseStringField strips the quotes in both cases.
-          const accountNum = fields[1]
+          const accountNum = parseStringField(fields[1])
           const accountType = parseStringField(fields[2])
           const account = accounts.find((a) => a.number === accountNum)
           if (account) {
@@ -598,75 +613,34 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           break
         }
 
-        case 'IB': {
-          // #IB yearIndex accountNumber amount [quantity]
-          const yearIndex = parseInt(fields[1], 10)
-          const account = fields[2]
-          const amountStr = fields[3]
-
-          if (!amountStr || amountStr.trim() === '') {
-            addIssue(issues, 'warning', lineNum, 'Belopp saknas i #IB — raden hoppas över', tag)
-            break
-          }
-
-          const amount = parseNumberField(amountStr)
-          const quantity = fields[4] ? parseNumberField(fields[4]) : undefined
-
-          if (account) {
-            openingBalances.push({ yearIndex, account, amount, quantity })
-          }
-          break
-        }
-
-        case 'UB': {
-          // #UB yearIndex accountNumber amount [quantity]
-          const yearIndex = parseInt(fields[1], 10)
-          const account = fields[2]
-          const amountStr = fields[3]
-
-          if (!amountStr || amountStr.trim() === '') {
-            addIssue(issues, 'warning', lineNum, 'Belopp saknas i #UB — raden hoppas över', tag)
-            break
-          }
-
-          const amount = parseNumberField(amountStr)
-          const quantity = fields[4] ? parseNumberField(fields[4]) : undefined
-
-          if (account) {
-            closingBalances.push({ yearIndex, account, amount, quantity })
-          }
-          break
-        }
-
+        case 'IB':
+        case 'UB':
         case 'RES': {
-          // #RES yearIndex accountNumber amount [quantity]
-          const yearIndex = parseInt(fields[1], 10)
-          const account = fields[2]
-          const amountStr = fields[3]
-
-          if (!amountStr || amountStr.trim() === '') {
-            addIssue(issues, 'warning', lineNum, 'Belopp saknas i #RES — raden hoppas över', tag)
-            break
-          }
-
-          const amount = parseNumberField(amountStr)
+          const amount = parseMoney(fields[3], tag)
+          const yearIndex = yearField(fields[1])
+          const account = parseStringField(fields[2])
+          if (!account.trim()) throw new Error('Kontonummer saknas')
           const quantity = fields[4] ? parseNumberField(fields[4]) : undefined
-
-          if (account) {
-            resultBalances.push({ yearIndex, account, amount, quantity })
-          }
+          const balances = tag === 'IB' ? openingBalances : tag === 'UB' ? closingBalances : resultBalances
+          balances.push({ yearIndex, account, amount, quantity })
           break
         }
 
         case 'VER': {
+          if (currentVoucher) {
+            addIssue(issues, 'error', voucherLine, 'Verifikationen saknar avslutande klammer före nästa #VER.', tag)
+            currentVoucher = null
+          }
+          voucherLine = lineNum
           // #VER series number date "description" [regdate] [signature]
           // Some programs quote all fields, so strip quotes from number/date too
           const series = parseStringField(fields[1])
-          const number = parseInt(parseStringField(fields[2]), 10)
+          const rawNumber = parseStringField(fields[2])
+          const number = /^\d+$/.test(rawNumber) ? Number(rawNumber) : NaN
           const date = parseSIEDate(parseStringField(fields[3]))
           const description = parseStringField(fields[4])
 
-          if (!isNaN(number) && date) {
+          if (Number.isSafeInteger(number) && date) {
             currentVoucher = {
               series,
               number,
@@ -723,13 +697,8 @@ export function parseSIEFile(content: string): ParsedSIEFile {
             fieldIndex++
           }
 
-          const transAmountStr = fields[fieldIndex]
-          if (!transAmountStr || transAmountStr.trim() === '') {
-            addIssue(issues, 'warning', lineNum, `Belopp saknas i #${tag} — raden hoppas över`, tag)
-            break
-          }
-
-          const amount = parseNumberField(fields[fieldIndex++])
+          const amount = parseMoney(fields[fieldIndex++], tag)
+          if (!account.trim()) throw new Error('Kontonummer saknas')
 
           const transLine: SIETransactionLine = {
             account,
@@ -770,6 +739,10 @@ export function parseSIEFile(content: string): ParsedSIEFile {
         tag
       )
     }
+  }
+
+  if (currentVoucher) {
+    addIssue(issues, 'error', voucherLine, 'Verifikationen saknar avslutande klammer i slutet av filen.', 'VER')
   }
 
   // Collect accounts referenced in balances and vouchers but missing from #KONTO
@@ -975,6 +948,15 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
     errors.push('Inget räkenskapsår definierat (#RAR). Filen saknar information om vilken period bokföringen gäller — kontrollera att exporten inkluderar räkenskapsårsdata.')
   }
 
+  const currentYears = parsed.header.fiscalYears.filter(year => year.yearIndex === 0)
+  if (currentYears.length !== 1) {
+    errors.push('Filen ska ange exakt ett aktuellt räkenskapsår (#RAR 0).')
+  } else {
+    const problem = fiscalPeriodProblem(currentYears[0].start, currentYears[0].end)
+    if (problem === 'dates') errors.push('Kontrollera start- och slutdatum i #RAR 0.')
+    if (problem === 'length') errors.push('Räkenskapsåret i #RAR 0 får omfatta högst 18 månader.')
+  }
+
   // Check for accounts
   if (parsed.accounts.length === 0) {
     warnings.push('Inga konton hittades (#KONTO). Om filen bara innehåller saldon (SIE1) är detta normalt.')
@@ -997,7 +979,7 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
     const total = voucher.lines.reduce((sum, l) => sum + l.amount, 0)
     if (Math.abs(total) > 0.01) {
       unbalancedVouchers.push(
-        `${voucher.series}${voucher.number} (${voucher.date.toISOString().split('T')[0]}, diff: ${total.toFixed(2)} kr)`
+        `${voucher.series}${voucher.number} (${formatLocalDate(voucher.date)}, diff: ${total.toFixed(2)} kr)`
       )
     }
   }
@@ -1039,7 +1021,7 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
 
   // Check opening balance is balanced (for balance sheet accounts).
   // Uses the effective set so files without #IB 0 — where IB is derived from
-  // #UB -1 (issue #675) — still get the 2099-adjustment heads-up.
+  // #UB -1 (issue #675) — still get a warning before import.
   const effectiveIB = getEffectiveOpeningBalances(parsed)
 
   if (effectiveIB.derivedFromPriorYearUB) {
@@ -1050,8 +1032,8 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
 
   const ibTotal = effectiveIB.balances.reduce((sum, b) => sum + b.amount, 0)
 
-  if (Math.abs(ibTotal) > 0.01) {
-    warnings.push(`Ingående balanser balanserar inte (differens: ${ibTotal.toFixed(2)} kr). En automatisk justeringspost mot konto 2099 skapas vid import.`)
+  if (roundOre(ibTotal) !== 0) {
+    warnings.push(`Ingående balanser balanserar inte (differens: ${ibTotal.toFixed(2)} kr). Kontrollera föregående bokslut och rätta underlaget före import av ingående balans.`)
   }
 
   // Add parse issues as errors/warnings

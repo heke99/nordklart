@@ -756,3 +756,40 @@ it.each(['documented', 'missing', 'transfer'] as const)('Å3/Å4 checks a first-
     expect.soft(() => generateK2IxbrlDocument(ix)).toThrow(/ej klassificerad/i)
   }
 })
+
+it.each(['Revisor', 'Ekonomichef', 'Tidigare VD'])('rejects a certificate signed as %s in all final outputs', async (role) => {
+  const report = { ...data, forvaltningsberattelse: { ...data.forvaltningsberattelse, certificate_signer_role: role } }
+  const ix = await input()
+  ix.faststallelseintyg.signerRole = role
+  expect(runAnnualReportPreflight(report, state).issues).toContainEqual(expect.objectContaining({
+    code: 'CERTIFICATE_SIGNER_ROLE_INVALID', severity: 'blocking',
+  }))
+  expect(() => ArsredovisningPDF({ data: report, isDraft: false })).toThrow(/styrelseledamot/i)
+  expect(runPreflightChecks(ix, todayIso).errors.map(e => e.code)).toContain('ACC-CERT-ROLE')
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/styrelseledamot/i)
+})
+
+it('requires a board member even if the CEO has signed the report', async () => {
+  const report = { ...data, signatures: [{ ...data.signatures[0], role: 'VD' }] }
+  const ix = await input()
+  ix.underskrifter.signers = [{ ...ix.underskrifter.signers[0], role: 'VD' }]
+  ix.underskrifter.harVd = true
+  expect(runAnnualReportPreflight(report, state).issues.map(i => i.code)).toContain('SIGNER_ROLES_INVALID')
+  expect(() => ArsredovisningPDF({ data: report, isDraft: false })).toThrow(/styrelseledamot/i)
+  expect(runPreflightChecks(ix, todayIso).errors.map(e => e.code)).toContain('ACC-SIGNER-ROLES')
+  expect(() => generateK2IxbrlDocument(ix)).toThrow(/styrelseledamot/i)
+})
+
+it('accepts a single signer serving on both the board and as CEO and a separate certificate signer', async () => {
+  const report = { ...data, signatures: [{ ...data.signatures[0], role: 'Styrelseledamot och VD' }],
+    forvaltningsberattelse: { ...data.forvaltningsberattelse, certificate_signer_role: 'VD', certificate_signer_name: 'Bo Test' } }
+  const ix = await input()
+  ix.underskrifter.signers = [{ ...ix.underskrifter.signers[0], role: 'Styrelseledamot och VD' }]
+  ix.underskrifter.harVd = true
+  ix.faststallelseintyg.signerRole = 'VD'
+  expect(runAnnualReportPreflight(report, state).blocking_issue_count).toBe(0)
+  expect(runPreflightChecks(ix, todayIso).errors).toEqual([])
+  expect(generateK2IxbrlDocument(ix).xhtml).toContain('FinansiellRapportStyrelsenVerkstallandeDirektorenAvgerArsredovisningMember')
+  ix.underskrifter.harVd = false
+  expect(runPreflightChecks(ix, todayIso).errors.map(e => e.code)).toContain('ACC-SIGNER-ROLES')
+})

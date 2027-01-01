@@ -33,6 +33,7 @@ for (const framework of ['k2', 'k3'] as const) {
     { certificate_signed_at: '2026-05-19' },
     { certificate_signed_at: '2099-01-01' },
     { certificate_signer_name: null },
+    { certificate_signer_role: 'Revisor' },
   ])('F140 ' + framework + ' rejects inconsistent final PDF details %j', changes => {
     const data = fixture()
     Object.assign(data.forvaltningsberattelse, changes)

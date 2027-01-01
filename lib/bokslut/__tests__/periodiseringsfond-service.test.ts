@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   proposeAvsattning,
+  listExistingPeriodiseringsfonder,
   proposeAteforing,
   getPeriodiseringsfondCohortAccount,
   cohortYearFromAccount,
@@ -237,4 +238,52 @@ it.each([
     period: { period_start, period_end: '2026-12-31' },
   })
   expect(result.schablonintaktAmount).toBe(expected)
+})
+
+describe('periodiseringsfond without opening rows', () => {
+  function db(linked: boolean) {
+    return {
+      from(table: string) {
+        let opening = false
+        let previous = false
+        return {
+          select() { return this },
+          eq(key: string) { if (key === 'journal_entries.source_type') opening = true; return this },
+          in() { return this }, gte() { return this }, lte() { return this },
+          lt() { previous = true; return this }, order() { return this }, limit() { return this },
+          range: async () => ({ data: opening ? [] : [
+            { account_number: '2120', debit_amount: 2000, credit_amount: 0 },
+          ], error: null }),
+          maybeSingle: async () => {
+            expect(table).toBe('fiscal_periods')
+            return { data: previous ? { id: 'previous' } : {
+              period_start: '2026-01-01', opening_balance_entry_id: linked ? 'ob' : null,
+            }, error: null }
+          },
+        }
+      },
+      rpc: async (name: string, args: unknown) => {
+        expect(name).toBe('compute_prior_opening_balances_snapshot')
+        expect(args).toEqual({ p_company_id: 'co', p_period_start: '2026-01-01' })
+        return { data: [{ account_number: '2120', credit: 10_000, debit: 0 },
+          { account_number: '1930', credit: 0, debit: 10_000 }], error: null }
+      },
+    } as never
+  }
+
+  it('carries forward an older balance once and deducts the partial reversal', async () => {
+    const funds = await listExistingPeriodiseringsfonder(db(false), 'co', '2026-12-31', 'current')
+    expect(funds).toEqual([{
+      account_number: '2120', cohort_year: 2020, opening_balance: 10_000, balance: 8000, must_return_this_year: true,
+    }])
+    const result = proposeAteforing(funds, { schablonintaktRate: 0.0255 })
+    expect(result.schablonintaktAmount).toBe(255)
+    expect(result.proposals[0].amount).toBe(8000)
+    expect(result.proposals[0].computation?.opening_balance).toBe(10_000)
+  })
+
+  it('does not resurrect a prior fund when the linked opening voucher has no fund lines', async () => {
+    const funds = await listExistingPeriodiseringsfonder(db(true), 'co', '2026-12-31', 'current')
+    expect(funds[0].opening_balance).toBe(0)
+  })
 })

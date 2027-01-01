@@ -144,5 +144,5 @@ export const POST = withRouteContext(
       return errorResponse(err, log, { requestId })
     }
   },
-  { requireWrite: true },
+  { requireWrite: true, allowRequestedCompany: true },
 )
