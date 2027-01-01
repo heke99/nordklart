@@ -220,3 +220,12 @@ it('requires a new SKV 269 review for periods after 2027P3', async () => {
     code: 'sru_period_unverified', severity: 'blocker',
   }))
 })
+
+it('includes the last öre on revenue accounts before dropping öre from the combined INK2R field', async () => {
+  state.accounts = { 1930: 100000, 3001: -99999.98, 3002: -0.01, 3003: -(1.01 - 1) }
+  const declaration = await report()
+  expect(declaration.ink2r['7410']).toBe(100000)
+  expect(declaration.ink2['7104']).toBe(100000)
+  expect(declaration.breakdown['7410'].accounts.map(row => row.amount)).toEqual([99999.98, 0.01, 0.01])
+  expect(generateSRUSubmission(declaration).blanketterSru).toContain('#UPPGIFT 7410 100000\r\n')
+})

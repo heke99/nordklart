@@ -2,7 +2,7 @@
 
 ## 2027-01-01 — bokslut och digitala underlag
 
-Å1 kvarstår för verklig Stripe-testleverans till isolerad mottagare och databas. Verifiera prisreferenser och moms i rätt miljö. Verkliga SIE-filer, personliga skattefall, styrelse och myndighetens godkännande måste kontrolleras per företag. NE R12–R48 och K3 färdigställs externt. Ingen kvittens från Skatteverket eller Bolagsverket. Se docs/audits/system/bokslut-digital-2027.md.
+Å1 kvarstår för verklig Stripe-testleverans till isolerad mottagare och databas. Läskontroll visade att alla 15 aktiva prisversioner på aktiva planer saknar Stripe-pris och produktens momskod i produktion. Verkliga SIE-filer, personliga skattefall, styrelse och myndighetens godkännande måste kontrolleras per företag. NE R12–R48 och K3 färdigställs externt. Ingen kvittens från Skatteverket eller Bolagsverket. Se docs/audits/system/bokslut-digital-2027.md.
 
 ## 2027-01-01 — efter PR 31
 

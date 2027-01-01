@@ -30,6 +30,10 @@ Omprov den 1 januari 2027 mot main efter PR 32. Kontrollerna gäller valda svens
 
 ## Kontroller och kvarstående prov
 
+- 111 PostgreSQL-prov i 11 testfiler kördes lokalt, inklusive en engångsköpare som utan abonnemang kunde registrera underlag och export med bibehållna varningar. I Chromium prövades bland annat valt företag och år, spärrad INK2 och NE-utkast.
+- 236 riktade enhetstester för deklaration och import godkändes. Före rättningen gav 99 999,98 + 0,01 + 0,01 på tre intäktskonton 99 999 i INK2R. Efter rättningen visar fält 7410 och 7104 båda 100 000 kr och kontoraderna behåller ören.
+- Produktionsregistrets 612 migrationsnamn och kontrollsummor stämde med källkoden. En separat läskontroll visade att samtliga 15 aktiva prisversioner på aktiva planer saknade Stripe-pris och produktens momskod, även engångsbokslut. Kassan avbryter då före betalning. Anslutningarna i denna granskning var i testläge.
+
 | Område | Genomförd kontroll | Kvar |
 | --- | --- | --- |
 | Engångsköp och abonnemang | Periodbunden åtkomst, aktivering och bokslutsregler med syntetiska databasfall. Rapportvalet behåller företags- och periodval även vid hämtning och export. | Å1, komplett betalt testköp till separat webhook och databas, därefter omprov av återbetalning. Inga testpriser i produktion. |

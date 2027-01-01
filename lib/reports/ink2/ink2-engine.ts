@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { senderProblem } from '../sru/transfer'
 import { pensionDeclaration } from './pension'
 import { fundIncome, fundIncomeRate, listExistingPeriodiseringsfonder } from '@/lib/bokslut/reserves/periodiseringsfond-service'
@@ -49,10 +50,11 @@ export { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
 import { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
 
 /**
- * Truncate to nearest krona (drop öre) per SFL 22 kap. 1 §
+ * SRU numeric fields contain whole kronor. Restore the öre precision of
+ * the combined field before dropping öre so 99999.98 + .01 + .01 stays 100000.
  */
 function truncateToKrona(value: number): number {
-  return value >= 0 ? Math.floor(value) : Math.ceil(value)
+  return Math.trunc(roundOre(value))
 }
 
 function sumAccountRange(accountBalances: Map<string, number>, start: string, end: string): number {
@@ -254,8 +256,9 @@ export async function generateINK2Declaration(
   // are collected first and placed after the loop.
   const signSplitGroups = new Map<INK2AccountMapping, Array<{ accountNumber: string; income: number }>>()
 
-  for (const [accountNumber, balance] of accountBalances) {
-    if (Math.abs(balance) < 0.01) continue
+  for (const [accountNumber, rawBalance] of accountBalances) {
+    const balance = roundOre(rawBalance)
+    if (balance === 0) continue
 
     // 899x — årets resultat is calculated, never read from the ledger.
     if (accountNumber >= '8990' && accountNumber <= '8999') continue
@@ -282,7 +285,7 @@ export async function generateINK2Declaration(
     breakdown[mapping.sruCode].accounts.push({
       accountNumber,
       accountName: accountNameMap.get(accountNumber) || `Konto ${accountNumber}`,
-      amount: truncateToKrona(amount),
+      amount,
     })
   }
 
@@ -295,7 +298,7 @@ export async function generateINK2Declaration(
       breakdown[code].accounts.push({
         accountNumber: member.accountNumber,
         accountName: accountNameMap.get(member.accountNumber) || `Konto ${member.accountNumber}`,
-        amount: truncateToKrona(sign * member.income),
+        amount: sign * member.income,
       })
     }
   }
