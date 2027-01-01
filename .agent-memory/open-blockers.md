@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2027-01-01 — efter PR 31
+
+Å1. Trafexa Nordic AB hade vid läsning i testläge noll webhookmottagare och noll händelsedestinationer. Supabase visade inga grenar för Nordklart. Direkt leverans till separat installation med egen testdatabas och retur till appen saknar bevis. Följ upp gamla bokslut separat. Ingen automatisk rättelse av bokförda belopp.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 Migreringarna 581–612 är endast körda i test. Inga produktionsändringar, skarpa betalningar eller inlämningar. Stäm av tidigare stängda år, ingående balanser och historiska avstämningar mot företagsunderlag. Kontrollera rättelser efter omföring och motsatta tecken vid avrundning. Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.

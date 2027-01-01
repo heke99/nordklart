@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2027-01-01 — efter PR 31
+
+Rättat periodlängd och restvärdesgränser, bokförda avskrivningar och nyttjandetider i K3, fakturarader och moms, rekommenderad prisplan, datumval vid engångsköp och samtidiga Stripe-försök. Uppdaterat Node-bilden, Next och Sharp efter Docker-körning 53031449350. Tog bort anslutningssträngen från utskrifterna vid start av databastest.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 Å1. Svensk standardregistrering aktiverad enbart i Stripe-testkontot. Alla 15 testpriser gav 25 procent moms. Samtliga 20 fakturaförhandsvisningar stämde på öret. Direktleverans och retur till en isolerad Nordklart-installation återstår.

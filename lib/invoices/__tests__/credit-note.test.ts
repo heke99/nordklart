@@ -198,3 +198,33 @@ it('M6 applies external usage to each buyer’s own share and never persists it 
   expect(await buildLabour([rut], true, { rot: 50000, rut: 24375 })).toMatchObject({ ok: true })
   expect(await buildLabour([rot], true, { rot: -100 })).toMatchObject({ ok: false })
 })
+
+it('cancels matching discounts even when the line net or VAT is exactly half an öre', async () => {
+  const built = await buildLabour([
+    item(100, 25, 0), item(10.075, 25, 0), item(-10.075, 25, 0), item(0.02, 25, 0), item(-0.02, 25, 0),
+  ])
+  expect(built).toMatchObject({
+    ok: true, invoiceFields: { subtotal: 100, vat_amount: 25, total: 125 },
+    items: [
+      { line_total: 100 }, { line_total: 10.08 }, { line_total: -10.08 },
+      { vat_amount: 0.01 }, { vat_amount: -0.01 },
+    ],
+  })
+})
+
+it('only permits revenue deferral for an explicitly confirmed accrual method', async () => {
+  const { supabase, enqueue } = createQueuedMockSupabase()
+  const build = () => buildInvoiceWriteData({
+    companyId: 'company', customer: makeCustomer(), documentType: 'invoice', supabase: supabase as never,
+    input: {
+      invoice_date: '2026-04-15', due_date: '2026-05-15', customer_id: 'customer', currency: 'SEK',
+      items: [item(100, 25, 25, { accrual_period_start: '2026-05-01', accrual_period_end: '2026-06-30' })],
+    },
+  })
+  enqueue({ data: null })
+  expect(await build()).toMatchObject({ ok: false, code: 'COMPANY_SETTINGS_MISSING' })
+  enqueue({ data: { vat_registered: true, accounting_method: 'cash' } })
+  expect(await build()).toMatchObject({ ok: false, code: 'INVOICE_CREATE_ACCRUAL_INVALID' })
+  enqueue({ data: { vat_registered: true, accounting_method: 'accrual' } })
+  expect(await build()).toMatchObject({ ok: true, items: [{ accrual_period_start: '2026-05-01' }] })
+})

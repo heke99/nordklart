@@ -78,18 +78,18 @@ const DEPRECIATION_METHOD_OPTIONS: { value: DepreciationMethod; label: string; h
   },
   {
     value: 'declining_balance_30',
-    label: 'Räkenskapsenlig 30 %',
-    hint: 'Huvudregeln (IL 18 kap 13§) — 30 % degressivt på avskrivningsunderlaget.',
+    label: 'Degressiv 30 %',
+    hint: '30 % per år på kvarvarande bokfört värde. Kontrollera det skattemässiga avdraget separat.',
   },
   {
     value: 'declining_balance_20',
-    label: 'Räkenskapsenlig 20 %',
-    hint: 'Kompletteringsregeln (IL 18 kap 17§) — 20 % degressivt. Vanlig för byggnader.',
+    label: 'Degressiv 20 %',
+    hint: '20 % per år på kvarvarande bokfört värde. Skatteregeln i 18 kap. 17 § IL beräknas separat på anskaffningsvärdet.',
   },
   {
     value: 'restvardesavskrivning_25',
-    label: 'Restvärdeavskrivning 25 %',
-    hint: 'IL 18 kap 13§ st.3 — 25 % degressivt ner till angivet restvärde.',
+    label: 'Degressiv 25 % med restvärde',
+    hint: '25 % per år på skillnaden mellan bokfört värde och angivet restvärde. Kontrollera det skattemässiga avdraget separat.',
   },
 ]
 

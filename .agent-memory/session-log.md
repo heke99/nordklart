@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2027-01-01 — efter PR 31
+
+Granskning efter PR 31. Kontrollerade inkomstskattelagen 18 kap. 13 och 17 §§ mot riksdagens SFS 1999:1229. Degressiv planavskrivning med 20 procent av kvarvarande värde ska inte kallas kompletteringsregeln. Hela räkenskapsmånader räknas i tolftedelar för degressiva förslag. Linjär avskrivning följer dagfördelningen. K3-utkast visar bokförda belopp och markerar när fördelning per komponent saknas. Ingen skarp betalning eller inlämning.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 316 lokalt verifierade och en blockerad. Å1 är enda öppna fyndet och har prioritet P0. Alla 317 fynd är spårade i 50 arbeten. Inget fynd är avskrivet. Se docs/audits/system/plan-status.md och slutprov.md.

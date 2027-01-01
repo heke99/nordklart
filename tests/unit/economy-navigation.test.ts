@@ -15,7 +15,7 @@ vi.mock('@/lib/platform/entitlements', () => ({
 }))
 vi.mock('@/app/(dashboard)/payments/bankgiro/actions', () => ({ requestBankgiroApplicationAction: vi.fn() }))
 vi.mock('@/components/settings/SettingsModal', () => ({
-  SettingsModal: ({ children }: { children: ReactNode }) => children ?? 'company',
+  SettingsModal: ({ children, sectionId }: { children: ReactNode; sectionId?: string }) => children ?? sectionId ?? 'company',
 }))
 vi.mock('@/app/(dashboard)/settings/billing/page', () => ({ default: () => 'billing' }))
 vi.mock('@/components/ui/page-header', () => ({ PageHeader: ({ action }: { action: ReactNode }) => action }))
@@ -43,9 +43,8 @@ it('F22 sends the activation link to billing, including the intercepted route', 
   access.mockResolvedValue({ allowed: false })
   const { default: Page } = await import('@/app/(dashboard)/payments/bankgiro/page')
   expect(renderToStaticMarkup(await Page({}))).toContain('href="/settings/billing"')
-  const { default: Modal } = await import('@/app/(dashboard)/@settingsModal/(.)settings/[[...section]]/page')
+  const { default: Modal } = await import('@/app/(dashboard)/@settingsModal/(.)settings/billing/page')
   const modal = await Modal({
-    params: Promise.resolve({ section: ['billing'] }),
     searchParams: Promise.resolve({}),
   })
   expect(renderToStaticMarkup(modal)).toBe('billing')
@@ -73,4 +72,11 @@ it.each([false, true])('F136 renders the enabled Bankgiro form (resuming %s)', a
   expect(html).not.toMatch(/<button[^>]+ disabled=[^>]*>Spara utkast/)
   expect(html.includes('name="draft_id"')).toBe(resume)
   if (resume) expect(html).toContain('value="12345.67"')
+})
+
+it('opens the modal for the same section as its canonical settings page', async () => {
+  const { default: Account } = await import('@/app/(dashboard)/@settingsModal/(.)settings/account/page')
+  const { default: Settings } = await import('@/app/(dashboard)/@settingsModal/(.)settings/page')
+  expect(renderToStaticMarkup(Account())).toBe('account')
+  expect(renderToStaticMarkup(Settings())).toBe('company')
 })

@@ -1,5 +1,6 @@
 'use client'
 
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { roundOre } from '@/lib/money'
@@ -641,7 +642,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
 
   const subtotal = roundOre(watchItems.reduce((sum, item) => {
     if (item.line_type === 'text') return sum
-    return sum + roundOre((item.quantity || 0) * (item.unit_price || 0))
+    return sum + roundInvoiceLine((item.quantity || 0) * (item.unit_price || 0))
   }, 0))
 
   const vatRules = selectedCustomer
@@ -667,8 +668,8 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
   for (const item of watchItems) {
     if (item.line_type === 'text') continue
     const rate = vatRegistered ? (item.vat_rate ?? vatRules?.rate ?? 25) : 0
-    const lineTotal = roundOre((item.quantity || 0) * (item.unit_price || 0))
-    const lineVat = roundOre(lineTotal * rate / 100)
+    const lineTotal = roundInvoiceLine((item.quantity || 0) * (item.unit_price || 0))
+    const lineVat = invoiceLineVat(lineTotal, rate)
     vatAmount += lineVat
     const existing = vatByRate.get(rate) || { base: 0, vat: 0 }
     existing.base += lineTotal
@@ -773,7 +774,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
             quantity: i.quantity,
             unit: i.unit,
             unit_price: i.unit_price,
-            vat_rate: i.vat_rate,
+            vat_rate: vatRegistered ? i.vat_rate : 0,
           })),
         }),
       })
@@ -1286,9 +1287,9 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                     moveDown: index < fields.length - 1 ? () => moveLine(index, index + 1) : undefined,
                   }
                   const isTextRow = watchItems[index]?.line_type === 'text'
-                  const lineTotal = (watchItems[index]?.quantity || 0) * (watchItems[index]?.unit_price || 0)
+                  const lineTotal = roundInvoiceLine((watchItems[index]?.quantity || 0) * (watchItems[index]?.unit_price || 0))
                   const lineVat = vatRegistered && !isTextRow
-                    ? Math.round(lineTotal * (watchItems[index]?.vat_rate ?? 25) / 100 * 100) / 100
+                    ? invoiceLineVat(lineTotal, watchItems[index]?.vat_rate ?? vatRules?.rate ?? 25)
                     : 0
                   // Free-text / blank row: just a description field (may be left
                   // empty for a spacer) and a delete button.
@@ -2026,7 +2027,7 @@ export default function InvoiceEditor(props: InvoiceEditorProps = { mode: 'creat
                         <span>{formatCurrency(group.base, watchCurrency)}</span>
                       </div>
                     )}
-                    {group.vat > 0 && (
+                    {roundOre(group.vat) !== 0 && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">{t('vat_at_rate', { rate })}</span>
                         <span>{formatCurrency(group.vat, watchCurrency)}</span>

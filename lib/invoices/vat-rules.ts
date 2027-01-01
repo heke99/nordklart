@@ -1,3 +1,4 @@
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import type { CustomerType, SaleType, VatTreatment } from '@/types'
 import { BOX_LABELS, type MomsBox } from '@/lib/vat/moms-box-mapping'
 
@@ -136,14 +137,14 @@ export function getVatRules(
  * Calculate VAT amount
  */
 export function calculateVat(subtotal: number, vatRate: number): number {
-  return Math.round(subtotal * vatRate) / 100
+  return invoiceLineVat(roundInvoiceLine(subtotal), vatRate)
 }
 
 /**
  * Calculate total including VAT
  */
 export function calculateTotal(subtotal: number, vatRate: number): number {
-  return Math.round((subtotal + calculateVat(subtotal, vatRate)) * 100) / 100
+  return roundInvoiceLine(roundInvoiceLine(subtotal) + calculateVat(subtotal, vatRate))
 }
 
 /**

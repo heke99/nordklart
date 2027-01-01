@@ -5,7 +5,7 @@
 # .github/workflows/docker-publish.yml reports fixable findings in OS packages;
 # `ignore-unfixed: true` means everything it reports has a fix available
 # upstream, and for base-layer CVEs that fix is a newer base image.
-FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS base
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS base
 RUN apk add --no-cache libc6-compat
 
 # ── Stage 2: Dependencies ──
@@ -45,12 +45,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ── Stage 4: Runner ──
-FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS runner
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS runner
 WORKDIR /app
 
 # su-exec drops privileges in the entrypoint after the placeholder-substitution
 # step. Healthcheck uses BusyBox wget (already present in alpine), so no curl.
-RUN apk add --no-cache su-exec
+# Include distribution fixes released after the pinned Node image.
+RUN apk upgrade --no-cache && apk add --no-cache su-exec
 
 # Drop the npm CLI from the runtime image.
 #

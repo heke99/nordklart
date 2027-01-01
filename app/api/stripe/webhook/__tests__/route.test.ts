@@ -34,6 +34,7 @@ let rpcResult: unknown = null
 const rpcCalls: Array<{ fn: string; args: Record<string, unknown> }> = []
 const eventWrites: Array<Record<string, unknown>> = []
 
+const updateFilters: Array<Record<string, unknown>> = []
 const mockService = {
   from: (table: string) => {
     const chain: Record<string, unknown> = {}
@@ -53,7 +54,12 @@ const mockService = {
     chain.update = (row: Record<string, unknown>) => {
       eventWrites.push({ table, kind: 'update', ...row })
       const updateChain: Record<string, unknown> = {}
-      updateChain.eq = () => updateChain
+      const filters: Record<string, unknown> = {}
+      updateFilters.push(filters)
+      updateChain.eq = (key: string, value: unknown) => {
+        filters[key] = value
+        return updateChain
+      }
       updateChain.or = () => updateChain
       updateChain.select = () => updateChain
       updateChain.maybeSingle = async () => ({ data: claimSucceeds ? { id: 'row-1' } : null, error: null })
@@ -101,6 +107,7 @@ describe('POST /api/stripe/webhook', () => {
     retrieveSubscriptionMock.mockRejectedValue(new Error('offline'))
     cancelSubscriptionMock.mockResolvedValue({ id: 'sub_old', status: 'canceled' })
     rpcCalls.length = 0
+    updateFilters.length = 0
     eventWrites.length = 0
     verifySignatureMock.mockReturnValue(true)
   })
@@ -306,6 +313,24 @@ describe('POST /api/stripe/webhook', () => {
     expect(eventWrites.find((w) => w.kind === 'update' && w.status === 'ignored')).toBeTruthy()
   })
 
+  it('does not acknowledge an event if a newer attempt took over before completion', async () => {
+    claimSucceeds = false
+    const response = await POST(webhookRequest(completedEvent))
+    expect(response.status).toBe(409)
+    expect(updateFilters.at(-1)).toMatchObject({ stripe_event_id: 'evt_1', status: 'received', attempt_count: 1 })
+  })
+
+  it('only marks the failing attempt and cannot overwrite a newer successful retry', async () => {
+    existingEventRow = { id: 'row-1', status: 'failed', attempt_count: 2 }
+    const response = await POST(webhookRequest({
+      ...completedEvent, data: { object: { ...completedEvent.data.object, amount_total: null } },
+    }))
+    expect(response.status).toBe(500)
+    expect(updateFilters[0]).toMatchObject({ id: 'row-1', attempt_count: 2 })
+    expect(updateFilters.at(-1)).toMatchObject({ stripe_event_id: 'evt_1', status: 'received', attempt_count: 3 })
+    expect(eventWrites.at(-1)?.status).toBe('failed')
+  })
+
   it('answers 409 while another delivery of the same event is in flight', async () => {
     existingEventRow = { id: 'row-1', status: 'received', attempt_count: 1, updated_at: new Date().toISOString() }
     claimSucceeds = false
@@ -354,6 +379,7 @@ describe('payment corrections', () => {
     checkoutCompleted = false
     rpcResult = null
     rpcCalls.length = 0
+    updateFilters.length = 0
     eventWrites.length = 0
   })
   const checkout = (payment_status:string) => webhookRequest({

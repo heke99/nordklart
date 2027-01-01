@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2027-01-01 — efter PR 31
+
+Kontrollera Docker-jobbet för den nya main-versionen. Slutprova Å1 enligt docs/audits/system/slutprov-omgang-163.md i separat testmiljö. Stäm av tidigare avskrivningar för avvikande perioder och verifiera eventuell fördelning av bokförda avskrivningar på K3-komponenter mot originalunderlag.
+
 ## 2026-12-31 — omprov till och med b0974a12
 
 Se docs/audits/system/slutprov.md för ett öppet fynd och externa kontroller. Verifiera Å1 från appens kassa till leverans, moms, direkt webhook och retur i separat testmiljö. Kontrollera Å3 och Å4 mot företagsunderlag. Kontrollera hela sidan i extern webbläsare och följ upp de två transaktionsåterställningarna före kapacitetsbeslut.

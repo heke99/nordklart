@@ -14,9 +14,8 @@
  *
  *   Utgående redovisat värde = utgående anskaffningsvärde − utgående ack. avskrivningar
  *
- * The K2 report uses booked depreciation linked to each asset. The K3
- * draft and standalone projections still use a linear estimate when no
- * posted source is supplied.
+ * Both K2 and K3 use booked depreciation linked to each asset. Only
+ * standalone projections use a linear estimate without a posted source.
  */
 
 import { roundOre } from '@/lib/money'

@@ -1,3 +1,4 @@
+import { invoiceLineVat, roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { roundOre } from '@/lib/money'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Currency, Customer, InvoiceDocumentType } from '@/types'
@@ -176,7 +177,7 @@ export async function buildInvoiceWriteData(params: {
   // rate for every customer type, so the allowedRates guard below still passes.
   const { data: vatSettings, error: vatSettingsError } = await supabase
     .from('company_settings')
-    .select('vat_registered, f_skatt')
+    .select('vat_registered, f_skatt, accounting_method')
     .eq('company_id', companyId)
     .maybeSingle()
   if (vatSettingsError) return { ok: false, dbError: vatSettingsError }
@@ -199,19 +200,15 @@ export async function buildInvoiceWriteData(params: {
     if (vatRules.treatment === 'reverse_charge' || vatRules.treatment === 'export') {
       return { ok: false, code: 'INVOICE_CREATE_ACCRUAL_INVALID', details: { reason: 'vat_treatment', vatTreatment: vatRules.treatment } }
     }
-    const { data: methodSettings } = await supabase
-      .from('company_settings')
-      .select('accounting_method')
-      .eq('company_id', companyId)
-      .maybeSingle()
-    if ((methodSettings?.accounting_method || 'accrual') !== 'accrual') {
+    if (!vatSettings?.accounting_method) return { ok: false, code: 'COMPANY_SETTINGS_MISSING' }
+    if (vatSettings.accounting_method !== 'accrual') {
       return { ok: false, code: 'INVOICE_CREATE_ACCRUAL_INVALID', details: { reason: 'accounting_method' } }
     }
   }
 
   // Free-text rows carry no amounts and are excluded from totals + VAT.
   const subtotal = roundOre(items.reduce(
-    (sum, item) => (item.line_type === 'text' ? sum : sum + roundOre(item.quantity * item.unit_price)),
+    (sum, item) => (item.line_type === 'text' ? sum : sum + roundInvoiceLine(item.quantity * item.unit_price)),
     0,
   ))
 
@@ -231,8 +228,8 @@ export async function buildInvoiceWriteData(params: {
           },
         }
       }
-      const lineTotal = roundOre(item.quantity * item.unit_price)
-      vatAmount += roundOre(lineTotal * itemRate / 100)
+      const lineTotal = roundInvoiceLine(item.quantity * item.unit_price)
+      vatAmount += invoiceLineVat(lineTotal, itemRate)
     }
   }
   vatAmount = roundOre(vatAmount)
@@ -409,8 +406,8 @@ export async function buildInvoiceWriteData(params: {
       }
     }
     const itemRate = item.vat_rate !== undefined ? item.vat_rate : vatRules.rate
-    const lineTotal = roundOre(item.quantity * item.unit_price)
-    const itemVat = documentType === 'delivery_note' ? 0 : roundOre(lineTotal * itemRate / 100)
+    const lineTotal = roundInvoiceLine(item.quantity * item.unit_price)
+    const itemVat = documentType === 'delivery_note' ? 0 : invoiceLineVat(lineTotal, itemRate)
     // ROT/RUT deduction is recomputed server-side so a tampered client can't
     // expand the 1513 receivable beyond the rules. Non-invoice document types
     // never carry deduction_type.

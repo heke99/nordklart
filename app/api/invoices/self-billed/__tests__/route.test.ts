@@ -8,7 +8,7 @@ import {
 } from '@/tests/helpers'
 import { eventBus } from '@/lib/events'
 
-const { supabase: mockSupabase, enqueue, reset } = createQueuedMockSupabase()
+const { supabase: mockSupabase, enqueue, enqueueFor, reset } = createQueuedMockSupabase()
 vi.mock('@/lib/supabase/server', () => ({
   createClient: () => Promise.resolve(mockSupabase),
 }))
@@ -127,6 +127,7 @@ describe('POST /api/invoices/self-billed', () => {
       { rate: 12, label: '12%', treatment: 'reduced_12' },
       { rate: 6, label: '6%', treatment: 'reduced_6' },
     ])
+    enqueueFor('company_settings', { data: { accounting_method: 'cash', entity_type: 'enskild_firma' } })
     enqueue({ data: makeCustomer({ id: VALID_UUID }), error: null })
 
     const request = createMockRequest('/api/invoices/self-billed', {
@@ -154,7 +155,7 @@ describe('POST /api/invoices/self-billed', () => {
     enqueue({ data: customer, error: null })                                   // fetch customer
     enqueue({ data: created, error: null })                                    // insert invoice
     enqueue({ data: null, error: null })                                       // insert items
-    enqueue({ data: { accounting_method: 'accrual', entity_type: 'aktiebolag' }, error: null }) // settings
+    enqueueFor('company_settings', { data: { accounting_method: 'accrual', entity_type: 'aktiebolag' }, error: null }) // settings
     enqueue({ data: { ...created, customer, items: [] }, error: null })        // fetch complete
     enqueue({ data: null, error: null })                                       // update journal_entry_id
     enqueue({ data: { ...created, customer, items: [], journal_entry_id: 'je-1' }, error: null }) // fetch final
@@ -188,7 +189,7 @@ describe('POST /api/invoices/self-billed', () => {
     enqueue({ data: customer, error: null })                                   // fetch customer
     enqueue({ data: created, error: null })                                    // insert invoice
     enqueue({ data: null, error: null })                                       // insert items
-    enqueue({ data: { accounting_method: 'cash', entity_type: 'enskild_firma' }, error: null }) // settings
+    enqueueFor('company_settings', { data: { accounting_method: 'cash', entity_type: 'enskild_firma' }, error: null }) // settings
     enqueue({ data: { ...created, customer, items: [] }, error: null })        // fetch complete
     enqueue({ data: { ...created, customer, items: [] }, error: null })        // fetch final
 
@@ -208,7 +209,7 @@ describe('POST /api/invoices/self-billed', () => {
     enqueue({ data: customer, error: null })                                   // fetch customer
     enqueue({ data: created, error: null })                                    // insert invoice
     enqueue({ data: null, error: null })                                       // insert items
-    enqueue({ data: { accounting_method: 'accrual', entity_type: 'aktiebolag' }, error: null }) // settings
+    enqueueFor('company_settings', { data: { accounting_method: 'accrual', entity_type: 'aktiebolag' }, error: null }) // settings
     enqueue({ data: { ...created, customer, items: [] }, error: null })        // fetch complete
     enqueue({ data: null, error: null })                                       // rollback delete
 
@@ -222,11 +223,69 @@ describe('POST /api/invoices/self-billed', () => {
     expect(mockSupabase.from).toHaveBeenCalledWith('invoices')
   })
 
+  it('stops before registration when the accounting method cannot be read', async () => {
+    mockDomesticVat()
+    enqueue({ data: makeCustomer({ id: VALID_UUID }) })
+    enqueueFor('company_settings', { error: { message: 'timeout' } })
+    const response = await POST(createMockRequest('/api/invoices/self-billed', { method: 'POST', body: validBody }))
+    expect(response.status).toBeGreaterThanOrEqual(500)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('invoices')
+    expect(mockCreateInvoiceJournalEntry).not.toHaveBeenCalled()
+  })
+
+  it('requires a buyer VAT number for reverse charge', async () => {
+    mockGetVatRules.mockReturnValue({ treatment: 'reverse_charge', rate: 0 })
+    enqueue({ data: makeCustomer({ id: VALID_UUID, vat_number: null, vat_number_validated: true }) })
+    const response = await POST(createMockRequest('/api/invoices/self-billed', { method: 'POST', body: validBody }))
+    expect(response.status).toBe(400)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('invoices')
+  })
+
+  it('rejects nonzero VAT conflicting with the seller registration before writing', async () => {
+    mockDomesticVat()
+    enqueue({ data: makeCustomer({ id: VALID_UUID }) })
+    enqueueFor('company_settings', { data: { accounting_method: 'cash', entity_type: 'aktiebolag', vat_registered: false } })
+    const response = await POST(createMockRequest('/api/invoices/self-billed', {
+      method: 'POST', body: { ...validBody, items: [{ ...validBody.items[0], vat_rate: 25 }] },
+    }))
+    expect(response.status).toBe(400)
+    expect(mockSupabase.from).not.toHaveBeenCalledWith('invoices')
+  })
+
+  it.each([[true, 0.02, 0.06], [false, 0, 0.04]] as const)(
+    'rounds each line before VAT and applies seller registration %s when rates are omitted',
+    async (vat_registered, vat_amount, total) => {
+      mockDomesticVat()
+      const created = makeInvoice({ id: 'inv-1', is_self_billed: true })
+      const header = vi.fn().mockReturnValue({ select: () => ({ single: async () => ({ data: created }) }) })
+      const lines = vi.fn().mockResolvedValue({ error: null })
+      const from = mockSupabase.from.getMockImplementation()!
+      mockSupabase.from
+        .mockImplementationOnce(() => from('customers'))
+        .mockImplementationOnce(() => from('company_settings'))
+        .mockReturnValueOnce({ insert: header })
+        .mockReturnValueOnce({ insert: lines })
+      enqueue({ data: makeCustomer({ id: VALID_UUID }) })
+      enqueueFor('company_settings', { data: { accounting_method: 'cash', entity_type: 'aktiebolag', vat_registered } })
+      enqueueFor('invoices', { data: created })
+      const line = { ...validBody.items[0], quantity: 0.5, unit_price: 0.03 }
+      const response = await POST(createMockRequest('/api/invoices/self-billed', {
+        method: 'POST', body: { ...validBody, items: [line, line] },
+      }))
+      expect(response.status).toBe(200)
+      expect(header).toHaveBeenCalledWith(expect.objectContaining({ subtotal: 0.04, vat_amount, total, remaining_amount: total }))
+      for (const row of lines.mock.calls[0][0]) {
+        expect(row).toMatchObject({ line_total: 0.02, vat_amount: vat_amount / 2, vat_rate: vat_registered ? 25 : 0 })
+      }
+    },
+  )
+
   it('rejects a foreign-currency self-billed invoice when no FX rate is available', async () => {
     mockDomesticVat()
     // fetchExchangeRate is mocked to resolve null (rate unavailable for the
     // invoice date). Booking would otherwise fall through to a silent 1:1 SEK
     // conversion, so the route must refuse up front — before any insert.
+    enqueueFor('company_settings', { data: { accounting_method: 'cash', entity_type: 'enskild_firma' } })
     enqueue({ data: makeCustomer({ id: VALID_UUID }), error: null }) // fetch customer
 
     const request = createMockRequest('/api/invoices/self-billed', {

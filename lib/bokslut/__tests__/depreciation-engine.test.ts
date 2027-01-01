@@ -37,6 +37,44 @@ function makeAsset(overrides: Partial<Asset> = {}): Asset {
 const FULL_YEAR = { period_start: '2025-01-01', period_end: '2025-12-31' }
 
 describe('computeAnnualDepreciation', () => {
+  it.each([
+    ['2025-06-30', 5_951], // 181 days of 365
+    ['2026-06-30', 17_951], // 1 year + 181 days of 365
+  ] as const)('scales linear and component charges for an irregular year ending %s', (period_end, amount) => {
+    const period = { period_start: '2025-01-01', period_end }
+    const component = { name: 'Motor', cost: 60_000, useful_life_months: 60 }
+    for (const asset of [makeAsset(), makeAsset({ k3_components: [component] })]) {
+      expect(computeAnnualDepreciation(asset, period)).toEqual({ amount, proRated: true })
+    }
+  })
+
+  it('counts the leap day only in the fiscal year containing it', () => {
+    const period = { period_start: '2023-01-01', period_end: '2024-06-30' }
+    const asset = makeAsset({ acquisition_date: '2024-01-01' })
+    expect(computeAnnualDepreciation(asset, period).amount).toBe(5_967) // 182 / 366
+  })
+
+  it.each(['2025-01-01', '2025-07-01'])('fully charges an 18-month life acquired %s without breaching salvage', acquisition_date => {
+    const period = {
+      period_start: acquisition_date,
+      period_end: acquisition_date.endsWith('01-01') ? '2026-06-30' : '2026-12-31',
+    }
+    const asset = makeAsset({ acquisition_date, useful_life_months: 18, salvage_value: 6_000 })
+    const component = { name: 'Motor', cost: 60_000, useful_life_months: 18, salvage_value: 6_000 }
+    for (const candidate of [asset, { ...asset, k3_components: [component] }]) {
+      expect(computeAnnualDepreciation(candidate, period).amount).toBe(54_000)
+    }
+  })
+
+  it('caps the linear or component proposal at remaining depreciable cost after prior postings', () => {
+    const asset = makeAsset({ salvage_value: 6_000 })
+    const component = { name: 'Motor', cost: 60_000, useful_life_months: 60, salvage_value: 6_000 }
+    for (const candidate of [asset, { ...asset, k3_components: [component] }]) {
+      expect(computeAnnualDepreciation(candidate, FULL_YEAR, 53_999).amount).toBe(1)
+      expect(computeAnnualDepreciation(candidate, FULL_YEAR, 54_000).amount).toBe(0)
+    }
+  })
+
   it('linear over full year: 60_000 / 5 yrs = 12_000', () => {
     const result = computeAnnualDepreciation(makeAsset(), FULL_YEAR)
     expect(result.amount).toBe(12_000)
@@ -227,7 +265,7 @@ describe('computeAnnualDepreciation — declining_balance_30 (räkenskapsenlig h
   })
 })
 
-describe('computeAnnualDepreciation — declining_balance_20 (kompletteringsregel, byggnader)', () => {
+describe('computeAnnualDepreciation — declining_balance_20 (degressiv planavskrivning)', () => {
   it('year 1: 1 000 000 kr building × 20 % = 200 000', () => {
     const asset = makeAsset({
       category: 'building',
@@ -339,3 +377,22 @@ it.each(['linear', 'declining_balance_30', 'declining_balance_20', 'restvardesav
     expect(computeAnnualDepreciation(asset, { period_start: '2025-07-01', period_end: '2026-06-30' }).amount).toBeGreaterThan(0)
   },
 )
+
+
+it.each([
+  ['declining_balance_30', 15_000, 45_000],
+  ['declining_balance_20', 10_000, 30_000],
+  ['restvardesavskrivning_25', 12_500, 37_500],
+] as const)('scales %s by fiscal year length, not acquisition month', (method, short, long) => {
+  const asset = makeAsset({ acquisition_cost: 100_000, acquisition_date: '2025-05-01', depreciation_method: method })
+  expect(computeAnnualDepreciation(asset, { ...FULL_YEAR, period_end: '2025-06-30' }))
+    .toEqual({ amount: short, proRated: true })
+  expect(computeAnnualDepreciation(asset, { ...FULL_YEAR, period_end: '2026-06-30' }))
+    .toEqual({ amount: long, proRated: true })
+})
+
+it('counts whole months of a shortened non-calendar year', () => {
+  const asset = makeAsset({ acquisition_cost: 120_000, depreciation_method: 'declining_balance_30' })
+  expect(computeAnnualDepreciation(asset, { period_start: '2025-09-01', period_end: '2026-01-31' }))
+    .toEqual({ amount: 15_000, proRated: true })
+})

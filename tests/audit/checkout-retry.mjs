@@ -53,6 +53,20 @@ try{
     await page.getByText(/Bokslut kan köpas/).waitFor()
     assert(await buy.isDisabled())
     await select.selectOption('new')
+    const invalidYears=[
+      ['2024-01-01','2025-12-31','högst 18 månader'],
+      ['2025-01-01','2025-12-30','sista dagen i en månad'],
+      ['2026-03-01','2026-12-31','överlappar'],
+      ...(entity==='enskild_firma'?[['2025-01-01','2025-06-30','31 december']]:[]),
+    ]
+    for (const [start,end,message] of invalidYears) {
+      await page.getByLabel('Första dagen').fill(start)
+      await page.getByLabel('Sista dagen').fill(end)
+      assert((await page.locator('article').innerText()).includes(message))
+      assert.equal(await page.getByLabel(/Skapa räkenskapsåret/).count(),0)
+      assert(await buy.isDisabled())
+    }
+    assert.deepEqual(requests,[])
     await page.getByLabel('Första dagen').fill('2025-01-01')
     await page.getByLabel('Sista dagen').fill('2025-12-31')
     await page.getByLabel(/Skapa räkenskapsåret/).check()

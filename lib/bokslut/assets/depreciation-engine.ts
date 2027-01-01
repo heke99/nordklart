@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createDraftEntry } from '@/lib/bookkeeping/engine'
 import { BookkeepingDatabaseError } from '@/lib/bookkeeping/errors'
 import { eventBus } from '@/lib/events'
-import { roundOre } from '@/lib/money'
+import { roundOre, sumOre } from '@/lib/money'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { loadPostedDepreciation } from './posted-depreciation'
 import { listAssets } from './asset-service'
@@ -21,7 +21,7 @@ const RESTVARDE_RATE_25 = 0.25
 
 export interface AssetDepreciation {
   asset: Asset
-  /** Planenlig avskrivning för denna period, avrundad till hela kronor. */
+  /** Planenlig avskrivning för denna period, avrundad till hela kronor utom vid restvärdesgränsen. */
   amount: number
   /** Net book value vid periodens slut (ackumulerad avskrivning inklusive
    *  denna period subtraherat från anskaffningsvärdet). Används av wizard
@@ -51,19 +51,11 @@ export interface DepreciationProposal {
  *   * 'linear' (planenlig raklinje) — pro-rates by day-overlap of the
  *     period with the asset's active life and the disposal cutoff. Annual
  *     amount = (acquisition_cost − salvage_value) × 12 / useful_life_months.
- *   * 'declining_balance_30' (räkenskapsenlig huvudregel, IL 18 kap 13§) —
- *     30% of the current book value. No annual pro-ration: K2 10.23 says
- *     "full annual amount regardless of partial year" when the asset is
- *     put into use, mirrored in Swedish tax practice for IL 18 kap. Disposal
- *     in-period still zeros out: we return 0 if disposed before the period
- *     and the full 30% if disposed during, because the disposal entry itself
- *     takes care of the asset's remaining book value.
- *   * 'declining_balance_20' (kompletteringsregel, IL 18 kap 17§) — 20% of
- *     book value. Same proration semantics as 30%.
- *   * 'restvardesavskrivning_25' (IL 18 kap 13§ st.3) — 25% of
- *     max(0, currentBookValue − restvarde_target). Floors at the target so
- *     the asset is never charged below restvärde. Same proration semantics
- *     as the other declining methods.
+ *   * Declining methods apply a plan rate to book value, reduced by
+ *     restvarde_target for the 25% option. A short or extended period
+ *     changes the annual rate. Acquisition month does not.
+ *     The 20% method is NOT the acquisition-cost tax calculation in
+ *     IL 18 kap. 17 §. See compute20Rule for that separate calculation.
  *
  * For non-linear methods, currentBookValue =
  *   acquisition_cost − accumulated_depreciation_through_period_start.
@@ -89,21 +81,20 @@ export function computeAnnualDepreciation(
   // ignored — components carry their own salvage_value and life.
   if (Array.isArray(asset.k3_components) && asset.k3_components.length > 0) {
     const result = computeComponentDepreciation(asset, fiscalPeriod)
-    return { amount: result.amount, proRated: result.proRated }
+    const base = sumOre(asset.k3_components.map(c => Number(c.cost) - Number(c.salvage_value ?? 0)))
+    const remaining = Math.max(0, roundOre(base - priorAccumulated))
+    return { amount: Math.min(result.amount, remaining), proRated: result.proRated }
   }
 
   const acquisitionCost = depreciableBaseForAsset(asset)
   const method = asset.depreciation_method
 
   if (method === 'linear') {
-    return computeLinearAnnual(asset, fiscalPeriod)
+    const result = computeLinearAnnual(asset, fiscalPeriod)
+    const remaining = Math.max(0, roundOre(acquisitionCost - Number(asset.salvage_value) - priorAccumulated))
+    return { amount: Math.min(result.amount, remaining), proRated: result.proRated }
   }
 
-  // Declining-balance methods (huvudregel 30%, kompletteringsregel 20%,
-  // restvärde 25%) do NOT pro-rate annually — full-year amount applies
-  // regardless of acquisition month. Disposal during the period is handled
-  // by disposeAsset(); we still charge the full annual amount because the
-  // disposal entry zeroes out the residual.
   const currentBookValue = acquisitionCost - priorAccumulated
 
   // Already fully depreciated (linear-style accumulated overshoot) or
@@ -130,10 +121,39 @@ export function computeAnnualDepreciation(
   // Monetary rounding per CLAUDE.md guard-rail #9. Schedules store NUMERIC
   // values, but the journal entry rounds to whole kronor downstream — match
   // the linear branch which rounds to integer kronor for the entry amount.
+  const fraction = decliningPeriodFraction(fiscalPeriod)
   return {
-    amount: Math.round(annualAmount),
-    proRated: false,
+    amount: Math.round(annualAmount * fraction),
+    proRated: fraction !== 1,
   }
+}
+
+// Use twelfths for whole fiscal months. A partial first or last month
+// takes its share of that calendar month. End dates are inclusive.
+function decliningPeriodFraction(period: Pick<FiscalPeriod, 'period_start' | 'period_end'>) {
+  const start = isoToDate(period.period_start)
+  const end = addDays(isoToDate(period.period_end), 1)
+  if (end <= start) return 0
+  const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth()
+  if (start.getUTCDate() === end.getUTCDate()) return months / 12
+  const elapsedShare = (date: Date) => (date.getUTCDate() - 1) /
+    new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()
+  return (months + elapsedShare(end) - elapsedShare(start)) / 12
+}
+
+// A full annual amount covers twelve months. Split extended periods at
+// anniversaries so leap days only affect the year in which they occur.
+function annualFraction(periodStart: Date, windowStart: Date, windowEnd: Date): number {
+  const end = addDays(windowEnd, 1)
+  let fraction = 0
+  let start = periodStart
+  for (let year = 1; start < end; year++) {
+    const next = addMonths(periodStart, 12 * year)
+    const days = daysBetween(maxDate(windowStart, start), minDate(end, next))
+    fraction += Math.max(0, days) / daysBetween(start, next)
+    start = next
+  }
+  return fraction
 }
 
 function computeLinearAnnual(
@@ -162,10 +182,14 @@ function computeLinearAnnual(
 
   if (windowEnd < windowStart) return { amount: 0, proRated: false }
 
-  const fullPeriodDays = daysBetween(periodStart, periodEndInclusive) + 1
-  const windowDays = daysBetween(windowStart, windowEnd) + 1
-  const fraction = windowDays / fullPeriodDays
-  const proRated = fraction < 0.999
+  const fraction = annualFraction(periodStart, windowStart, windowEnd)
+  const proRated = fraction !== 1
+
+  // A life entirely inside this period exhausts the base exactly, even
+  // if the number of days in those months is above/below the average.
+  if (windowStart <= acquisition && addDays(windowEnd, 1) >= lifeEndExclusive) {
+    return { amount: roundOre(depreciableBase), proRated }
+  }
 
   // Full-year amount = annualRate × depreciableBase (linear).
   const annualAmount = depreciableBase * annualRate
@@ -178,12 +202,12 @@ function computeLinearAnnual(
 }
 
 export interface ComponentDepreciationResult {
-  /** Sum of per-component depreciation, rounded to whole kronor. */
+  /** Sum of per-component depreciation, rounded to whole kronor except at the depreciable limit. */
   amount: number
   /** True if any component was pro-rated (mid-year acquisition or disposal). */
   proRated: boolean
   /** Per-component breakdown — names mirror `asset.k3_components[*].name`.
-   *  Each amount is rounded to whole kronor; the total `amount` is the sum
+   *  Amounts preserve öre at the depreciable limit. The total `amount` is the sum
    *  of these rounded values (so the breakdown reconciles exactly with the
    *  total — no hidden öre). */
   perComponent: { name: string; amount: number }[]
@@ -201,7 +225,8 @@ export interface ComponentDepreciationResult {
  * accounting unit for acquisition / disposal purposes; only the depreciation
  * schedule is split.
  *
- * Per-component amounts are rounded to whole kronor individually, then
+ * Per-component amounts use the exact remaining base for a full useful life
+ * and otherwise round to whole kronor up to the depreciable base. They are
  * summed, so the breakdown returned by this function reconciles exactly
  * with `amount`. This matches the linear / declining methods which also
  * round at the per-asset level.
@@ -221,7 +246,6 @@ export function computeComponentDepreciation(
   const periodStart = isoToDate(fiscalPeriod.period_start)
   const periodEndInclusive = isoToDate(fiscalPeriod.period_end)
   const disposalEnd = asset.disposed_at ? isoToDate(asset.disposed_at) : null
-  const fullPeriodDays = daysBetween(periodStart, periodEndInclusive) + 1
 
   const perComponent: { name: string; amount: number }[] = []
   let total = 0
@@ -249,15 +273,16 @@ export function computeComponentDepreciation(
       continue
     }
 
-    const windowDays = daysBetween(windowStart, windowEnd) + 1
-    const fraction = windowDays / fullPeriodDays
-    if (fraction < 0.999) anyProRated = true
+    const fraction = annualFraction(periodStart, windowStart, windowEnd)
+    if (fraction !== 1) anyProRated = true
 
     const annualAmount = depreciableBase * annualRate
     const proRatedAmount = annualAmount * fraction
-    const rounded = Math.round(proRatedAmount)
+    const rounded = windowStart <= acquisition && addDays(windowEnd, 1) >= lifeEndExclusive
+      ? roundOre(depreciableBase)
+      : Math.min(Math.round(proRatedAmount), roundOre(depreciableBase))
     perComponent.push({ name: label, amount: rounded })
-    total += rounded
+    total = roundOre(total + rounded)
   }
 
   return {

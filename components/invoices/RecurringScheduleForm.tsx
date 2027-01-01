@@ -1,5 +1,6 @@
 'use client'
 
+import { roundInvoiceLine } from '@/lib/invoices/line-amounts'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useForm, useFieldArray, Controller, type UseFormReturn } from 'react-hook-form'
@@ -159,7 +160,7 @@ export function RecurringScheduleForm({ mode, companyId, defaultValues, submitti
   }, [companyId, mode])
 
   const values = watch()
-  const subtotal = values.items.reduce((sum, it) => sum + (it.quantity || 0) * (it.unit_price || 0), 0)
+  const subtotal = values.items.reduce((sum, it) => sum + roundInvoiceLine((it.quantity || 0) * (it.unit_price || 0)), 0)
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
