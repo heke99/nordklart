@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2027-01-02 — omprov av 54 bokslutsfynd
+
+SIE-kontroller vid läsning, byte, låsning och återexport. Avstämning av skatt, fonder, underskott och resultatdisposition i AB. Samordnad K1- och NE-kontroll av tillgångar, andelar, räntefördelning och avgifter. Årsredovisning med avstämd notinformation, förvaltningsberättelse och klassificering i PDF och K2-iXBRL. Migrering 617 korrigerar även 115 BAS-standardkoder i databasen.
+
 ## 2027-01-01 — granskad NE och K3 som PDF
 
 Sparad NE med beräkning R12–R48, övriga uppgifter och slutlig SRU. K3 har egna kontroller, jämförelser, noter, skatteavstämning och PDF-arkiv. Utökad kontroll av migrationskvitton för 612 och 613. Höll ihop notrubrik och inledning även vid sidbrytning i K3.

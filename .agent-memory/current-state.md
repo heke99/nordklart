@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2027-01-02 — omprov av 54 bokslutsfynd
+
+Utgångspunkt main b847623b. Alla 54 fynd i bokslutsplanen har omprov i docs/audits/system/omprov-54.md. Produktionsdatabasen har 617 migreringar med verifierade kontrollsummor. PR 35 gäller appen. Kontrollera senaste SHA i GitHub, Vercel och Railway för aktuell driftsättning.
+
 ## 2027-01-01 — granskad NE och K3 som PDF
 
 Utgångspunkt main eaadf711. NE kan granskas och exporteras för 2025 och 2026. Mindre fristående privata AB inom K3-stödet kan låsa en PDF efter avstämning. Migration 613 är tillämpad i produktion. Inga myndighetsanrop.

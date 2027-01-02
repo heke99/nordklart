@@ -58,6 +58,13 @@ const DEPLOYMENTS = [
     files: 613,
     prefix: '01813ca1bfda9bc340e6acdcc5f5d5cd4ef991e59899e0f0b9a7aaee80b0e801',
   },
+  {
+    version: '20270102144132',
+    name: 'nordklart_pr35_review_614_to_617',
+    sql: 'bb4ab150fdfbf6daba8716ffac889b4d82e6c34f4072cfa37010625ceb4acc51',
+    files: 617,
+    prefix: '929b3f308b3b3b68823ff4a59760450769d8b6f6bc180b456e62754897fd26b0',
+  },
 ]
 
 export async function verifyReconciliationReceipt(client, migrations) {
