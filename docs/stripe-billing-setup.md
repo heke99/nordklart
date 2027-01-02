@@ -9,8 +9,12 @@ Set these in the environment that runs the Next.js application. Use separate tes
 ```bash
 STRIPE_SECRET_KEY=<api-secret-for-this-environment>
 STRIPE_WEBHOOK_SECRET=<signing-secret-for-this-endpoint>
+STRIPE_TAX_ENABLED=true
+STRIPE_TAX_MODE=automatic
 NEXT_PUBLIC_APP_URL=https://app.example.se
 ```
+
+Checkout checks for a Stripe secret or restricted key, an endpoint signing secret and automatic tax before it reserves a purchase. The billing screen and the API use the same check. With incomplete settings the API returns HTTP 503. The integration status identifies the mode from the key format. It cannot verify delivery, the account, tax registration or a published price. Verify those separately with the isolated payment test below.
 
 The following settings are optional.
 

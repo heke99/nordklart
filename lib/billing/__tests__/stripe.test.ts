@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import { amountToMinorUnits, createStripeCheckoutSession, getStripeTaxSettings, verifyStripeWebhookSignature } from '@/lib/billing/stripe'
+import { amountToMinorUnits, createStripeCheckoutSession, getStripeTaxSettings, isStripeCheckoutConfigured, verifyStripeWebhookSignature } from '@/lib/billing/stripe'
 
 const previousSecret = process.env.STRIPE_WEBHOOK_SECRET
 const previousTaxEnabled = process.env.STRIPE_TAX_ENABLED
@@ -19,6 +19,24 @@ afterEach(() => {
 })
 
 describe('Stripe signing and tax helpers', () => {
+  it('does not open checkout without a signing secret and automatic tax', () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'rk_test_fixture')
+    vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
+    vi.stubEnv('STRIPE_TAX_MODE', undefined)
+    try {
+      for (const secret of [undefined, '   ', 'whsec_', 'placeholder']) {
+        vi.stubEnv('STRIPE_WEBHOOK_SECRET', secret)
+        expect(isStripeCheckoutConfigured()).toBe(false)
+      }
+      vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local')
+      expect(isStripeCheckoutConfigured()).toBe(true)
+      vi.stubEnv('STRIPE_TAX_ENABLED', 'false')
+      expect(isStripeCheckoutConfigured()).toBe(false)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('accepts a valid signed raw webhook payload', () => {
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_secret'
     const timestamp = String(Math.floor(Date.now() / 1000))

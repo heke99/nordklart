@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2027-01-02 — kassans betalningsbesked
+
+Vercels lista över projektets miljövariabler saknade Stripe i produktion och preview. Endast testkonton tillgängliga. Ingen direkt testleverans till egen testinstallation. Inga skarpa priser publicerade. Kontroll av nyckelformat bevisar varken leverans eller rätt säljare.
+
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 
 Alla 15 aktiva prisversioner på aktiva planer matchar testkatalogen men saknar produktionspriser och skatteklass i Supabase. Alla tre tillgängliga Stripe-anslutningar var i testläge. Koppla aldrig test-ID i produktion. Ingen skarp betalning eller myndighetsinlämning. K3 avser PDF för mindre fristående privata AB inom stödet. N9, avvikande fondhistorik och företagsuppgifter kräver separat underlag.

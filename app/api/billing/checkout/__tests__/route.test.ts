@@ -35,7 +35,7 @@ vi.mock('@/lib/billing/access', () => ({
 }))
 
 vi.mock('@/lib/billing/stripe', () => ({
-  isStripeConfigured: () => true,
+  isStripeCheckoutConfigured: vi.fn(() => true),
   stripePriceMatchesPlan: vi.fn().mockResolvedValue(true),
   reconcileCheckout: vi.fn(),
   expireStripeCheckoutSession: vi.fn().mockResolvedValue({ status: 'expired' }),
@@ -93,6 +93,20 @@ describe('POST /api/billing/checkout — year-end one-time', () => {
     enqueueUser({data:{entity_type:'enskild_firma'},error:null})
     requireAuthMock.mockResolvedValue({ user: { id: 'user-1', email: 'a@b.se' }, supabase: mockUserSupabase })
     canManageBillingMock.mockResolvedValue(true)
+  })
+
+  it.each([
+    ['subscription', {}],
+    ['year-end', { fiscalPeriodId: PERIOD_ID, externalCompletion: true }],
+  ] as const)('blocks %s before reserving a checkout when payment confirmation is unavailable', async (_, selection) => {
+    const stripe = await import('@/lib/billing/stripe')
+    vi.mocked(stripe.isStripeCheckoutConfigured).mockReturnValueOnce(false)
+    const { response, insert } = await checkoutWithWrites({ planVersionId: VERSION_ID, ...selection })
+    expect(response.status).toBe(503)
+    expect(mockServiceSupabase.from).not.toHaveBeenCalled()
+    expect(insert).not.toHaveBeenCalled()
+    expect(stripe.createStripeCustomer).not.toHaveBeenCalled()
+    expect(stripe.createStripeCheckoutSession).not.toHaveBeenCalled()
   })
 
   it.each([

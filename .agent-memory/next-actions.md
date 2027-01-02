@@ -1,5 +1,9 @@
 # Nästa exakta åtgärder
 
+## 2027-01-02 — kassans betalningsbesked
+
+Följ docs/stripe-billing-setup.md när separat testinstallation och rätt livekonto finns. Verifiera webhook, automatisk moms, kvitto och åtkomst för varje köpsätt. Konfigurera test och produktion separat och skapa nya prisversioner via plattformsgränssnittet.
+
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 
 Kontrollera status för PR 35 samt båda driftmiljöerna för samma SHA. När rätt Stripe-livekonto finns, jämför juridisk säljare, registrering, priser, momskod, valuta och intervall mot respektive aktiv version innan koppling. Behåll spärren vid saknade prisuppgifter. Myndighetsöverföring är uppskjuten.
