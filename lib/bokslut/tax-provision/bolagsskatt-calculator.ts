@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { roundOre, sumOre } from '@/lib/money'
+import { currentTax } from '@/lib/reports/ink2/tax-review'
 import type { ProposedDisposition } from '../types'
 
 /** Bolagsskatt rate. 20.6 % since 2021 (gäller räkenskapsår påbörjat efter 31 dec 2020). */
@@ -76,7 +77,7 @@ export async function calculateBolagsskatt(
   // (handled as inrullat underskott in INK2, not here).
   const taxableResultClamped = Math.max(0, Math.floor(taxableResult / 10) * 10)
   const taxRate = input.taxRate ?? BOLAGSSKATT_RATE
-  const taxAmount = Math.floor(roundOre(taxableResultClamped * taxRate))
+  const taxAmount = currentTax(taxableResult, taxRate)
   const taxAlreadyBooked = input.taxAlreadyBooked ?? 0
   const outstanding = roundOre(taxAmount - taxAlreadyBooked)
   const taxRateLabel = `${roundOre(taxRate * 100).toLocaleString('sv-SE')} %`

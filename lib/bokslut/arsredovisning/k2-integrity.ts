@@ -1,3 +1,4 @@
+import { ledgerReviewProblems } from './ledger-review'
 import { dispositionProblem, formatProfitDispositionText } from './disposition'
 import { k2TransitionProblem, transitionNoteProblem } from './k2-transition'
 import { parentDisclosureProblem, parentNoteProblem } from './parent-disclosure'
@@ -18,7 +19,7 @@ import type { ArsredovisningData, FlerarsoversiktRow, NoteEntry } from './types'
 type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences' | 'assetBasis'>
 type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
-const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
+const kr = (n: number) => annualPeriodLabel(n.toLocaleString('sv-SE')) + ' kr'
 
 // An incomplete comparison can have empty totals but populated detail lines.
 // Even an explicit zero requires a prior period in the final report.
@@ -80,7 +81,7 @@ export function columnProblems(model: Model, column: Column, year: string, overv
     recomputed.obeskattadeReserver[column] ?? 0,
   )
   if (overview && !overview.data_missing && overview.soliditet_pct !== ratio) {
-    const expected = ratio === null ? 'sakna värde vid noll balansomslutning' : 'vara ' + ratio.toLocaleString('sv-SE') + ' %'
+    const expected = ratio === null ? 'sakna värde vid noll balansomslutning' : 'vara ' + annualPeriodLabel(ratio.toLocaleString('sv-SE')) + ' %'
     problems.push({ code: 'K2_EQUITY_RATIO_MISMATCH', message:
       `${year}: soliditeten i flerårsöversikten ska ${expected}. Kontrollera eget kapital, obeskattade reserver och tillgångar.` })
   }
@@ -98,14 +99,15 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
     if (!assetPostFor(row)
         || roundOre(row.ibAnskaffning + row.tillkommande - row.avgaende) !== row.ubAnskaffning
         || roundOre(row.ibAck + row.aretsAvskrivning - row.avgaendeAck) !== row.ubAck
-        || roundOre(row.ubAnskaffning - row.ubAck) !== row.ubRedovisat) {
+        || (row.impairment && roundOre(row.impairment.opening + row.impairment.change) !== row.impairment.closing)
+        || roundOre(row.ubAnskaffning - row.ubAck - (row.impairment?.closing ?? 0)) !== row.ubRedovisat) {
       problems.push({ code: 'K2_ASSET_MOVEMENT', message: `Anläggningsnoten för ${row.category} går inte att stämma av. Kontrollera anskaffningar, avyttringar och avskrivningar.` })
     }
   }
   for (const post of assetPosts) {
     const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
-    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck))
+    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck - (row.impairment?.opening ?? 0)))
     const ub = sumOre(matchingRows.map(row => row.ubRedovisat))
     for (const column of ['current', 'previous'] as const) {
       if (column === 'previous' && model.totals.tillgangar.previous == null) continue
@@ -185,7 +187,7 @@ export function directlyPrecedes(start: string | undefined, end: string | undefi
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
-  const problems: Problem[] = annotationProblems(data.noter)
+  const problems: Problem[] = [...annotationProblems(data.noter), ...ledgerReviewProblems(data)]
   if (data.forvaltningsberattelse.egen_kapital_changes?.some(row => /manuell granskning|ej klassificerad/i.test(row.label))) {
     problems.push({ code: 'EQUITY_ROLLFORWARD_UNEXPLAINED',
       message: 'Förändringen av eget kapital innehåller en ej klassificerad rörelse.' })

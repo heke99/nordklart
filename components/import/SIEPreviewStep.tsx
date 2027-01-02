@@ -37,7 +37,11 @@ export default function SIEPreviewStep({
   onBack,
 }: SIEPreviewStepProps) {
   const errors = issues.filter((i) => i.severity === 'error')
-  const warnings = issues.filter((i) => i.severity === 'warning')
+  const warnings = [...new Set([
+    ...(preview.warnings ?? []),
+    ...issues.filter(i => i.severity === 'warning' && !preview.warnings?.includes(i.message))
+      .map(i => `Line ${i.line}: ${i.message}`),
+  ].map(message => message.replace(/^Line (\d+): /, 'Rad $1: ')))]
 
   // Only block on actual parsing errors, not unmapped accounts
   // (users need to proceed to mapping step to fix unmapped accounts)
@@ -180,6 +184,27 @@ export default function SIEPreviewStep({
         </Card>
       </div>
 
+      {(preview.balanceOnly || preview.openingVoucher) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{preview.balanceOnly ? 'Saldounderlag' : `Ingående balans i verifikation ${preview.openingVoucher}`}</CardTitle>
+            <CardDescription>
+              {preview.balanceOnly
+                ? 'Endast dessa ingående saldon kan bokföras. Utgående saldon och årets resultat läses för kontroll. Ersätt med SIE4 inför bokslut.'
+                : 'Öppningen bokförs en gång med verifikationerna.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="max-h-48 overflow-y-auto">
+            {preview.openingRows?.map(({ account, amount }, i) => (
+              <div className="flex justify-between tabular-nums" key={i}>
+                <span>{account}</span><span>{formatCurrency(amount)}</span>
+              </div>
+            ))}
+            {!preview.openingRows?.length && <p>Inga ingående saldon finns att bokföra.</p>}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Bank-transaction overlap — double-booking risk shown BEFORE import */}
       {(preview.bankTransactionOverlapCount ?? 0) > 0 && (
         <Card className="border-warning/50">
@@ -317,6 +342,17 @@ export default function SIEPreviewStep({
         </CardContent>
       </Card>
 
+      {!!preview.differentAccountNames?.length && (
+        <details className="rounded-lg border p-4 text-sm">
+          <summary className="cursor-pointer">Konton med avvikande namn i filen ({preview.differentAccountNames.length})</summary>
+          <ul className="mt-2 max-h-48 overflow-y-auto">
+            {preview.differentAccountNames.map(({ number, source, target }) => (
+              <li key={number}>{number} {source} (BAS {target})</li>
+            ))}
+          </ul>
+        </details>
+      )}
+
       {/* Excluded system accounts info */}
       {preview.excludedSystemAccounts.length > 0 && (
         <div className="flex items-start gap-2 rounded-lg border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
@@ -369,10 +405,10 @@ export default function SIEPreviewStep({
             </div>
           </CardContent>
         </Card>
-      ) : preview.mappingStatus.mapped === preview.mappingStatus.total && preview.mappingStatus.total > 0 && (
+      ) : !preview.requiresMapping && preview.mappingStatus.mapped === preview.mappingStatus.total && preview.mappingStatus.total > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-success/50 bg-success/5 px-4 py-3 text-sm">
           <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
-          <span>Alla konton skapade och automatiskt kopplade</span>
+          <span>Alla konton har fått en föreslagen koppling</span>
         </div>
       )}
 
@@ -413,18 +449,15 @@ export default function SIEPreviewStep({
               Varningar ({warnings.length})
             </CardTitle>
             <CardDescription>
-              Dessa varningar blockerar inte importen men bör granskas.
+              Granska uppgifterna innan du fortsätter.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2 max-h-48 overflow-y-auto">
-              {warnings.map((issue, i) => (
-                <div key={`warning-${i}`} className="text-sm flex gap-2 text-warning">
+              {warnings.map((message, i) => (
+                <div key={i} className="text-sm flex gap-2 text-warning">
                   <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
-                  <span>
-                    <span className="font-mono text-xs opacity-70">Rad {issue.line}</span>{' '}
-                    {issue.message}
-                  </span>
+                  <span>{message}</span>
                 </div>
               ))}
             </div>
@@ -438,7 +471,7 @@ export default function SIEPreviewStep({
           Tillbaka
         </Button>
         <Button className="min-h-11" onClick={onContinue} disabled={hasBlockingErrors}>
-          {preview.mappingStatus.lowConfidence > 0 || preview.mappingStatus.unmapped > 0
+          {preview.requiresMapping || preview.mappingStatus.lowConfidence > 0 || preview.mappingStatus.unmapped > 0
             ? 'Granska mappningar'
             : 'Fortsätt'}
           <ArrowRight className="ml-2 h-4 w-4" />

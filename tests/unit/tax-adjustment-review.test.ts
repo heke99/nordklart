@@ -7,7 +7,10 @@ vi.mock('@/lib/api/with-route-context', () => ({
 vi.mock('@/lib/year-end/access', () => ({ requireYearEndAccess: async () => ({ allowed: true }) }))
 vi.mock('@/lib/reports/ink2/ink2-engine', () => ({}))
 vi.mock('@/lib/reports/ne-bilaga/ne-engine', () => ({}))
-vi.mock('@/lib/tax-declaration/adjustments', () => ({}))
+const previous = vi.hoisted(() => [] as object[])
+vi.mock('@/lib/tax-declaration/adjustments', () => ({
+  listTaxDeclarationAdjustments: async () => previous,
+}))
 
 const positive = { form: 'INK2', field_code: '7132', amount: 80000 }
 const negative = { form: 'INK2', field_code: '7133', amount: 0 }
@@ -47,4 +50,21 @@ it('T8 rejects overlapping values, misplaced fields, incorrect signs and fractio
     expect(rpc).not.toHaveBeenCalled()
   }
   expect((await submit([positive], 'NE')).status).toBe(400)
+})
+
+it('checks 4.14 reductions against new and retained adjustments', async () => {
+  const prior = {form:'INK2S',field_code:'7763',amount:10000}
+  const permanent = {form:'INK2S',field_code:'7671',amount:8000}
+  const restricted = {form:'INK2S',field_code:'7672',amount:2000}
+  expect((await submit([prior, permanent, restricted])).status).toBe(200)
+  expect((await submit([prior, {...permanent, amount:11000}])).status).toBe(400)
+  previous.push(...[prior, permanent, restricted].map(row => ({...row,source:'user_input'})))
+  try {
+    expect((await submit([restricted])).status).toBe(200)
+    for (const change of [{...prior,amount:9999}, {...restricted,amount:2001}]) {
+      const result = await submit([change])
+      expect(result.status).toBe(400)
+      expect(result.rpc).not.toHaveBeenCalled()
+    }
+  } finally { previous.length = 0 }
 })

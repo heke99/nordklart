@@ -216,6 +216,7 @@ interface AssetWithComponents {
   acquisition_date: string
   acquisition_cost: number
   accumulated_depreciation?: number
+  has_impairment?: boolean
   k3_components: unknown | null
   disposed_at: string | null
   useful_life_months: number
@@ -273,7 +274,7 @@ export function buildMateriellaAnlaggningsNot(params: {
   if (active.length === 0) return null
 
   const linesOut: string[] = [
-    'Materiella anläggningstillgångar redovisas till anskaffningsvärde med avdrag för ackumulerade avskrivningar.',
+    'Materiella anläggningstillgångar redovisas till anskaffningsvärde med avdrag för ackumulerade avskrivningar och eventuella nedskrivningar.',
     '',
   ]
 
@@ -316,6 +317,7 @@ export function buildMateriellaAnlaggningsNot(params: {
       const amounts = (cost: number, accumulated: number | null) => {
         const acquisition = `anskaffningsvärde ${fmt(cost)} kr`
         if (accumulated === null) return acquisition
+        if (asset.has_impairment) return acquisition + ', ackumulerad avskrivning ' + fmt(accumulated) + ' kr'
         return `${acquisition}, ackumulerad avskrivning ${fmt(accumulated)} kr, bokfört värde ${fmt(roundOre(cost - accumulated))} kr`
       }
       for (const c of components) {

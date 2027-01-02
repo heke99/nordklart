@@ -6,7 +6,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
-import { Upload, FileText, AlertCircle, CheckCircle, Loader2, XCircle, RefreshCw } from 'lucide-react'
+import { Upload, AlertCircle, CheckCircle, Loader2, XCircle, RefreshCw } from 'lucide-react'
 
 const LOADING_PHASES = [
   { message: 'Läser fil...', progress: 10 },
@@ -202,7 +202,7 @@ export default function SIEUploadStep({ onFileSelect, isLoading, error, errorTyp
                   <div className="text-sm text-muted-foreground pt-1 border-t border-border/50 mt-2">
                     {(errorType === 'duplicate' || errorType === 'duplicate_period') && (
                       <div className="space-y-2">
-                        <p>Den befintliga importens verifikationer kommer att makuleras (status ändras till &quot;makulerad&quot;). De finns kvar som spårbar historik.</p>
+                        <p>När du godkänner och bokför ersättningen skapas motverifikationer för den tidigare importen. Originalen finns kvar i historiken.</p>
                         {duplicateImportId && onReplace && (
                           <Button
                             variant="outline"
@@ -291,7 +291,7 @@ export default function SIEUploadStep({ onFileSelect, isLoading, error, errorTyp
           <CardContent className="text-sm text-muted-foreground">
             <ul className="space-y-1">
               <li><strong>SIE4</strong> - Full historik med alla verifikationer (rekommenderas)</li>
-              <li><strong>SIE1</strong> - Endast årssaldon (enklare import)</li>
+              <li><strong>SIE1</strong> - Saldounderlag. Endast ingående balans kan bokföras. Årets verifikationer saknas.</li>
             </ul>
           </CardContent>
         </Card>

@@ -38,7 +38,7 @@ function Rows({
               </th>
               {key === 'B11' || key === 'B12' ? (
                 <td colSpan={2}>
-                  {key === 'B11' ? 'Obeskattade reserver ingår i eget kapital' : 'Avsättningar får inte göras'}
+                  {key === 'B11' ? 'Obeskattade reserver redovisas inte i K1' : 'Avsättningar får inte göras'}
                 </td>
               ) : (
                 <>
@@ -80,7 +80,7 @@ function Sheet({
       <p>
         Räkenskapsår {data.year.start} – {data.year.end} · Verksamhetens art är {business}
       </p>
-      <Rows title="Balansräkning" labels={NE_BALANCE_LABELS} amounts={data.balance} />
+      <Rows title="Balansräkning" labels={NE_BALANCE_LABELS} amounts={{ ...data.balance }} />
       <p>
         Summa tillgångar {money.format(data.assets)} kr · Summa skulder och eget kapital{' '}
         {money.format(data.funds)} kr
@@ -114,6 +114,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
   const [business, setBusiness] = useState('')
   const [name, setName] = useState('')
   const [date, setDate] = useState('')
+  const [accountsConfirmed, setAccountsConfirmed] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState(false)
@@ -127,6 +128,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
     name.trim() &&
     business.trim() &&
     validDate
+  const needsConfirmation = Boolean(data?.confirmations?.length) && !accountsConfirmed
   const sheet = valid && data && <Sheet data={data} name={name} date={date} business={business} />
   async function load(printButton?: HTMLButtonElement) {
     setLoading(true)
@@ -141,6 +143,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
         return
       }
       if (printButton) {
+        if (needsConfirmation) return
         // A reopened year or changed amounts must not leave the old signing copy available.
         if (JSON.stringify(body.data) !== JSON.stringify(data)) {
           setData(undefined)
@@ -160,6 +163,7 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
         }
         return
       }
+      setAccountsConfirmed(false)
       setData(body.data)
     } catch {
       setData(undefined)
@@ -226,7 +230,15 @@ function StatementForm({ periodId, periodStart, periodEnd, companyId, acknowledg
                 <>
                   {sheet}
                   <p>Du ansvarar för att skriva under, datera underskriften och spara handlingen tillsammans med bokslutsunderlagen. Skriv under på papper. En elektronisk handling kräver en avancerad elektronisk underskrift utanför Nordklart.</p>
-                  <Button type="button" disabled={loading} onClick={event => load(event.currentTarget)}>Skriv ut för underskrift</Button>
+                  {Boolean(data?.confirmations?.length) && <div className="space-y-2 rounded-md border p-3">
+                    <ul className="list-disc pl-5">{data?.confirmations.map(text => <li key={text}>{text}</li>)}</ul>
+                    <label className="flex items-start gap-2">
+                      <input type="checkbox" checked={accountsConfirmed} disabled={loading}
+                        onChange={event => setAccountsConfirmed(event.target.checked)} />
+                      Jag har stämt av de markerade kontona mot bokslutsunderlagen och kontrollerat att de hör till företaget och rätt balans- eller resultatpost.
+                    </label>
+                  </div>}
+                  <Button type="button" disabled={loading || needsConfirmation} onClick={event => load(event.currentTarget)}>Skriv ut för underskrift</Button>
                   {expanded && createPortal(
                     <div id="k1-print" className="hidden">
                       <style>

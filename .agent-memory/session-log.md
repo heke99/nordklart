@@ -1,5 +1,9 @@
 # Sessionslogg
 
+## 2027-01-02 — omprov av 54 bokslutsfynd
+
+Parallella omprov av S1–S12, A1–A13, N1–N11, Å1–Å12 och F1–F6. Fann även en för tidig länk vid engångsköp och olika SRU-koder mellan klient och databas. Produktionsmigrering 20270102144132 applicerade 614–617 i en transaktion. Verifierade registrering, 617 kontrollsummor, fem ändrade funktioner och tre nya triggers. Inga ändrade verifikationer, skarpa köp eller inlämningar.
+
 ## 2027-01-01 — granskad NE och K3 som PDF
 
 Delad granskning av NE, K3, UI och arkiv. Rättade även separat provberäkning, K3-länkar, R28 för naturvårdskonto och migreringskontrollen. Provkörningen fångade en äldre kvittofunktion före driftsättning. Korrigerad migration 20270101214500_k3_pdf_and_ne_review.sql verifierades lokalt och driftsattes med kvitto 20270101215438. Sidbrytning rättad efter visuell kontroll av K3-PDF. Test med 42 noter inklusive en flersidig not.

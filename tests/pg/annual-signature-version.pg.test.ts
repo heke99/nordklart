@@ -1,3 +1,4 @@
+import { annualPaper } from './annual-review-fixture'
 import { expect, it } from 'vitest'
 import { getClient } from './setup'
 import { insertAuthUser, insertCompany, insertCompanyMember, insertFiscalPeriod } from './fixtures'
@@ -43,9 +44,9 @@ it('F140 checks real Swedish dates and rotates requests without editing the sign
     await db.query('rollback to valid_date')
     await sign("'2023-12-31 23:30:00+00'")
     await db.query(
-      `insert into arsredovisning_narratives(company_id,fiscal_period_id,report_date,agm_date,agm_accounts_adopted,certificate_signed_at,in_liquidation)
-      values ($1,$2,'2024-01-01','2024-09-10',true,'2024-09-11',false)`,
-      ids,
+      `insert into arsredovisning_narratives(company_id,fiscal_period_id,report_date,agm_date,agm_accounts_adopted,certificate_signed_at,in_liquidation,annual_review,long_term_debt_over_five_years)
+      values ($1,$2,'2024-01-01','2024-09-10',true,'2024-09-11',false,$3,0)`,
+      [...ids, annualPaper.annual_review],
     )
     for (const set of [
       "report_date='2024-01-02'",
@@ -64,9 +65,9 @@ it('F140 checks real Swedish dates and rotates requests without editing the sign
     await db.query(
       `insert into annual_report_versions(project_id,company_id,fiscal_period_id,version_number,status,
       canonical_snapshot,core_amounts,validation_report,pdf_document_id,pdf_sha256,combined_sha256,signed_at)
-      select p.id,p.company_id,p.fiscal_period_id,1,'signed','{"original":true,"company":{"in_liquidation":false}}','{}','{}',d.id,d.sha256_hash,repeat('b',64),now()
+      select p.id,p.company_id,p.fiscal_period_id,1,'signed',$2,'{}','{}',d.id,d.sha256_hash,repeat('b',64),now()
       from annual_report_projects p join document_attachments d using(company_id) where p.company_id=$1`,
-      [company],
+      [company, { ...annualPaper, original: true, accounting_framework: 'k2', company: { in_liquidation: false } }],
     )
     await db.query(
       `update annual_report_projects set current_version_id=(select id from annual_report_versions where company_id=$1),

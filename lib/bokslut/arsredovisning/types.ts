@@ -100,6 +100,9 @@ export interface ArsredovisningData {
   accounting_framework: 'k2' | 'k3'
   framework_assessment?: FrameworkAssessmentInput | null
   framework_version?: 'previous' | 'new' | null
+  annual_review?: import('./ledger-review').AnnualReview | null
+  review_basis?: import('./ledger-review').AnnualReviewBasis
+  prior_staff_average?: number | null
   k3_review?: import('./k3-review').K3Review | null
   k3_tax?: import('./k3-report').K3Tax
   k3_issues?: string[]
@@ -115,6 +118,7 @@ export interface ArsredovisningData {
     events_after_balance_sheet?: string
     /** Har kontrollbalansräkning upprättats? */
     kontrollbalans_required: boolean
+    control_balance?: 'not_required' | 'required' | 'prepared' | null
     flerarsoversikt: FlerarsoversiktRow[]
     /** Förändring av eget kapital. */
     egen_kapital_changes: EgenKapitalRow[]
@@ -175,6 +179,7 @@ export interface ArsredovisningData {
     period_end?: string
     source_type?: 'established_annual_report' | 'final_report_snapshot' | 'manually_verified' | null
     source_label?: string | null
+    source_framework?: 'k2' | 'k3' | null
     verified_at?: string | null
     verified_by?: string | null
   } | null

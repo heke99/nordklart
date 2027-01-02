@@ -70,12 +70,25 @@ async function seedCompany(overrides: { isClosed?: boolean; shortYear?: boolean 
 //     per period even when the RPC is bypassed.
 //   - post_currency_revaluation: snapshot-key idempotency + controlled replace.
 
+// These continuity tests assert the gross result as the closing balance.
+// Supply the offset that makes it the net result as well.
+async function carryLoss(companyId: string, periodId: string, userId: string) {
+  await getPool().query(
+    `INSERT INTO public.tax_declaration_adjustments(company_id, fiscal_period_id, declaration_type, form,
+      field_code, amount, description, source, requires_review, approved_by, approved_at, created_by)
+     VALUES ($1,$2,'INK2','INK2S','7763',10000,'Styrkt tidigare underskott','user_input',false,$3,now(),$3)`,
+    [companyId, periodId, userId],
+  )
+}
+
 async function postSimpleActivity(params: {
   userId: string
   companyId: string
   fiscalPeriodId: string
   amount?: number
+  taxable?: boolean
 }): Promise<void> {
+  if (!params.taxable) await carryLoss(params.companyId, params.fiscalPeriodId, params.userId)
   const pool = getPool()
   const entryId = randomUUID()
   const amount = params.amount ?? 1000
@@ -180,6 +193,7 @@ describe('execute_year_end_closing (atomic close)', () => {
     }
     await book(fiscalPeriodId, 'manual', '2025-03-01', net > 0 ? '1930' : '5010',
       net > 0 ? '3001' : '2990', Math.abs(net))
+    await carryLoss(companyId, fiscalPeriodId, userId)
     const first = await closePeriodViaRpc(companyId, fiscalPeriodId, userId, 'first')
     const next = String(first.next_period_id)
     const confirm = (amount: string | null, date: string | null, actor = userId) =>
@@ -209,6 +223,7 @@ describe('execute_year_end_closing (atomic close)', () => {
         [companyId,next,fiscalPeriodId],
       )
     }
+    await carryLoss(companyId, next, userId)
     await book(next, 'manual', '2025-09-01', '1930', '3001', 500)
     const blocked = async () => (await pool.query(
       `SELECT code FROM public.year_end_db_blockers($1,$2) WHERE code='prior_result_on_2099'`,
@@ -291,7 +306,7 @@ describe('execute_year_end_closing (atomic close)', () => {
 
   it('posts disposition, tax and accrual separately before one canonical closing entry', async () => {
     const { userId, companyId, fiscalPeriodId } = await seedCompany()
-    await postSimpleActivity({ userId, companyId, fiscalPeriodId })
+    await postSimpleActivity({ userId, companyId, fiscalPeriodId, taxable: true })
 
     await stageAdjustmentGroup(companyId, fiscalPeriodId, userId, 'disposition', [
       {
@@ -318,8 +333,8 @@ describe('execute_year_end_closing (atomic close)', () => {
       adjustment_kind: 'bolagsskatt',
       description: 'Beräknad bolagsskatt',
       journal_lines: [
-        { account_number: '8910', debit_amount: 50, credit_amount: 0 },
-        { account_number: '2510', debit_amount: 0, credit_amount: 50 },
+        { account_number: '8910', debit_amount: 170, credit_amount: 0 },
+        { account_number: '2510', debit_amount: 0, credit_amount: 170 },
       ],
     }])
     await stageAdjustmentGroup(companyId, fiscalPeriodId, userId, 'accrual', [{
@@ -761,6 +776,7 @@ describe('post_currency_revaluation (database-verified FX snapshot, B05)', () =>
     const fx = await post()
     expect(fx.entry_id).toBeTruthy()
     expect((await post()).entry_id).toBe(fx.entry_id)
+    await carryLoss(companyId, fiscalPeriodId, userId)
     const close = () => closePeriodViaRpc(companyId,fiscalPeriodId,userId,'fx-close')
     const result = await close()
     expect(result.revaluation_entry_id).toBe(fx.entry_id)
@@ -915,5 +931,89 @@ describe('FX verification through the atomic close (B01 + B08)', () => {
       [fiscalPeriodId],
     )
     expect(entries[0].n).toBe(0)
+  })
+})
+
+describe('AB final provision and profit appropriation', () => {
+  it.each([0, 15000])('refuses 100,000 profit with %i current tax before locking', async amount => {
+    const seed = await seedCompany()
+    const {companyId, fiscalPeriodId, userId} = seed
+    await postSimpleActivity({...seed, amount:100000, taxable:true})
+    if (amount) await stageAdjustmentGroup(companyId, fiscalPeriodId, userId, 'disposition', [{
+      stable_key:'bolagsskatt', adjustment_kind:'bolagsskatt', description:'Tax',
+      journal_lines:[
+        {account_number:'8910', debit_amount:amount, credit_amount:0},
+        {account_number:'2512', debit_amount:0, credit_amount:amount},
+      ],
+    }])
+    await expect(closePeriodViaRpc(companyId, fiscalPeriodId, userId, 'tax-blocked')).rejects.toThrow('corporate_tax')
+    const {rows} = await getPool().query(
+      'SELECT is_closed,closing_entry_id FROM public.fiscal_periods WHERE company_id=$1 AND id=$2',
+      [companyId, fiscalPeriodId],
+    )
+    expect(rows).toEqual([{is_closed:false, closing_entry_id:null}])
+  })
+
+  it('rejects a changed approved loss in the same transaction, even if tax stays zero', async () => {
+    const seed = await seedCompany()
+    const {companyId, fiscalPeriodId, userId} = seed
+    await postSimpleActivity(seed)
+    await satisfyManualCashReconciliation(seed)
+    const pool = getPool()
+    const {rows:[row]} = await pool.query(
+      `SELECT id FROM public.tax_declaration_adjustments WHERE company_id=$1 AND fiscal_period_id=$2
+       AND field_code='7763'`, [companyId,fiscalPeriodId],
+    )
+    const evidence = {taxable:-9000, ledgerResult:1000, tax:0, alreadyReserved:0,
+      interest:null, adjustments:[{id:row.id, code:'7763', amount:10000}]}
+    const {rows:[preview]} = await pool.query(
+      `SELECT public.create_year_end_preview($1,$2,$3,$4)->>'preview_id' AS id`,
+      [companyId,fiscalPeriodId,userId,{abTax:evidence}],
+    )
+    await pool.query('UPDATE public.tax_declaration_adjustments SET amount=9999 WHERE company_id=$1 AND id=$2',
+      [companyId,row.id])
+    await expect(closePeriodViaRpc(companyId,fiscalPeriodId,userId,'loss-changed',preview.id))
+      .rejects.toThrow('YE_ADJUSTMENTS_CHANGED')
+    const {rows} = await pool.query(
+      'SELECT is_closed,closing_entry_id FROM public.fiscal_periods WHERE company_id=$1 AND id=$2',
+      [companyId, fiscalPeriodId],
+    )
+    expect(rows).toEqual([{is_closed:false, closing_entry_id:null}])
+  })
+
+  it('keeps the original approval in the audit log and requires approval of the new result', async () => {
+    const seed = await seedCompany()
+    const {companyId,fiscalPeriodId,userId} = seed
+    const pool = getPool()
+    await postSimpleActivity({...seed,amount:100000,taxable:true})
+    const approve = async () => (await pool.query(
+      `SELECT public.record_year_end_profit_disposition($1,$2,$3,'{}') AS decision`,
+      [companyId,fiscalPeriodId,userId],
+    )).rows[0].decision
+    const initial = await approve()
+    expect(initial.current_year_result).toBe(100000)
+    await stageAdjustmentGroup(companyId,fiscalPeriodId,userId,'disposition',[
+      {stable_key:'fond',adjustment_kind:'periodiseringsfond_avsattning',description:'P-fond',journal_lines:[
+        {account_number:'8811',debit_amount:25000,credit_amount:0},
+        {account_number:'2125',debit_amount:0,credit_amount:25000},
+      ]},
+      {stable_key:'skatt',adjustment_kind:'bolagsskatt',description:'Skatt',journal_lines:[
+        {account_number:'8910',debit_amount:15450,credit_amount:0},
+        {account_number:'2512',debit_amount:0,credit_amount:15450},
+      ]},
+    ])
+    await closePeriodViaRpc(companyId,fiscalPeriodId,userId,'adjusted-result')
+    const {rows} = await pool.query(
+      'SELECT status FROM public.year_end_profit_dispositions WHERE company_id=$1 AND id=$2',
+      [companyId,initial.id],
+    )
+    expect(rows).toEqual([{status:'superseded'}])
+    expect((await approve()).current_year_result).toBe(59550)
+    const audit = await pool.query(
+      `SELECT old_state->'current_year_result' AS previous, new_state->'current_year_result' AS revised
+       FROM public.audit_log WHERE company_id=$1 AND record_id=$2 AND new_state->>'status'='superseded'`,
+      [companyId,initial.id],
+    )
+    expect(audit.rows).toEqual([{previous:100000,revised:59550}])
   })
 })

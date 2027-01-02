@@ -9,8 +9,9 @@ import { withRouteContext } from '@/lib/api/with-route-context'
 import { errorResponse, errorResponseFromCode } from '@/lib/errors/get-structured-error'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { createServiceClient } from '@/lib/supabase/server'
-import { persistYearEndPreview } from '@/lib/core/bookkeeping/year-end-staging'
+import { persistYearEndPreview, CorporateTaxReviewError } from '@/lib/core/bookkeeping/year-end-staging'
 import { validateBody } from '@/lib/api/validate'
+import { previewBlockerMessage } from '@/lib/year-end/preview-blocker'
 import { YearEndExecutionError } from '@/lib/year-end/execution-error'
 
 /** GET: validate readiness + preview the year-end entries. */
@@ -46,6 +47,12 @@ export const GET = withRouteContext(
       )
       return NextResponse.json({ data: { validation, preview } })
     } catch (err) {
+      const message = err instanceof CorporateTaxReviewError ? err.message : previewBlockerMessage(err)
+      if (message) {
+        return errorResponseFromCode('YEAR_END_READINESS_BLOCKED', opLog, {
+          requestId, messageSv: message, details: { errors: [message] },
+        })
+      }
       opLog.error('year-end preview failed', err as Error)
       return errorResponseFromCode('YEAR_END_PREVIEW_FAILED', opLog, { requestId })
     }

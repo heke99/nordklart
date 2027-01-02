@@ -2,7 +2,7 @@ import type { NEBalanceRutor, NEDeclaration, NEDeclarationRutor, SRUFile, SRURec
 import { NE_SRU_FIELD_CODES } from '@/lib/reports/ne-bilaga/types'
 import { getBranding } from '@/lib/branding/service'
 import { computePeriodSuffix, sruStamp, validateForms, validateInfo } from '../sru/transfer'
-import { completeNE, type NECompletion, type NECompletionRow } from './completion'
+import { completeNE, neBalance, type NECompletion, type NECompletionRow } from './completion'
 
 const CRLF = '\r\n'
 const PROGRAM_VERSION = '1.0'
@@ -88,6 +88,7 @@ function addCompletion(lines: string[], completion: NECompletion, incomeYear: st
   }
   lines.push(input.assisted ? '#UPPGIFT 8046 X' : '#UPPGIFT 8047 X')
   for (const row of Object.keys(NE_ADJUSTMENT_CODES) as (keyof typeof NE_ADJUSTMENT_CODES)[]) {
+    if (input.shareSource === 'jointOnly' && row === 'R12') continue
     if (row === 'R20' && rows.R20 < 0) add('7703', -rows.R20)
     else if (row === 'R12' || (row === 'R47' && !rows.R48)) {
       // Include the transferred result and one final result even at zero.
@@ -129,9 +130,11 @@ function generateBlanketterSru(declaration: NEDeclaration, now: Date, completion
     if (input.responsiblePerson) lines.push('#UPPGIFT 7025 ' + input.responsiblePerson)
   }
 
+  const balance = completion ? neBalance(declaration, completion.input) : declaration.balance
   for (const row of NE_ROW_ORDER) {
+    if (completion?.input.shareSource === 'jointOnly') break
     const value = row.startsWith('B')
-      ? declaration.balance?.[row as keyof NEBalanceRutor]
+      ? balance?.[row as keyof NEBalanceRutor]
       : declaration.rutor[row as keyof NEDeclarationRutor]
     if (typeof value === 'number' && (value !== 0 || (completion && row === 'R11'))) {
       lines.push(`#UPPGIFT ${NE_SRU_FIELD_CODES[row]} ${formatSRUAmount(value)}`)

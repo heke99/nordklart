@@ -18,7 +18,7 @@ import { roundOre } from '@/lib/money'
 import { roundAnnualReportAmount } from '../arsredovisning/format'
 import type { ConceptAmount, ConceptAmounts } from './types'
 
-export const K2_MAPPING_VERSION = 'k2-bas-2026-v3' as const
+export const K2_MAPPING_VERSION = 'k2-bas-2026-v4' as const
 
 export interface TrialBalanceRowLike {
   account_number: string
@@ -41,7 +41,15 @@ export interface TrialBalanceRowLike {
 export interface TrialBalancePair {
   full: TrialBalanceRowLike[]
   preClosing: TrialBalanceRowLike[]
+  purchaseUse?: Record<string, PurchaseUse>
 }
+
+export const purchaseConcepts = {
+  resale: 'HandelsvarorKostnader',
+  production: 'RavarorFornodenheterKostnader',
+  external: 'OvrigaExternaKostnader',
+} as const
+export type PurchaseUse = keyof typeof purchaseConcepts
 
 interface Range {
   start: string
@@ -66,58 +74,65 @@ export const K2_RR_MAPPINGS: PostMapping[] = [
     // Lagerförändring for own production + pågående arbeten. Changes in
     // råvarulager (4910–4929) belong to RavarorFornodenheterKostnader and
     // handelsvaror (4960–4969) to HandelsvarorKostnader per K2 RR.
-    ranges: [r('4930', '4959'), r('4970', '4999')],
+    ranges: [r('4900', '4909'), r('4930', '4959'), r('4970', '4979'), r('4990', '4999')],
   },
   { concept: 'AktiveratArbeteEgenRakning', balance: 'credit', ranges: [r('3800', '3899')] },
   { concept: 'OvrigaRorelseintakter', balance: 'credit', ranges: [r('3900', '3999')] },
   {
     concept: 'RavarorFornodenheterKostnader',
     balance: 'debit',
-    ranges: [r('4000', '4599'), r('4700', '4899'), r('4910', '4929')],
+    // BAS 2026. Direct variable services and subcontracting are production
+    // inputs. A reviewed use can override the default for an individual account.
+    ranges: [r('4100', '4199'), r('4300', '4899'), r('4910', '4929')],
   },
   {
     concept: 'HandelsvarorKostnader',
     balance: 'debit',
-    ranges: [r('4600', '4699'), r('4960', '4969')],
+    ranges: [r('4000', '4099'), r('4200', '4299'), r('4960', '4969'), r('4980', '4989')],
   },
   { concept: 'OvrigaExternaKostnader', balance: 'debit', ranges: [r('5000', '6999')] },
   { concept: 'Personalkostnader', balance: 'debit', ranges: [r('7000', '7699')] },
   {
     concept: 'AvskrivningarNedskrivningarMateriellaImmateriellaAnlaggningstillgangar',
     balance: 'debit',
-    ranges: [r('7800', '7899')],
+    ranges: [r('7700', '7739'), r('7750', '7789'), r('7800', '7899')],
   },
   {
     concept: 'NedskrivningarOmsattningstillgangarUtoverNormalaNedskrivningar',
     balance: 'debit',
-    ranges: [r('7700', '7799')],
+    ranges: [r('7740', '7749'), r('7790', '7799')],
   },
   { concept: 'OvrigaRorelsekostnader', balance: 'debit', ranges: [r('7900', '7999')] },
-  { concept: 'ResultatAndelarKoncernforetag', balance: 'credit', ranges: [r('8000', '8099')] },
+  { concept: 'ResultatAndelarKoncernforetag', balance: 'credit', ranges: [r('8000', '8069'), r('8090', '8099')] },
   {
     concept: 'ResultatAndelarIntresseforetagGemensamtStyrda',
     balance: 'credit',
-    ranges: [r('8100', '8199')],
+    ranges: [
+      r('8100', '8112'), r('8114', '8117'), r('8119', '8122'), r('8124', '8132'),
+      r('8134', '8169'), r('8190', '8199'),
+    ],
   },
   {
     concept: 'ResultatOvrigaforetagAgarintresse',
     balance: 'credit',
-    ranges: [r('8200', '8269')],
+    ranges: [r('8113', '8113'), r('8118', '8118'), r('8123', '8123'), r('8133', '8133')],
   },
   {
     concept: 'ResultatOvrigaFinansiellaAnlaggningstillgangar',
     balance: 'credit',
-    ranges: [r('8270', '8299')],
+    ranges: [r('8200', '8269'), r('8290', '8299')],
   },
   {
     concept: 'OvrigaRanteintakterLiknandeResultatposter',
     balance: 'credit',
-    ranges: [r('8300', '8399')],
+    ranges: [r('8300', '8369'), r('8390', '8399')],
   },
   {
     concept: 'NedskrivningarFinansiellaAnlaggningstillgangarKortfristigaPlaceringar',
     balance: 'debit',
-    ranges: [r('8500', '8599')],
+    ranges: [
+      r('8070', '8089'), r('8170', '8189'), r('8270', '8289'), r('8370', '8389'), r('8500', '8599'),
+    ],
   },
   {
     concept: 'RantekostnaderLiknandeResultatposter',
@@ -210,13 +225,13 @@ export const K2_BR_MAPPINGS: PostMapping[] = [
   {
     concept: 'AndraLangfristigaVardepappersinnehav',
     balance: 'debit',
-    ranges: [r('1350', '1359'), r('1380', '1389')],
+    ranges: [r('1350', '1359')],
   },
   { concept: 'LanDelagareNarstaende', balance: 'debit', ranges: [r('1360', '1369')] },
   {
     concept: 'AndraLangfristigaFordringar',
     balance: 'debit',
-    ranges: [r('1370', '1379'), r('1390', '1399')],
+    ranges: [r('1370', '1399')],
   },
   // Varulager m.m.
   { concept: 'LagerRavarorFornodenheter', balance: 'debit', ranges: [r('1400', '1439')] },
@@ -296,12 +311,12 @@ export const K2_BR_MAPPINGS: PostMapping[] = [
   },
   { concept: 'AretsResultatEgetKapital', balance: 'credit', ranges: [r('2099', '2099')] },
   // Obeskattade reserver
-  { concept: 'Periodiseringsfonder', balance: 'credit', ranges: [r('2100', '2129')] },
+  { concept: 'Periodiseringsfonder', balance: 'credit', ranges: [r('2110', '2139')] },
   { concept: 'AckumuleradeOveravskrivningar', balance: 'credit', ranges: [r('2150', '2159')] },
   {
     concept: 'OvrigaObeskattadeReserver',
     balance: 'credit',
-    ranges: [r('2130', '2149'), r('2160', '2199')],
+    ranges: [r('2100', '2109'), r('2140', '2149'), r('2160', '2199')],
   },
   // Avsättningar
   {
@@ -312,9 +327,9 @@ export const K2_BR_MAPPINGS: PostMapping[] = [
   {
     concept: 'OvrigaAvsattningarPensionerLiknandeForpliktelser',
     balance: 'credit',
-    ranges: [r('2220', '2229')],
+    ranges: [r('2230', '2239')],
   },
-  { concept: 'OvrigaAvsattningar', balance: 'credit', ranges: [r('2230', '2299')] },
+  { concept: 'OvrigaAvsattningar', balance: 'credit', ranges: [r('2220', '2229'), r('2240', '2299')] },
   // Långfristiga skulder
   { concept: 'Obligationslan', balance: 'credit', ranges: [r('2300', '2329')] },
   { concept: 'CheckrakningskreditLangfristig', balance: 'credit', ranges: [r('2330', '2339')] },
@@ -447,10 +462,11 @@ function inRanges(account: string, ranges: Range[]): boolean {
   return ranges.some((range) => account >= range.start && account <= range.end)
 }
 
-function sumForMapping(rows: TrialBalanceRowLike[], mapping: PostMapping): number {
+function sumForMapping(rows: TrialBalanceRowLike[], mapping: PostMapping, uses?: TrialBalancePair['purchaseUse']): number {
   let total = 0
   for (const row of rows) {
-    if (inRanges(row.account_number, mapping.ranges)) {
+    const use = uses && /^4[0-8]\d{2}$/.test(row.account_number) && uses[row.account_number]
+    if (use ? mapping.concept === purchaseConcepts[use] : inRanges(row.account_number, mapping.ranges)) {
       total += netBalance(row, mapping.balance)
     }
   }
@@ -507,7 +523,10 @@ export function mapTrialBalancesToK2(
   const exactBr: ConceptAmounts = {}
 
   for (const mapping of K2_RR_MAPPINGS) {
-    exactRr[mapping.concept] = amount(mapping, current.preClosing, previous?.preClosing ?? null)
+    exactRr[mapping.concept] = {
+      current: sumForMapping(current.preClosing, mapping, current.purchaseUse),
+      previous: previous ? sumForMapping(previous.preClosing, mapping, previous.purchaseUse) : null,
+    }
   }
   for (const mapping of K2_BR_MAPPINGS) {
     exactBr[mapping.concept] = amount(mapping, current.full, previous?.full ?? null)

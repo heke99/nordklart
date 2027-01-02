@@ -62,6 +62,9 @@ const otherLabels = {
   landDepreciation: 'Kvarvarande värdeminskningsavdrag för markanläggningar vid årets slut',
   replacementFunds: 'Ersättningsfonder vid årets slut (endast 2025)',
   allocationCapital: 'Justerat kapitalunderlag för räntefördelning enligt SKV 2196 (±, ange även noll)',
+  otherNegativeCapital: 'Övriga negativa kapitalunderlag, till exempel för handelsbolag (med minustecken, annars noll)',
+  employerPaidIncome: 'Intäkter där uppdragsgivaren betalat arbetsgivaravgifter (ange även noll)',
+  employerPaidCosts: 'Kostnader för dessa intäkter inklusive deras andel av gemensamma kostnader (ange även noll)',
   savedAllocation: 'Sparat positivt fördelningsbelopp vid årets ingång (ange även noll)',
   reserveOpening: 'Periodiseringsfonder vid årets ingång (ange även noll)',
   reserveDue: 'Belopp som senast i år måste återföras av ingående periodiseringsfonder (ange även noll om fonder finns)',
@@ -98,7 +101,7 @@ export const NE_INPUT_FIELDS: AmountField[] = enteredRows.map(key => ({
   signed: key === 'R20' || key === 'R41',
 }))
 export const NE_OTHER_FIELDS: AmountField[] = (Object.keys(otherLabels) as (keyof typeof otherLabels)[]).map(key => ({
-  key, label: otherLabels[key], signed: key === 'allocationCapital' || key === 'expansionCapital',
+  key, label: otherLabels[key], signed: key === 'allocationCapital' || key === 'expansionCapital' || key === 'otherNegativeCapital',
 }))
 export const NE_DEPOSIT_FIELDS = (Object.keys(depositLabels) as (keyof typeof depositLabels)[]).map(key => ({
   key, label: depositLabels[key], signed: false,
@@ -121,6 +124,9 @@ export const neCompletionSchema = z.strictObject({
   simplified: z.boolean().optional(),
   assisted: z.boolean().optional(),
   responsiblePerson: z.string().trim().max(12).optional(),
+  shareSource: z.enum(['lead','jointOnly','ownPlusJoint','ownNEA']).optional(),
+  accountsConfirmed: z.boolean().optional(),
+  adjustmentReason: z.string().trim().max(500).optional(),
   leasedCar: z.boolean().optional(),
   ceased: z.boolean().optional(),
   reviewed: z.boolean().optional(),
@@ -135,11 +141,22 @@ export interface NECompletion {
   savedAllocationClosing: number
   expansionClosing: number
 }
-type BookedNE = Pick<NEDeclaration, 'rutor' | 'balance' | 'fiscalYear'>
+type BookedNE = Pick<NEDeclaration, 'rutor' | 'balance' | 'fiscalYear' | 'bookChecks'> & Partial<Pick<NEDeclaration, 'companyInfo'>>
+export function neBalance(declaration: BookedNE, input: NECompletionInput) {
+  return input.simplified && declaration.bookChecks ? declaration.bookChecks.k1Balance : declaration.balance
+}
+
+export function neConfirmations(declaration: BookedNE, input: NECompletionInput) {
+  const checks = declaration.bookChecks
+  if (!checks || input.shareSource === 'jointOnly') return []
+  return input.simplified ? [...checks.confirm, ...checks.k1Confirm] : checks.confirm
+}
 
 const rates: Record<number, number> = { 2025: 0.0196, 2026: 0.0255 }
 
-function checkBooks({ fiscalYear, balance, rutor }: BookedNE, input: NECompletionInput, errors: string[]) {
+function checkBooks(declaration: BookedNE, input: NECompletionInput, errors: string[]) {
+  const { fiscalYear, rutor, bookChecks } = declaration
+  const balance = neBalance(declaration, input)
   const { start, end } = fiscalYear
   if (fiscalPeriodProblem(start, end) || !/^202[56]-12-31$/.test(end)) {
     errors.push('NE kan färdigställas för giltiga räkenskapsår som slutar 31 december 2025 eller 2026.')
@@ -158,7 +175,48 @@ function checkBooks({ fiscalYear, balance, rutor }: BookedNE, input: NECompletio
     errors.push('Kontrollera eget kapital i B10 mot tillgångar och skulder.')
   }
   if (R11 !== R1+R2+R3+R4-R5-R6-R7-R8-R9-R10) errors.push('R11 stämmer inte med R1–R10.')
-  if (input.simplified && (B11 || B12)) errors.push('B11 och B12 får inte fyllas i vid förenklat årsbokslut.')
+  if (input.shareSource === 'jointOnly') return
+  if (input.simplified) {
+    if (bookChecks?.k1Errors.length) errors.push(...bookChecks.k1Errors)
+    else if (B11 || B12) errors.push('B11 och B12 får inte fyllas i vid förenklat årsbokslut.')
+  }
+  if (neConfirmations(declaration, input).length && !input.accountsConfirmed) {
+    errors.push('Stäm av och bekräfta de markerade kontona mot bokslutsunderlaget.')
+  }
+  if (bookChecks && !input.adjustmentReason) {
+    for (const key of ['R13','R14'] as const) {
+      const evidence = bookChecks.adjustments[key]
+      if (evidence > (input[key] ?? 0)) {
+        errors.push(`Kontrollera ${key} mot konto ${key === 'R13' ? '6982' : '8314'} på ${evidence} kr. Justera beloppet eller förklara avvikelsen.`)
+      }
+    }
+  }
+  if (input.ceased && (bookChecks?.outstanding || Object.values(balance).some(amount => amount !== 0))) {
+    errors.push('Vid avslutad verksamhet får inga tillgångar eller skulder stå kvar. Stäm av uttag, försäljningar och skulder i bokföringen.')
+  }
+}
+
+function checkSharing(declaration: BookedNE, input: NECompletionInput, errors: string[]) {
+  const { shareSource, responsiblePerson } = input
+  if (!shareSource && (input.R18 || input.R19 || responsiblePerson)) {
+    errors.push('Ange om R18 och R19 avser egen NEA eller gemensam verksamhet och vems bokföring som ingår.')
+  }
+  if (shareSource === 'ownNEA' && responsiblePerson) {
+    errors.push('Lämna personnummer för redovisningsansvarig tomt när du endast överför från egen NEA.')
+  }
+  if (shareSource && shareSource !== 'ownNEA') {
+    const own = declaration.companyInfo?.orgNumber?.replace(/\D/g,'').slice(-10)
+    if (!responsiblePerson) errors.push('Ange redovisningsansvarigs personnummer vid gemensam verksamhet.')
+    else if (own && (responsiblePerson.slice(-10) === own) !== (shareSource === 'lead')) {
+      errors.push('Personnumret för redovisningsansvarig stämmer inte med den valda rollen i verksamheten.')
+    }
+  }
+  if (shareSource === 'jointOnly' && input.R18 === undefined && input.R19 === undefined) {
+    errors.push('Ange din andel i R18 eller R19. Skriv noll om andelen är noll.')
+  }
+  if (shareSource === 'jointOnly' && (input.R13 || input.R14 || input.R15 || input.R16)) {
+    errors.push('När någon annan redovisar hela verksamheten börjar du vid R18 eller R19. Töm R13–R16.')
+  }
 }
 
 function checkAnswers(input: NECompletionInput, year: number, errors: string[], warnings: string[]) {
@@ -172,8 +230,6 @@ function checkAnswers(input: NECompletionInput, year: number, errors: string[], 
   if (input.responsiblePerson) {
     const today = sruStamp(new Date()).slice(0, 8).replace(/^(....)(..)(..)$/, '$1-$2-$3')
     if (!personalIdentityValid(input.responsiblePerson, today)) errors.push('Kontrollera redovisningsansvarigs personnummer med 12 siffror.')
-  } else if (input.R18 || input.R19) {
-    errors.push('Ange redovisningsansvarigs personnummer vid gemensam verksamhet i R18 eller R19.')
   }
   if (input.responsiblePerson || input.R20) warnings.push('Stäm av fördelningen mellan delägare eller makar. Eventuell NEA lämnas separat.')
   if (input.R25 || input.R26) warnings.push('Kontrollera underlaget för R25 och R26. Eventuell N8 lämnas separat.')
@@ -324,25 +380,32 @@ export function completeNE(declaration: BookedNE, values: unknown): NECompletion
   const year = Number(declaration.fiscalYear.end.slice(0, 4))
   checkBooks(declaration, input, errors)
   checkAnswers(input, year, errors, warnings)
-  const R12 = declaration.rutor.R11
+  checkSharing(declaration, input, errors)
+  const R12 = input.shareSource === 'jointOnly' ? 0 : declaration.rutor.R11
   const adjusted = calculateAdjustments(R12, {
     r13: input.R13, r14: input.R14, r15: input.R15, r16: input.R16,
     r18: input.R18, r19: input.R19, r20: input.R20, r22: input.R22,
     r23: input.R23, r24: input.R24, r25: input.R25, r26: input.R26, r27: input.R27, r28: input.R28,
   })
   const { R29 } = adjusted
+  if (adjusted.R28 && R29 < 0) errors.push('R28 får inte skapa ett underskott. Räkna om överskottet efter ändringarna i R12–R27.')
   const { R30 = 0, R32 = 0, R34 = 0, R36 = 0, R37 = 0, R38 = 0,
     R40 = 0, R41 = 0, R44 = 0, R45 = 0, R46 = 0 } = input
 
   // IL 33 kap. 3–7 §§. No time-based allocation in the first year with
   // a zero opening basis. Never use an unadjusted annual rate otherwise.
   const regularYear = declaration.fiscalYear.start === year + '-01-01'
+  if ((input.otherNegativeCapital ?? 0) > 0) errors.push('Övriga negativa kapitalunderlag ska ha minustecken.')
+  if ((input.allocationCapital ?? 0) < 0 && input.otherNegativeCapital === undefined) {
+    errors.push('Ange summan av övriga negativa kapitalunderlag, eller noll om du inte har några.')
+  }
   if (!regularYear && (input.allocationCapital || input.savedAllocation || R30)) {
     errors.push('Räntefördelning för ett avvikande räkenskapsår behöver tidsjusteras separat.')
   }
   const allocation = calculateAllocation({
     slrRate: rates[year] ?? 0,
     kapitalunderlag: regularYear ? input.allocationCapital ?? 0 : 0,
+    otherNegativeCapital: input.otherNegativeCapital,
     savedAllocation: input.savedAllocation,
     surplus: input.ceased ? R29 + R32 + R37 : R29,
     desiredAmount: R30,
@@ -357,8 +420,15 @@ export function completeNE(declaration: BookedNE, values: unknown): NECompletion
   const expansionClosing = checkReserves(input, R33, R35, errors)
   const R39 = pensionTax(input, year, errors)
   const R42 = R35 - R36 + R37 - R38 - R39 + R40 - R41
+  const { employerPaidIncome: income = 0, employerPaidCosts: costs = 0 } = input
+  if (input.employerPaidIncome === undefined && (input.category === 'full' || input.category === 'reduced')) {
+    errors.push('Ange de intäkter som uppdragsgivaren betalat arbetsgivaravgifter för, eller noll om de saknas.')
+  }
+  if (income && input.employerPaidCosts === undefined) errors.push('Ange kostnader som hör till uppdragen med arbetsgivaravgifter, även om kostnaden är noll.')
+  if (costs && !income) errors.push('Ange intäkter där uppdragsgivaren betalat arbetsgivaravgifter innan du anger tillhörande kostnader.')
+  if (income) warnings.push(`Redovisa ${income} kr i intäkter och ${costs} kr i kostnader vid INK1 punkt 10.5. Stäm av fördelningen av gemensamma kostnader.`)
   const ceiling = !input.category || input.category === 'none' ? 0 : calculateEgenavgifter({
-    surplusBeforeEgenavgifter: R42,
+    surplusBeforeEgenavgifter: R42 - Math.max(0, income - costs),
     category: input.category === 'reduced' ? 'pensioner' : input.category,
   }).amount
   const R43 = input.R43 ?? ceiling

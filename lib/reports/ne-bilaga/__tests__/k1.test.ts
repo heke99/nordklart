@@ -16,8 +16,8 @@ const d = {
     B7: 0,
     B8: 0,
     B9: 100.35,
-    B10: 80.35,
-    B11: 10,
+    B10: 90.35,
+    B11: 0,
     B12: 0,
     B13: 10,
     B14: 0,
@@ -33,9 +33,9 @@ it('requires a decision on normal turnover and annual report obligations', () =>
   expect(k1Allowed('10', false)).toBe(false)
   expect(k1Allowed('', true)).toBe(false)
 })
-it('includes reserves in equity and checks öre independently of the tax form', () => {
+it('requires reconciled reserves and checks öre independently of the tax form', () => {
   expect(k1Figures(d, 90.35)).toMatchObject({ balance: { B10: 90.35, B11: 0 }, assets: 100.35, funds: 100.35 })
-  expect(d.balance.B10).toBe(80.35)
+  expect(() => k1Figures({ ...d, balance: { ...d.balance, B10:80.35, B11:10 } }, 90.35)).toThrow('B11')
   expect(() => k1Figures(d, 90.34)).toThrow('Resultatet')
   expect(() => k1Figures({ ...d, balance: { ...d.balance, B12: 1 } }, 90.35)).toThrow('Avsättningar')
   expect(() => k1Figures({ ...d, balance: { ...d.balance, B9: 100 } }, 90.35)).toThrow('Balans')

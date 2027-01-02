@@ -73,7 +73,9 @@ async function postActivity(params: {
   await getPool().query(
     `INSERT INTO public.journal_entry_lines
        (journal_entry_id, account_number, debit_amount, credit_amount)
-     VALUES ($1, '1930', $2, 0), ($1, '3001', 0, $2)`,
+     VALUES ($1, '1930', $2, 0), ($1, '3001', 0, $2),
+       ($1, '8910', floor(floor($2::numeric/10)*10*0.206), 0),
+       ($1, '2512', 0, floor(floor($2::numeric/10)*10*0.206))`,
     [entryId, amount],
   )
   await getPool().query(

@@ -23,8 +23,7 @@ export function SieDownloadButton({ periodId, excludeClosing, disabled }: {
     setBusy(true)
     setError(null)
     try {
-      const params = new URLSearchParams({ period_id: periodId })
-      if (excludeClosing) params.set('exclude_closing', 'true')
+      const params = new URLSearchParams({ period_id: periodId, exclude_closing: String(excludeClosing) })
       const response = await fetch('/api/reports/sie-export?' + params, {
         signal: controller.signal, cache: 'no-store', redirect: 'error',
       })

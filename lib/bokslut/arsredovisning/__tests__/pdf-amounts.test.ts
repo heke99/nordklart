@@ -181,6 +181,7 @@ it.each(['previous', 'new'] as const)('Å4 checks a denied prior K2 application 
   expect(runAnnualReportPreflight(data, state).issues.map(i => i.code)).not.toContain('FRAMEWORK_ASSESSMENT_REQUIRED')
   expect(problem()).toBeUndefined()
   data.prior_period!.source_type = 'final_report_snapshot'
+  data.prior_period!.source_framework = 'k2'
   expect(problem()?.message).toMatch(/föregående.*slutversion/i)
   expect(() => ArsredovisningPDF({ data, isDraft: false })).toThrow(/föregående.*slutversion/i)
   expect(() => ArsredovisningPDF({ data, isDraft: true })).not.toThrow()

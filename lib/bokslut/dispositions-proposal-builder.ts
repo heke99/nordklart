@@ -4,11 +4,10 @@ import { buildProjectedLedger } from '@/lib/core/bookkeeping/projected-ledger'
 import { getYearEndRuleset } from '@/lib/core/bookkeeping/year-end-staging'
 import { calculateBolagsskatt, taxBasis } from './tax-provision/bolagsskatt-calculator'
 import { calculateSarskildLoneskatt } from './tax-provision/sarskild-loneskatt-calculator'
-import { NON_DEDUCTIBLE_COST_ACCOUNTS } from '@/lib/reports/ink2/ink2-engine'
+import { projectedBasis, projectedTaxContext } from './tax-provision/reconciliation'
+import { currentTax } from '@/lib/reports/ink2/tax-review'
 import {
-  listExistingPeriodiseringsfonder,
   proposeAvsattning,
-  proposeAteforing,
 } from './reserves/periodiseringsfond-service'
 import type { DispositionsProposal, ProposedDisposition } from './types'
 import { sumOre } from '@/lib/money'
@@ -19,19 +18,10 @@ import type { ProjectedLedger } from '@/lib/core/bookkeeping/projected-ledger'
 // bases, then book only the remaining tax. Never mutate the original entry.
 export function projectedTaxInput(projected: ProjectedLedger) {
   const taxAlreadyBooked = projected.debitMovementInRange('8910', '8910')
+  const allTax = projected.debitMovementInRange('8900', '8989')
   return {
-    resultBeforeTax: sumOre([projected.resultBeforeTax(), taxAlreadyBooked]),
+    resultBeforeTax: sumOre([projected.resultBeforeTax(), allTax]),
     taxAlreadyBooked,
-  }
-}
-
-export function automaticTaxAdjustments(projected: ProjectedLedger, schablonintaktPeriodiseringsfond: number) {
-  return {
-    schablonintaktPeriodiseringsfond,
-    nonDeductibleExpenses: NON_DEDUCTIBLE_COST_ACCOUNTS.reduce(
-      (sum, account) => sum + Math.max(0, projected.debitBalance(account)),
-      0,
-    ),
   }
 }
 
@@ -93,11 +83,9 @@ export async function buildDispositionsProposal(
 
   const proposals: ProposedDisposition[] = []
 
-  const existingFonder = await listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, fiscalPeriodId)
-  const ateforing = proposeAteforing(existingFonder, {
-    period,
-    schablonintaktRate: ruleset.schablonintakt_rate,
-  })
+  const {context, reversals: ateforing} = await projectedTaxContext(
+    supabase, companyId, fiscalPeriodId, period, ruleset.schablonintakt_rate,
+  )
   proposals.push(...ateforing.proposals)
   for (const proposal of ateforing.proposals) projected.applyLines(proposal.lines)
 
@@ -116,20 +104,27 @@ export async function buildDispositionsProposal(
     projected.applyLines(slp.lines)
   }
 
-  const adjustments = automaticTaxAdjustments(projected, ateforing.schablonintaktAmount)
-  const taxableBeforeAvsattning = taxBasis(projectedTaxInput(projected).resultBeforeTax, adjustments).taxableResult
+  const basis = projectedBasis(projected, context)
+  const { manualAdjustments: adjustments, review: taxReview, alreadyReserved } = basis
+  const taxableBeforeAvsattning = taxBasis(basis.resultBeforeTax, adjustments).taxableResult + alreadyReserved
   const avsattning = proposeAvsattning({
     skattemassigtResultatBeforeAvsattning: taxableBeforeAvsattning,
+    alreadyReserved,
     fiscalYear,
     rate: ruleset.periodiseringsfond_rate,
   })
   if (avsattning) {
     proposals.push(avsattning)
-    projected.applyLines(avsattning.lines)
+    if (basis.bookedTax > 0 && currentTax(basis.taxable, ruleset.corporate_tax_rate) === basis.bookedTax) {
+      avsattning.defaultSelected = false
+    } else {
+      projected.applyLines(avsattning.lines)
+    }
   }
 
   const bolagsskatt = await calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
-    ...projectedTaxInput(projected),
+    resultBeforeTax: projectedBasis(projected, context).resultBeforeTax,
+    taxAlreadyBooked: basis.bookedTax,
     taxRate: ruleset.corporate_tax_rate,
     manualAdjustments: adjustments,
   })
@@ -145,5 +140,6 @@ export async function buildDispositionsProposal(
     netResultBefore: resultBeforeTax,
     rulesetVersion: ruleset.version,
     proposals,
+    taxReview,
   }
 }

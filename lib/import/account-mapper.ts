@@ -8,6 +8,7 @@
  * create new, or let the user map manually.
  */
 
+import { sieBasType } from './sie-reconciliation'
 import type {
   SIEAccount,
   AccountMapping,
@@ -157,11 +158,14 @@ export function suggestMappings(
     const existingOverride = overrideMap.get(source.number)
     const mapping = findBestMatch(source, basAccounts, existingOverride)
 
-    if (mapping) {
-      mappings.push(mapping)
+    const conflict = source.accountType && (source.accountType !== sieBasType(source.number)
+      || (mapping && source.accountType !== sieBasType(mapping.targetAccount)))
+    if (mapping && !conflict) {
+      mappings.push({ ...mapping, sourceName: source.name || mapping.sourceName })
     } else {
       // No match found - add with null target
       mappings.push({
+        ...(conflict && { requiredType: source.accountType }),
         sourceAccount: source.number,
         sourceName: source.name,
         targetAccount: '',

@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import {
   K2_BR_MAPPINGS,
   K2_MAPPING_VERSION,
@@ -37,7 +38,7 @@ export interface K2FormalReportNode {
 
 export interface K2FormalReportModel {
   modelVersion: 'k2-risbs-2024-09-12-v1' | 'k3-arl-ab-v1'
-  mappingVersion: 'k2-bas-2026-v1' | 'k2-bas-2026-v2' | typeof K2_MAPPING_VERSION
+  mappingVersion: 'k2-bas-2026-v1' | 'k2-bas-2026-v2' | 'k2-bas-2026-v3' | typeof K2_MAPPING_VERSION
   framework: 'k2' | 'k3'
   taxonomyEntryPointId: string
   taxonomyRegistryId: string
@@ -45,6 +46,7 @@ export interface K2FormalReportModel {
   rr: K2MappingResult['rr']
   br: K2MappingResult['br']
   totals: K2MappingResult['totals']
+  staffAverage?: number
   sourceNetRevenue?: number
   assetBasis?: K2MappingResult['assetBasis']
   dispositionBasis?: K2MappingResult['dispositionBasis']
@@ -611,8 +613,8 @@ export function applyPresentationReclassifications(
         `Presentation reclassification ${row.id} exceeds the abnormal source balance`,
       )
     }
-    source.current = Math.round((source.current + amount) * 100) / 100
-    target.current = Math.round((target.current + amount) * 100) / 100
+    source.current = roundOre(source.current + amount)
+    target.current = roundOre(target.current + amount)
     warnings.push(
       `Presentationsomklassificering konto ${row.account_number}: ${row.source_concept} till ${row.target_concept}, ${amount.toFixed(2)} kr. ${row.reason}`,
     )

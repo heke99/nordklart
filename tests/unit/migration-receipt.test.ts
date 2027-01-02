@@ -66,7 +66,7 @@ it('R3 requires all subsequent migrations in the runner registry', async () => {
   await verifyReconciliationReceipt(fixture([receipt], appended.length, appended.length), appended)
 })
 
-it('matches the exact ordered production receipts and all 613 registry entries', async () => {
+it('matches the ordered receipts through the four review migrations and all 617 registry entries', async () => {
   const batch = {
     version: '20261231201433', name: 'nordklart_pr31_581_to_612', statement_count: 1,
     statement_sha256: '937479678bfd58a93bfff6d4de5c5dd74988d6035f1dfb00ea9926254311128b',
@@ -75,11 +75,20 @@ it('matches the exact ordered production receipts and all 613 registry entries',
     version: '20270101215438', name: 'nordklart_ne_k3_613', statement_count: 1,
     statement_sha256: '9301f79f45aaadf5ea74665f631acc11c53f72c2597678b09fe244c8955ac7eb',
   }
-  const history = [receipt, batch, neK3]
+  const review = {
+    version: '20270102144132', name: 'nordklart_pr35_review_614_to_617', statement_count: 1,
+    statement_sha256: 'bb4ab150fdfbf6daba8716ffac889b4d82e6c34f4072cfa37010625ceb4acc51',
+  }
+  const history = [receipt, batch, neK3, review]
+  await verifyReconciliationReceipt(fixture(history.slice(0, 3)), files)
   await verifyReconciliationReceipt(fixture(history), files)
   for (const rows of [[receipt, neK3], [...history, batch], [receipt, batch, { ...neK3, statement_sha256: '0'.repeat(64) }]]) {
     await expect(verifyReconciliationReceipt(fixture(rows), files)).rejects.toThrow('Unrecognized Supabase')
   }
+  const wrongReview = [...history.slice(0, 3), { ...review, statement_sha256: '0'.repeat(64) }]
+  await expect(verifyReconciliationReceipt(fixture(wrongReview), files)).rejects.toThrow('Unrecognized Supabase')
+  const alteredReview = files.map((item, index) => index === 616 ? { ...item, sha256: '0'.repeat(64) } : item)
+  await expect(verifyReconciliationReceipt(fixture(history), alteredReview)).rejects.toThrow('through #617')
   const edited = files.map((item, index) => index === 612 ? { ...item, sha256: '0'.repeat(64) } : item)
   await expect(verifyReconciliationReceipt(fixture(history), edited)).rejects.toThrow('through #613')
 })

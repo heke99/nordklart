@@ -113,11 +113,23 @@ export async function persistYearEndPreview(
   userId: string,
   preview: YearEndPreview,
 ): Promise<YearEndPreview> {
+  let payload = preview
+  if (preview.closingAccount === '2099') {
+    const { getCompanyEntityType } = await import('@/lib/company/entity-type')
+    if (await getCompanyEntityType(supabase, companyId) === 'aktiebolag') {
+      const { reconcileCorporateTax } = await import('@/lib/bokslut/tax-provision/reconciliation')
+      const assessment = await reconcileCorporateTax(supabase, companyId, fiscalPeriodId)
+      if (assessment.problems.length) {
+        throw new CorporateTaxReviewError(assessment.problems.join(' '))
+      }
+      payload = Object.assign({}, preview, { abTax: assessment.evidence })
+    }
+  }
   const { data, error } = await supabase.rpc('create_year_end_preview', {
     p_company_id: companyId,
     p_fiscal_period_id: fiscalPeriodId,
     p_user_id: userId,
-    p_payload: preview,
+    p_payload: payload,
   })
   if (error) throw new Error(error.message)
   const persisted = data as {
@@ -141,3 +153,5 @@ export async function persistYearEndPreview(
     expiresAt: persisted.expires_at,
   }
 }
+
+export class CorporateTaxReviewError extends Error {}

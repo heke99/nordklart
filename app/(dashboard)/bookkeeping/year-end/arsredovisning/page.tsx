@@ -7,6 +7,8 @@ import { AnnualDeadlines } from '@/components/bookkeeping/year-end/AnnualDeadlin
 import { annualDateError, signatureDay, validSignatureDay } from '@/lib/bokslut/arsredovisning/annual-deadlines'
 import { stockholmToday } from '@/lib/dates/stockholm'
 import { DispositionReview } from '@/components/bookkeeping/year-end/DispositionReview'
+import { AnnualLedgerReview } from '@/components/bookkeeping/year-end/AnnualLedgerReview'
+import type { AnnualReview } from '@/lib/bokslut/arsredovisning/ledger-review'
 import { K3ReviewFields } from '@/components/bookkeeping/year-end/K3Review'
 import type { K3Review } from '@/lib/bokslut/arsredovisning/k3-review'
 import { FrameworkReview } from '@/components/bookkeeping/year-end/FrameworkReview'
@@ -151,6 +153,7 @@ function AnnualPeriod() {
   const [description, setDescription] = useState('')
   const [assessment, setAssessment] = useState<FrameworkAssessmentInput>()
   const [savedAssessment, setSavedAssessment] = useState<FrameworkAssessmentInput>()
+  const [annualReviewEdit, setAnnualReviewEdit] = useState<AnnualReview>()
   const [k3Review, setK3Review] = useState<K3Review>({})
   const [savedK3Review, setSavedK3Review] = useState<K3Review>({})
   const [chosenFramework, setChosenFramework] = useState<'k2'|'k3'>()
@@ -214,7 +217,10 @@ function AnnualPeriod() {
     const body = await response.json()
     if (body?.data) {
       setData(body.data as ArsredovisningData)
-      if (afterSave) setLiquidationEdit(undefined)
+      if (afterSave) {
+        setLiquidationEdit(undefined)
+        setAnnualReviewEdit(undefined)
+      }
     }
     setLifecycle((body?.lifecycle ?? null) as AnnualReportLifecycle | null)
   }, [periodId, companySuffix])
@@ -252,6 +258,7 @@ function AnnualPeriod() {
         setAssessment(answers)
         setSavedAssessment(d.framework_assessment ?? answers)
         const k3 = d.k3_review ?? {}
+        setAnnualReviewEdit(undefined)
         setK3Review(k3)
         setSavedK3Review(k3)
         setChosenFramework(d.accounting_framework)
@@ -327,6 +334,7 @@ function AnnualPeriod() {
   const inLiquidation = liquidationEdit === undefined ? savedLiquidation : liquidationEdit
   const liquidationBlocksFinal = inLiquidation !== false || savedLiquidation !== false
   const hasUnsavedNarrative =
+    annualReviewEdit !== undefined ||
     inLiquidation !== savedLiquidation ||
     description !== savedDescription ||
     assessment !== savedAssessment ||
@@ -366,9 +374,7 @@ function AnnualPeriod() {
       toast({ title: 'Kontrollera intygets roll', description: invalidCertificateRole, variant: 'destructive' })
       return
     }
-    // Parse the long-term debt input; empty string and zero both clear the
-    // override (the note then falls back to the "Inga." default). Reject
-    // non-numeric input with a toast so the API doesn't return a 400.
+    // An empty input is unanswered. An explicit zero confirms the maturity.
     let longTermDebtParsed: number | null = null
     if (longTermDebt.trim()) {
       const parsed = Number(longTermDebt.replace(',', '.'))
@@ -392,6 +398,7 @@ function AnnualPeriod() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             description,
+            ...(annualReviewEdit !== undefined && { annual_review: annualReviewEdit }),
             important_events: importantEvents,
             ...((assessment !== savedAssessment || chosenFramework !== data.accounting_framework) && {
               framework_assessment: assessment,
@@ -483,6 +490,7 @@ function AnnualPeriod() {
     savedParentOrgNr,
     savedParentCity,
     chosenFramework,
+    annualReviewEdit,
     k3Review,
     savedK3Review,
     eventsAfterBalanceSheet,
@@ -1113,6 +1121,9 @@ function AnnualPeriod() {
           {((hasPrior && savedAssessment?.history === 'first') || (hasTwoPrior && savedAssessment?.history === 'second')) && (
             <p role="alert">Det finns fler tidigare räkenskapsår än angivet. Kontrollera bolagets historik i regelprövningen.</p>
           )}
+          {data.prior_period?.source_framework && (
+            <p>Föregående års sparade slutversion använder {data.prior_period.source_framework.toUpperCase()}. Kontrollera mot fastställd årsredovisning.</p>
+          )}
           {assessment && chosenFramework && (
             <FrameworkReview framework={chosenFramework} value={assessment} onChange={setAssessment}
               hasPrior={hasPrior} hasTwoPrior={hasTwoPrior}
@@ -1121,6 +1132,8 @@ function AnnualPeriod() {
           {chosenFramework === 'k3' && assessment && (
             <K3ReviewFields report={data} assessment={assessment} value={k3Review} onChange={setK3Review} />
           )}
+          <AnnualLedgerReview report={data} framework={chosenFramework ?? data.accounting_framework}
+            value={annualReviewEdit ?? data.annual_review ?? {}} onChange={setAnnualReviewEdit} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ar-legal-name">Juridiskt företagsnamn i årsredovisningen</Label>
@@ -1282,8 +1295,7 @@ function AnnualPeriod() {
                 Lagstadgade upplysningar
               </h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Noter som krävs enligt ÅRL men inte kan härledas automatiskt. Tomma
-                fält visas som &quot;Inga.&quot; i PDF:en.
+                Kontrollera noterna mot bolagets underlag. Tomma fält för skulder, säkerheter och eventualförpliktelser behöver fyllas i före låsning.
               </p>
             </div>
             <div className="space-y-1.5">

@@ -209,6 +209,7 @@ describe('Stripe checkout completion', () => {
     expect(finalView(false, period.period_start)).not.toContain('/bookkeeping/year-end/')
     if (entityType === 'aktiebolag') {
       expect(ready).toContain('/bookkeeping/year-end/arsredovisning?period=' + fiscalPeriodId + '&amp;company_id=' + companyId)
+      expect(ready).toContain('/bookkeeping/year-end/historical-support?period=' + fiscalPeriodId + '&amp;focus=profit_disposition&amp;company_id=' + companyId)
       expect(ready).not.toContain('NE-bilagan')
     } else {
       expect(ready).not.toContain('Skapa årsredovisning')

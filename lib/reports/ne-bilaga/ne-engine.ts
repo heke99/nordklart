@@ -4,6 +4,7 @@ import { countedRows } from '@/lib/supabase/counted-rows'
 import type { FiscalPeriod } from '@/types'
 import { buildDeclarationReadiness, issue } from '@/lib/tax-declaration/readiness'
 import { fetchPeriodAccountNets } from '@/lib/reports/period-account-nets'
+import { checkLedger, isOwnerBenefit, statementBalanceRow } from './book-checks'
 import type {
   NEBalanceRutor,
   NEDeclaration,
@@ -115,7 +116,9 @@ export async function generateNEDeclaration(
   const voluntaryRental = settings?.voluntary_vat_rental === true
 
   const rutor = emptyRutor()
-  const balance = emptyBalance()
+  const normalBalance = emptyBalance()
+  const k1Balance = emptyBalance()
+  const balance = precision === 'statement' ? k1Balance : normalBalance
   const breakdown = Object.fromEntries(
     (Object.keys(rutor) as (keyof NEDeclarationRutor)[]).map((k) => [k, { accounts: [], total: 0 }]),
   ) as unknown as NEDeclaration['breakdown']
@@ -141,7 +144,10 @@ export async function generateNEDeclaration(
         blockers.push(warnings[warnings.length - 1])
         continue
       }
-      balance[row.row] += row.asset ? net : -net
+      const standard = statementBalanceRow(accountNumber, net, false) ?? row
+      const simplified = statementBalanceRow(accountNumber, net, true) ?? standard
+      normalBalance[standard.row] += standard.asset ? net : -net
+      k1Balance[simplified.row] += simplified.asset ? net : -net
       if (row.row === 'B16' && accountNumber >= '2500' && accountNumber <= '2599') {
         warnings.push(`Konto ${accountNumber} (${nameOf(accountNumber)}) är en skatteskuld. För enskild firma är skatten privat — kontrollera om beloppet ska bokas mot eget kapital.`)
       }
@@ -156,10 +162,9 @@ export async function generateNEDeclaration(
       continue
     }
 
-    let mapping = findNEMapping(accountNumber, net, momsfriVerksamhet)
-    if (mapping && mapping.ruta === 'R2' && (accountNumber === '3911' || accountNumber === '3912') && voluntaryRental) {
-      mapping = NE_ACCOUNT_MAPPINGS.find((m) => m.ruta === 'R1') ?? mapping
-    }
+    const mapping = isOwnerBenefit(accountNumber, accountNameMap.get(accountNumber))
+      ? {ruta:'R3' as const, isExpense:false}
+      : findNEMapping(accountNumber, net, momsfriVerksamhet)
     if (!mapping) {
       warnings.push(`Konto ${accountNumber} (${nameOf(accountNumber)}) kunde inte mappas till en NE-ruta och ingår inte i R1–R10.`)
       blockers.push(warnings[warnings.length - 1])
@@ -189,10 +194,13 @@ export async function generateNEDeclaration(
   breakdown.R11.total = rutor.R11
 
   // B1–B16 in whole kronor; B10 = tillgångar − skulder as the form defines it.
-  for (const key of Object.keys(balance) as (keyof NEBalanceRutor)[]) balance[key] = amountForForm(balance[key])
+  for (const b of [normalBalance, k1Balance]) {
+    for (const key of Object.keys(b) as (keyof NEBalanceRutor)[]) b[key] = amountForForm(b[key])
+    b.B10 = roundOre(b.B1+b.B2+b.B3+b.B4+b.B5+b.B6+b.B7+b.B8+b.B9-b.B11-b.B12-b.B13-b.B14-b.B15-b.B16)
+  }
   const assets = balance.B1 + balance.B2 + balance.B3 + balance.B4 + balance.B5 + balance.B6 + balance.B7 + balance.B8 + balance.B9
   const liabilities = balance.B11 + balance.B12 + balance.B13 + balance.B14 + balance.B15 + balance.B16
-  balance.B10 = roundOre(assets - liabilities)
+  const bookChecks = { ...checkLedger(accountBalances, accountNameMap), k1Balance }
 
   // B10 must equal the bookkept equity (20xx) plus the year's result.
   const bookedEquity = roundOre(amountForForm(equityAccounts) + rutor.R11)
@@ -254,6 +262,7 @@ export async function generateNEDeclaration(
     },
     rutor,
     balance,
+    bookChecks,
     breakdown,
     companyInfo: {
       companyName: settings?.company_name || 'Okänt företag',

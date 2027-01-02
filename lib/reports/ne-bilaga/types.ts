@@ -61,6 +61,7 @@ export interface NEAccountMapping {
 
 // NE declaration response
 export interface NEDeclaration {
+  bookChecks?: import('./book-checks').NEBookChecks
   completion?: import('./completion').NECompletion
   review?: {
     companyId: string

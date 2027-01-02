@@ -30,7 +30,7 @@ registerEndpoint({
     '`period_id` is required.',
     'The response is application/octet-stream with Content-Disposition: attachment — clients should treat as a binary download. Filename uses the pattern `export_{period_id}.se`.',
     'Preserve PC8 bytes when saving the file.',
-    'Includes posted and reversed entries. Drafts are excluded.',
+    'Includes posted and reversed entries. Drafts and year-end result transfers are excluded by default. Pass exclude_closing=false to include the transfers.',
   ],
   example: {
     response: { _note: 'Returns application/octet-stream SIE4 content as binary download.' },
@@ -55,7 +55,7 @@ export const GET = withApiV1<{ params: Promise<{ companyId: string }> }>(
     })
     if (!period.ok) return period.response
 
-    const excludeClosing = new URL(request.url).searchParams.get('exclude_closing') === 'true'
+    const excludeClosing = new URL(request.url).searchParams.get('exclude_closing') !== 'false'
 
     const { data: company, error: companyErr } = await ctx.supabase
       .from('company_settings')

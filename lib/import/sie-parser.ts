@@ -11,6 +11,8 @@
  */
 
 import { fiscalPeriodProblem } from '@/lib/bookkeeping/validate-period-duration'
+import { formatLocalDate, resolveSieOpening, reconcileSie, sieBasType } from './sie-reconciliation'
+export { OPENING_BALANCE_DESCRIPTION_RE, SHARE_CAPITAL_DESCRIPTION_RE } from './sie-reconciliation'
 import { roundOre } from '@/lib/money'
 import type {
   SIEType,
@@ -417,6 +419,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
   }
 
   const accounts: SIEAccount[] = []
+  const accountTypes = new Map<string, string>()
   const dimensions: SIEDimension[] = []
   const objects: SIEObject[] = []
   const openingBalances: SIEBalance[] = []
@@ -472,7 +475,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
     try {
       switch (tag) {
         case 'FLAGGA':
-          header.flagga = parseInt(fields[1], 10) || 0
+          header.flagga = parseInt(parseStringField(fields[1]), 10) || 0
           break
 
         case 'FORMAT':
@@ -480,7 +483,8 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           break
 
         case 'SIETYP':
-          header.sieType = parseInt(fields[1], 10) as SIEType
+          if (/^4i$/i.test(parseStringField(fields[1]))) header.voucherTransfer = true
+          header.sieType = parseInt(parseStringField(fields[1]), 10) as SIEType
           if (![1, 2, 3, 4].includes(header.sieType)) {
             addIssue(issues, 'warning', lineNum, `Okänd SIE-typ: ${fields[1]}. Filen tolkas som SIE4.`, tag)
             header.sieType = 4
@@ -572,11 +576,12 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           // Bollbok 2025 writes the type unquoted (T), Bollbok 2026 writes it
           // quoted ("T"). parseStringField strips the quotes in both cases.
           const accountNum = parseStringField(fields[1])
-          const accountType = parseStringField(fields[2])
-          const account = accounts.find((a) => a.number === accountNum)
-          if (account) {
-            account.accountType = accountType
+          const accountType = parseStringField(fields[2]).toUpperCase()
+          if (!accountNum || !/^[TSIK]$/.test(accountType)) throw new Error('Ogiltigt konto eller kontotyp i #KTYP.')
+          if (accountTypes.has(accountNum) && accountTypes.get(accountNum) !== accountType) {
+            throw new Error(`Motstridiga kontotyper för konto ${accountNum}.`)
           }
+          accountTypes.set(accountNum, accountType)
           break
         }
 
@@ -622,7 +627,7 @@ export function parseSIEFile(content: string): ParsedSIEFile {
           if (!account.trim()) throw new Error('Kontonummer saknas')
           const quantity = fields[4] ? parseNumberField(fields[4]) : undefined
           const balances = tag === 'IB' ? openingBalances : tag === 'UB' ? closingBalances : resultBalances
-          balances.push({ yearIndex, account, amount, quantity })
+          balances.push({ yearIndex, account, amount, quantity, ...(tag === 'IB' && { line: lineNum }) })
           break
         }
 
@@ -767,6 +772,12 @@ export function parseSIEFile(content: string): ParsedSIEFile {
     addIssue(issues, 'info', 0, `Account ${accountNumber} added from transaction data (not in #KONTO)`)
   }
 
+  // #KTYP can precede #KONTO or refer to an implicitly declared account.
+  for (const account of accounts) {
+    const type = accountTypes.get(account.number)
+    if (type) account.accountType = type
+  }
+
   // Silent-failure diagnostic: if the raw input declares #IB / #VER records
   // but parsing produced none, surface a warning instead of letting the file
   // look empty. Historically a tab-separator or encoding mismatch could swallow
@@ -824,20 +835,6 @@ export function parseSIEFile(content: string): ParsedSIEFile {
 }
 
 /**
- * Wording that identifies a voucher as the year's opening balance
- * (ingående balans). Shared between the parser's OB-voucher candidate
- * detection below and the importer's isLikelyOpeningBalance tagging
- * (lib/import/sie-import.ts) so the two checks can never drift apart.
- */
-export const OPENING_BALANCE_DESCRIPTION_RE = /ing[åa]ende balans|ing[åa]ende saldo|opening balance/i
-
-/**
- * Vouchers mentioning share capital are never treated as opening balances —
- * a share-capital deposit dated on the FY start is a real bank movement.
- */
-export const SHARE_CAPITAL_DESCRIPTION_RE = /aktiekapital/i
-
-/**
  * Determine if an account is balance sheet (class 1-2) or P&L (class 3-8)
  */
 export function isBalanceSheetAccount(accountNumber: string): boolean {
@@ -845,86 +842,19 @@ export function isBalanceSheetAccount(accountNumber: string): boolean {
   return firstDigit >= 1 && firstDigit <= 2
 }
 
-/**
- * Format a Date to "YYYY-MM-DD" using LOCAL components.
- * parseSIEDate() builds local-time Dates, so toISOString() would shift the
- * day across the UTC boundary in non-UTC timezones — never use it here.
- */
-function formatLocalDate(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * True when the file contains a voucher that looks like the year's opening
- * balance: dated on the fiscal-year start, only balance-sheet accounts,
- * IB wording in the description and no share-capital mention.
- *
- * Raw-file mirror of the importer's isLikelyOpeningBalance check
- * (lib/import/sie-import.ts), but deliberately MORE eager: it runs on
- * source account numbers with no knowledge of account mappings, so a
- * candidate containing an unmapped line still counts here even though the
- * importer would later skip that voucher as unmapped. In that residual case
- * no IB is created at all — the user falls back to the manual
- * "Märk som ingående balans" action in Bankavstämning.
- */
 export function hasOpeningBalanceVoucherCandidate(parsed: ParsedSIEFile): boolean {
-  const fyStart = parsed.stats.fiscalYearStart
-  if (!fyStart) return false
-
-  return parsed.vouchers.some(
-    (v) =>
-      v.lines.length > 0 &&
-      formatLocalDate(v.date) === fyStart.slice(0, 10) &&
-      v.lines.every((l) => isBalanceSheetAccount(l.account)) &&
-      OPENING_BALANCE_DESCRIPTION_RE.test(v.description || '') &&
-      !SHARE_CAPITAL_DESCRIPTION_RE.test(v.description || '')
-  )
+  return !!resolveSieOpening(parsed).voucher
 }
 
-/**
- * Resolve the opening balances the import should actually book (issue #675).
- *
- * Some systems export no #IB 0 records at all — the current year's IB exists
- * only implicitly via the SIE continuity invariant IB(year 0) = UB(year -1).
- * Every IB consumer goes through this helper so the precedence below is the
- * single source of truth:
- *
- *   1. Explicit #IB 0 records — trusted as-is, never merged with #UB -1.
- *   2. An opening-balance #VER candidate — the voucher itself serves as IB
- *      during voucher import (tagged source_type 'opening_balance');
- *      deriving from #UB -1 as well would double-count every
- *      balance-sheet account.
- *   3. #UB -1 records, re-labeled to yearIndex 0 and filtered to
- *      balance-sheet accounts (result accounts must always open at zero).
- *   4. Nothing — the file genuinely carries no opening balances.
- */
-export function getEffectiveOpeningBalances(parsed: ParsedSIEFile): {
-  balances: SIEBalance[]
-  derivedFromPriorYearUB: boolean
-} {
-  const explicit = parsed.openingBalances.filter((b) => b.yearIndex === 0)
-  if (explicit.length > 0) {
-    return { balances: explicit, derivedFromPriorYearUB: false }
-  }
-
-  if (hasOpeningBalanceVoucherCandidate(parsed)) {
-    return { balances: [], derivedFromPriorYearUB: false }
-  }
-
-  const derived = parsed.closingBalances
-    .filter((b) => b.yearIndex === -1 && isBalanceSheetAccount(b.account))
-    .map((b) => ({ ...b, yearIndex: 0 }))
-
-  return { balances: derived, derivedFromPriorYearUB: derived.length > 0 }
+export function getEffectiveOpeningBalances(parsed: ParsedSIEFile) {
+  const { balances, derivedFromPriorYearUB } = resolveSieOpening(parsed)
+  return { balances, derivedFromPriorYearUB }
 }
 
 /**
  * Validate a parsed SIE file
  */
-export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
+export function validateSIEFile(parsed: ParsedSIEFile, mapping?: Map<string, string>): ValidationResult {
   const errors: string[] = []
   const warnings: string[] = []
 
@@ -965,11 +895,24 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
   // Warn if non-BAS kontoplan declared — mapping logic assumes BAS number ranges
   if (parsed.header.kontoPlanType) {
     const planType = parsed.header.kontoPlanType.toUpperCase()
-    const isBAS = planType.startsWith('BAS') || planType === 'EUBAS' || planType === 'EU-BAS'
+    const isBAS = planType.startsWith('BAS') || /^EU-?BAS\d*$/.test(planType)
     if (!isBAS) {
       warnings.push(
         `Kontoplanstyp "${parsed.header.kontoPlanType}" är inte BAS-baserad. Automatisk kontomappning kan bli felaktig — granska alla mappningar manuellt i nästa steg.`
       )
+    }
+  }
+
+  const reconciliation = reconcileSie(parsed, mapping)
+  errors.push(...reconciliation.errors)
+  warnings.push(...reconciliation.warnings)
+  for (const account of parsed.accounts) {
+    const target = mapping?.get(account.number)
+    if (!account.accountType) continue
+    if (target && account.accountType !== sieBasType(target)) {
+      errors.push(`Konto ${account.number} har #KTYP ${account.accountType}. Välj ett målkonto med samma typ i stället för ${target}.`)
+    } else if (account.accountType !== sieBasType(account.number)) {
+      warnings.push(`Konto ${account.number} ${account.name} har #KTYP ${account.accountType} som avviker från BAS. ${target ? 'Mappat till ' + target + '.' : 'Välj ett förenligt målkonto manuellt.'}`)
     }
   }
 
@@ -1022,7 +965,7 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
   // Check opening balance is balanced (for balance sheet accounts).
   // Uses the effective set so files without #IB 0 — where IB is derived from
   // #UB -1 (issue #675) — still get a warning before import.
-  const effectiveIB = getEffectiveOpeningBalances(parsed)
+  const effectiveIB = reconciliation.opening
 
   if (effectiveIB.derivedFromPriorYearUB) {
     warnings.push(
@@ -1048,7 +991,7 @@ export function validateSIEFile(parsed: ParsedSIEFile): ValidationResult {
   return {
     valid: errors.length === 0,
     errors,
-    warnings,
+    warnings: [...new Set(warnings)],
   }
 }
 

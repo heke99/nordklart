@@ -1,5 +1,9 @@
 # Aktiva blockerare och skuld
 
+## 2027-01-02 — omprov av 54 bokslutsfynd
+
+Alla 15 aktiva prisversioner på aktiva planer matchar testkatalogen men saknar produktionspriser och skatteklass i Supabase. Alla tre tillgängliga Stripe-anslutningar var i testläge. Koppla aldrig test-ID i produktion. Ingen skarp betalning eller myndighetsinlämning. K3 avser PDF för mindre fristående privata AB inom stödet. N9, avvikande fondhistorik och företagsuppgifter kräver separat underlag.
+
 ## 2027-01-01 — granskad NE och K3 som PDF
 
 Inlämning och verifiering hos myndighet är uppskjutna. K3 omfattar mindre fristående privata AB inom angivet stöd. Ingen K3-iXBRL. Separata personliga bilagor och NE-specialfall behöver egen hantering. Tidigare hinder för skarpt Stripe-köp kvarstår.

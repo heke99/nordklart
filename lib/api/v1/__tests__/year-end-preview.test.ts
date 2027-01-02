@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { CorporateTaxReviewError } from '@/lib/core/bookkeeping/year-end-staging'
 import { POST } from '@/app/api/v1/companies/[companyId]/fiscal-periods/[id]/year-end/preview/route'
 
 const { access, check, persist } = vi.hoisted(() => ({
@@ -13,7 +14,9 @@ vi.mock('@/lib/year-end/access', () => ({ requireYearEndAccess: access }))
 vi.mock('@/lib/core/bookkeeping/year-end-service', () => ({
   validateYearEndReadiness: check, previewYearEndClosing: async () => ({ net: 100 }),
 }))
-vi.mock('@/lib/core/bookkeeping/year-end-staging', () => ({ persistYearEndPreview: persist }))
+vi.mock('@/lib/core/bookkeeping/year-end-staging', () => ({
+  persistYearEndPreview: persist, CorporateTaxReviewError: class extends Error {},
+}))
 
 it('checks the purchased period and readiness before persisting a reviewable preview', async () => {
   const id = crypto.randomUUID()
@@ -25,6 +28,10 @@ it('checks the purchased period and readiness before persisting a reviewable pre
   check.mockResolvedValueOnce({ ready: false, errors: ['locked'] }).mockResolvedValue({ ready: true })
   expect((await send()).status).toBe(409)
   expect(persist).not.toHaveBeenCalled()
+  persist.mockRejectedValueOnce(new CorporateTaxReviewError('Stäm av bolagsskatten på 8910.'))
+  const conflict = await send()
+  expect(conflict.status).toBe(409)
+  expect(await conflict.text()).toContain('8910')
   const previewId = crypto.randomUUID()
   persist.mockResolvedValueOnce({ previewId, net: 100 })
   const response = await send()

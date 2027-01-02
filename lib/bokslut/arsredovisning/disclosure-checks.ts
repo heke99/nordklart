@@ -10,7 +10,7 @@ export function staffingNote(
 ) {
   const average = computeMedelantalAnstallda(employees, start, end)
   const employed = employees.some(
-    (row) => row.employment_start <= end && (!row.employment_end || row.employment_end >= start),
+    (row) => row.employment_type !== 'board_member' && row.employment_start <= end && (!row.employment_end || row.employment_end >= start),
   )
   return {
     average,

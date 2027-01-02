@@ -21,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function mount() {
+function mount(excludeClosing = true) {
   vi.useFakeTimers()
   const fetch = vi.fn<typeof globalThis.fetch>()
   vi.stubGlobal('fetch', fetch)
@@ -29,7 +29,7 @@ function mount() {
   vi.stubGlobal('document', { createElement: () => link })
   vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export')
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const button = SieDownloadButton({ periodId: 'period', excludeClosing: true, disabled: false })
+  const button = SieDownloadButton({ periodId: 'period', excludeClosing, disabled: false })
   const click = button.props.children[0].props.onClick as () => Promise<void>
   return { fetch, link, click }
 }
@@ -81,4 +81,12 @@ it('F17 discards a late conflict if the user changes the selection during the re
   expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
   expect(error.mock.calls).toEqual([[null]])
   expect(link.click).not.toHaveBeenCalled()
+})
+
+it('S10 includes the closing voucher when the user clears the exclusion checkbox', async () => {
+  const { fetch, click, link } = mount(false)
+  fetch.mockResolvedValueOnce(new Response('#FORMAT PC8\r\n', { headers: { 'Content-Type': 'application/octet-stream' } }))
+  await click()
+  expect(fetch.mock.calls[0][0]).toBe('/api/reports/sie-export?period_id=period&exclude_closing=false')
+  expect(link.click).toHaveBeenCalledOnce()
 })

@@ -51,7 +51,7 @@ export async function readNEReview(db: SupabaseClient, companyId: string, period
   // Bind the review to all account nets (including öre), the closing voucher,
   // identity and calculated rows. Always recompute on the server after a save.
   const source = digest([NE_REVIEW_KEY, companyId, ledgerHash, declaration.fiscalYear,
-    declaration.companyInfo, identity, declaration.rutor, declaration.balance, adjustments])
+    declaration.companyInfo, identity, declaration.rutor, declaration.balance, declaration.bookChecks, adjustments])
   const stamp = (input: NECompletionInput) => digest([source, input, completeNE(declaration, input).rows])
   const stale = Boolean(saved && saved.source !== stamp(saved.input))
   const approved = Boolean(saved?.approved && saved.input.reviewed && !stale && !data?.requires_review && !blockers.length)

@@ -1,6 +1,7 @@
 import { luhnValidate } from '@/lib/bankgiro/luhn'
 import { fiscalPeriodProblem, validPeriodDate } from '@/lib/bookkeeping/validate-period-duration'
 import { INK2S_ADDITION_CODES, INK2S_DEDUCTION_CODES } from '../ink2/types'
+import { lossProblem } from '../ink2/tax-review'
 import { sruCompanyId } from '../ink2/identity'
 import { SKV_INK2_FIELDS, SKV_INK2R_FIELDS, SKV_INK2S_FIELDS, SKV_NE_FIELDS } from './skv-field-codes'
 
@@ -136,6 +137,8 @@ export function validateForms(content: string, kind: 'INK2' | 'NE', options: { r
     const sum = (codes: readonly string[]) => codes.reduce((total, code) => total + amount(code), 0)
     const result = amount('7650') - amount('7750') + sum(INK2S_ADDITION_CODES) - sum(INK2S_DEDUCTION_CODES)
     if (result !== amount('7670') - amount('7770')) errors.push('Kontrollera summan av justeringarna i INK2S.')
+    const lossError = lossProblem(amount('7763'), amount('7671'), amount('7672'))
+    if (lossError) errors.push(lossError)
     // 4.14c can legitimately put a loss beside a surplus on the front page.
     if (amount('7114') !== amount('7770') + amount('7672')) errors.push('Underskottet i 1.2 avviker från 4.16 och 4.14c.')
     for (const [a,b] of [['7104','7670'], ['7450','7650'], ['7550','7750']]) {
@@ -153,7 +156,11 @@ function validateCompleteNE(data: Map<string, string>, end: string) {
   if (!data.has('7020') || data.has('8046') === data.has('8047')) {
     errors.push('Ange verksamhetens art och vem som biträtt med årsbokslutet.')
   }
-  if (!data.has('7440') || !data.has('7600') || data.has('7630') === data.has('7730')) {
+  // A non-reporting partner with no separate books starts at R18/R19.
+  // A transfer from one's own NEA has books but no reporting partner (7025).
+  const jointOnly = data.has('7025') && ![...data.keys()].some(code =>
+    /^7[2345]/.test(code) || ['7600','7601','7700','7602','7701'].includes(code))
+  if ((!jointOnly && (!data.has('7440') || !data.has('7600'))) || data.has('7630') === data.has('7730')) {
     errors.push('Färdig NE kräver R11, R12 och ett resultat i R47 eller R48.')
   }
   const amount = (code: string) => Number(data.get(code) ?? 0)
@@ -164,7 +171,6 @@ function validateCompleteNE(data: Map<string, string>, end: string) {
   if (!data.has('7023') && (data.has('7320') || data.has('7330'))) {
     errors.push('B11 och B12 ska vara tomma vid förenklat årsbokslut.')
   }
-  if ((amount('7702') || amount('7603')) && !data.has('7025')) errors.push('Redovisningsansvarig saknas.')
   if (data.has('7021') && (amount('7711') || amount('7612'))) errors.push('Kontrollera R38 och R45 vid passiv verksamhet.')
   if (amount('7607') && !amount('8010')) errors.push('Negativt kapitalunderlag för R31 saknas.')
   if (amount('7710') && !amount('8012')) errors.push('Kapitalunderlag för R36 saknas.')
@@ -175,6 +181,7 @@ function validateCompleteNE(data: Map<string, string>, end: string) {
   const r29 = booked + sum('7601','7602','7603','7614','7604','7605','7606')
     - sum('7700','7701','7702','7703','7704','7705','7706','7707')
   const r33 = r29 - amount('7708') + sum('7607','7608')
+  if (amount('7707') && r29 < 0) errors.push('R28 får inte leda till underskott.')
   const r35 = r33 - amount('7709')
   if (amount('7709') > Math.floor(Math.max(0, r33) * 3 / 10) || amount('7710') > Math.max(0, r35)) {
     errors.push('Kontrollera fondavsättningarna i R34 och R36.')

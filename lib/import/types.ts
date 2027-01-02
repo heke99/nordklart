@@ -27,6 +27,7 @@ export type ParseIssueSeverity = 'error' | 'warning' | 'info'
 export interface SIEHeader {
   // File metadata
   sieType: SIEType
+  voucherTransfer?: boolean
   flagga: number | null            // #FLAGGA (0 = not imported, 1 = already imported)
   program: string | null           // #PROGRAM
   programVersion: string | null
@@ -95,6 +96,7 @@ export interface SIEObjectRef {
  * Balance entry from #IB, #UB, or #RES tag
  */
 export interface SIEBalance {
+  line?: number
   yearIndex: number
   account: string
   amount: number
@@ -188,6 +190,7 @@ export interface ValidationResult {
  * Account mapping suggestion
  */
 export interface AccountMapping {
+  requiredType?: string
   sourceAccount: string
   sourceName: string
   targetAccount: string
@@ -356,6 +359,12 @@ export interface ImportResult {
  * Preview data shown to user before import
  */
 export interface ImportPreview {
+  warnings?: string[]
+  requiresMapping?: boolean
+  differentAccountNames?: Array<{ number: string; source: string; target: string }>
+  balanceOnly?: boolean
+  openingVoucher?: string
+  openingRows?: { account: string; amount: number }[]
   // Company info from file
   companyName: string | null
   orgNumber: string | null

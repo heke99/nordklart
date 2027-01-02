@@ -35,7 +35,7 @@ function makeParsedFile(): ParsedSIEFile {
       companyName: 'Test AB',
       orgNumber: '5566778899',
       address: null,
-      fiscalYears: [],
+      fiscalYears: [{ yearIndex: 0, start: '2024-01-01', end: '2024-12-31' }],
       currency: 'SEK',
       kontoPlanType: null,
     },

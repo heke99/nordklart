@@ -74,6 +74,16 @@ export function PreviewStep({ preview, isLoading, error, onBack, onContinue }: P
         </CardContent>
       </Card>
 
+      {Boolean(preview.soleTraderReview?.length) && (
+        <section role="alert" className="space-y-2 rounded-lg border p-4 text-sm">
+          <h3 className="font-semibold">Stäm av bokföringen innan du låser året</h3>
+          <ul className="list-disc space-y-2 pl-5">
+            {preview.soleTraderReview?.map(message => <li key={message}>{message}</li>)}
+          </ul>
+          <p>Rätta bokföringen och skapa en ny förhandsgranskning om någon uppgift är fel.</p>
+        </section>
+      )}
+
       {preview.currencyRevaluation && preview.currencyRevaluation.items.length > 0 && (
         <Card>
           <CardHeader>

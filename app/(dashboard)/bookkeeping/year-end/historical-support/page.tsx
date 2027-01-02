@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { roundOre } from '@/lib/money'
 import { useSearchParams } from 'next/navigation'
 import {
   AlertTriangle,
@@ -161,6 +162,7 @@ export default function HistoricalSupportPage() {
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [proposedDividend, setProposedDividend] = useState('0')
   const [evidenceCategory, setEvidenceCategory] = useState('ar')
   const [selectedWorkpapers, setSelectedWorkpapers] = useState<Set<string>>(new Set())
   const focus = search.get('focus')
@@ -185,7 +187,18 @@ export default function HistoricalSupportPage() {
         response.status,
       ))
       const workspace = body.data as Workspace
+      // Already closed historical years keep their original audit trail.
+      const saved = workspace.profit_disposition
+      const next = workspace.profit_disposition_proposal
+      if (saved?.status === 'approved' && (
+        roundOre(saved.current_year_result - next.current_year_result) !== 0 ||
+        roundOre(saved.free_equity - next.free_equity) !== 0
+      )) {
+        workspace.profit_disposition = {...saved, status: 'superseded'}
+      }
       setData(workspace)
+      setProposedDividend(String(workspace.profit_disposition?.status === 'approved'
+        ? workspace.profit_disposition.proposed_dividend : workspace.profit_disposition_proposal.proposed_dividend))
       setSelectedWorkpapers(
         new Set(
           workspace.workpapers
@@ -702,7 +715,12 @@ export default function HistoricalSupportPage() {
           <Card>
             <CardHeader><CardTitle className="text-base">Strukturerad resultatdisposition</CardTitle></CardHeader>
             <CardContent>
-              <form onSubmit={submitProfitDisposition} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {data.profit_disposition?.status === 'superseded' && (
+                <p className="mb-3 text-sm" role="alert">
+                  Bokslutet ändrade årsresultatet eller fritt eget kapital. Granska beloppen och godkänn resultatdispositionen på nytt före årsredovisningen.
+                </p>
+              )}
+              <form key={refresh} onSubmit={submitProfitDisposition} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Årets resultat">
                   <Input name="current_year_result" type="number" step="0.01" readOnly value={data.profit_disposition_proposal.current_year_result} />
                 </Field>
@@ -710,10 +728,10 @@ export default function HistoricalSupportPage() {
                   <Input name="free_equity" type="number" step="0.01" readOnly value={data.profit_disposition_proposal.free_equity} />
                 </Field>
                 <Field label="Föreslagen utdelning">
-                  <Input name="proposed_dividend" type="number" min="0" step="0.01" required defaultValue={data.profit_disposition?.proposed_dividend ?? data.profit_disposition_proposal.proposed_dividend} />
+                  <Input name="proposed_dividend" type="number" min="0" step="0.01" required value={proposedDividend} onChange={event => setProposedDividend(event.target.value)} />
                 </Field>
                 <Field label="Balanseras i ny räkning">
-                  <Input name="carried_forward" type="number" step="0.01" readOnly value={data.profit_disposition?.carried_forward ?? data.profit_disposition_proposal.carried_forward} />
+                  <Input name="carried_forward" type="number" step="0.01" readOnly value={roundOre(data.profit_disposition_proposal.free_equity - Number(proposedDividend))} />
                 </Field>
                 <Field label="Belopp per aktie"><Input name="amount_per_share" type="number" min="0" step="0.000001" /></Field>
                 <Field label="Antal aktier"><Input name="share_count" type="number" min="1" step="1" /></Field>
@@ -722,7 +740,7 @@ export default function HistoricalSupportPage() {
                 <Field label="Försiktighetsbedömning"><Input name="prudence_assessment" /></Field>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <Field label="Kontrollerad formulering i årsredovisningen">
-                    <Input name="narrative_override" defaultValue={data.profit_disposition?.narrative_override ?? ''} />
+                    <Input name="narrative_override" defaultValue={data.profit_disposition?.status === 'approved' ? data.profit_disposition.narrative_override ?? '' : ''} />
                   </Field>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-4 flex justify-end">

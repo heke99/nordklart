@@ -1,6 +1,6 @@
 'use client'
 
-import { adjustmentLabels, basisLabels, depositTypes, fundEvents } from '@/lib/bokslut/enskild-firma/ef-adjustments'
+import { adjustmentLabels, basisLabels, depositTypes, fundEvents, shareSources } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,6 +20,7 @@ interface EfDeclarationSectionProps {
 }
 
 const choices = {
+  shareSource: {label:'Underlag för fördelning i R18 och R19', options:shareSources},
   fundEvent: {label:'Tidig återföring av fonder', options:fundEvents},
   depositType: {label:'Kontotyp vid insättning i R28', options:depositTypes},
 }
@@ -34,6 +35,9 @@ const fields = {
   kapitalunderlag: 'Justerat kapitalunderlag vid föregående års slut inklusive sparat fördelningsbelopp enligt SKV 2196',
   positiveAllocationDesired: 'Önskad positiv räntefördelning (R30)',
   savedAllocation: 'Sparat positivt fördelningsbelopp vid årets ingång',
+  otherNegativeCapital: 'Övriga negativa kapitalunderlag för gränsprövningen (ange med minustecken)',
+  employerPaidIncome: 'Intäkter där uppdragsgivaren betalat arbetsgivaravgifter',
+  employerPaidCosts: 'Tillhörande kostnader inklusive andel av gemensamma kostnader',
   pfondOpeningTotal: 'Totalt ingående saldo för periodiseringsfonder enligt tidigare deklarationer',
   pfondReversal: 'Återföring av periodiseringsfond inklusive obligatorisk del (R32)',
   pfondDesiredAmount: 'Önskad periodiseringsfond (R34, högst 30 % av R33)',

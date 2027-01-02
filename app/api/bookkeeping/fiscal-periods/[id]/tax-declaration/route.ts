@@ -7,6 +7,7 @@ import { generateINK2Declaration } from '@/lib/reports/ink2/ink2-engine'
 import { readNEReview, NE_REVIEW_KEY } from '@/lib/reports/ne-bilaga/review'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { listTaxDeclarationAdjustments } from '@/lib/tax-declaration/adjustments'
+import { INTEREST_REVIEW_KEY, interestReviewSchema, interestAssessment, lossProblem } from '@/lib/reports/ink2/tax-review'
 import { INK2S_ADJUSTABLE_CODES } from '@/lib/reports/ink2/types'
 import { SKV_FIELD_CODES } from '@/lib/reports/sru/skv-field-codes'
 
@@ -20,6 +21,8 @@ const ADJUSTABLE_FIELDS: Record<string, ReadonlySet<string>> = {
   INK2S: new Set<string>(INK2S_ADJUSTABLE_CODES),
   NE: SKV_FIELD_CODES.NE,
 }
+
+const lossFields = ['7763', '7671', '7672']
 
 const AdjustmentSchema = z.object({
   declaration_type: z.enum(['INK2', 'NE']).optional(),
@@ -54,8 +57,21 @@ const PostSchema = z.object({
         (answer.declaration_type && answer.declaration_type !== body.declaration_type)) {
       ctx.addIssue({ code: 'custom', path: ['answers', index], message: 'Dubblerat eller ogiltigt deklarationssvar.' })
     }
+    if (answer.question_key === INTEREST_REVIEW_KEY) {
+      const review = interestReviewSchema.safeParse(answer.answer)
+      if (body.declaration_type !== 'INK2' || !review.success || interestAssessment(review.data).exceedsAllowance ||
+          (interestAssessment(review.data).needsAppendix && !review.data.appendixReviewed)) {
+        ctx.addIssue({code:'custom',path:['answers', index],message:'Kontrollera ränteavdraget och bilaga N9.'})
+      }
+    }
     keys.add(answer.question_key)
   })
+  if (body.declaration_type === 'INK2') {
+    const losses = body.adjustments.filter(row => lossFields.includes(row.field_code))
+    if (losses.some(row => row.amount < 0 || !Number.isSafeInteger(row.amount))) {
+      ctx.addIssue({code:'custom',path:['adjustments'],message:'Kontrollera att minskningarna ryms i underskottet i 4.14a.'})
+    }
+  }
   const pension = body.adjustments.filter(row => row.form === 'INK2')
   const costs = body.adjustments.filter(row => row.form === 'INK2S' && row.field_code === '8022')
   if (costs.length > 1 || costs.some(row => row.amount < 0 || !Number.isSafeInteger(row.amount))) {
@@ -123,6 +139,20 @@ export const POST = withRouteContext(
       if (!access.allowed) return yearEndAccessDeniedResponse('year_end.projects', access.reason)
 
       const payload = validation.data
+      // save_tax_declaration replaces one field and source at a time. A
+      // partial correction must also fit with retained rows from older saves.
+      const changes = payload.adjustments.filter(row => lossFields.includes(row.field_code))
+      if (payload.declaration_type === 'INK2' && changes.length) {
+        const previous = await listTaxDeclarationAdjustments(supabase, companyId, id, 'INK2')
+        const remaining = previous.filter(old =>
+          old.form === 'INK2S' && (!old.requires_review || old.approved_at) &&
+          !changes.some(row => row.field_code === old.field_code && row.source === old.source))
+        const accepted = changes.filter(row => row.approved ?? !row.requires_review)
+        const amounts = lossFields.map(code => [...remaining, ...accepted]
+          .reduce((sum, row) => row.field_code === code ? sum + row.amount : sum, 0))
+        const problem = lossProblem(amounts[0], amounts[1], amounts[2])
+        if (problem) return NextResponse.json({error: problem}, {status:400})
+      }
       const { data: projectId, error } = await supabase.rpc('save_tax_declaration', {
         p_company_id: companyId,
         p_period_id: id,
@@ -132,7 +162,9 @@ export const POST = withRouteContext(
           approved: item.approved ?? !item.requires_review,
           requires_review: item.requires_review || item.approved === false,
         })),
-        p_answers: payload.answers,
+        p_answers: payload.answers.map(item => item.question_key === INTEREST_REVIEW_KEY
+          ? { ...item, answer: interestReviewSchema.parse(item.answer) }
+          : item),
       })
       if (error) throw error
       if (!projectId) {

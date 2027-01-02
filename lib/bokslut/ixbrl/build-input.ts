@@ -389,26 +389,24 @@ export async function buildIxbrlInput(
   }
 
   // ---- medelantal anställda ---------------------------------------------------
-  // Compute BOTH years with the real FTE helper (the same one the PDF note
-  // uses) over the employees table. A failed read cannot establish zero.
+  // The formal report captures both years in one staff-register read.
+  // Older drafts may lack one or both values.
+  const currentStaff = pdfData.noter.find(note => note.staff_average !== undefined)?.staff_average
   let medelantalAnstallda: { current: number; previous: number | null }
-  const { data: employeeRows, error: employeesError } = await supabase
-    .from('employees')
-    .select('employment_start, employment_end, employment_degree')
-    .eq('company_id', companyId)
-  if (employeesError) {
-    throw employeesError
-  } else {
-    const employees = (employeeRows ?? []) as Array<{
-      employment_start: string
-      employment_end: string | null
-      employment_degree: number
-    }>
+  if (currentStaff != null && (!previousPeriod || pdfData.prior_staff_average != null)) {
     medelantalAnstallda = {
-      current: pdfData.noter.find(note => note.staff_average !== undefined)?.staff_average
-        ?? computeMedelantalAnstallda(employees, period.period_start, period.period_end),
+      current: currentStaff,
+      previous: previousPeriod ? pdfData.prior_staff_average! : null,
+    }
+  } else {
+    const { data: employees, error } = await supabase.from('employees')
+      .select('employment_type, employment_start, employment_end, employment_degree')
+      .eq('company_id', companyId)
+    if (error) throw error
+    medelantalAnstallda = {
+      current: currentStaff ?? computeMedelantalAnstallda(employees ?? [], period.period_start, period.period_end),
       previous: previousPeriod
-        ? computeMedelantalAnstallda(employees, previousPeriod.start, previousPeriod.end)
+        ? computeMedelantalAnstallda(employees ?? [], previousPeriod.start, previousPeriod.end)
         : null,
     }
   }

@@ -1,3 +1,5 @@
+import { AnnualReviewSchema } from '@/lib/bokslut/arsredovisning/ledger-review'
+import { roundOre } from '@/lib/money'
 import { K3ReviewSchema } from '@/lib/bokslut/arsredovisning/k3-review'
 import { certificateRole, invalidCertificateRole } from '@/lib/bokslut/arsredovisning/signing-roles'
 import { parentOrgNumber } from '@/lib/bokslut/arsredovisning/parent-disclosure'
@@ -40,6 +42,7 @@ const PostSchema = z.object({
   // tampered payload could corrupt PDF output or hide content from auditors.
   description: sanitizedText(4000).nullable().optional(),
   k3_review: K3ReviewSchema.nullish(),
+  annual_review: AnnualReviewSchema.nullish(),
   framework_assessment: FrameworkAssessmentSchema.optional(),
   report_framework: z.enum(['k2','k3']).optional(),
   turnover_comment: sanitizedText(4000).nullable().optional(),
@@ -63,8 +66,7 @@ const PostSchema = z.object({
     .nullable().optional(),
   certificate_signed_at: isoDate.nullable().optional(),
   // Disclosure fields per ÅRL 5:13-15 § + BFNAR koncernförhållanden. All
-  // optional; null clears the override and the builder falls back to
-  // boilerplate ("Inga." / "Inga skulder förfaller efter mer än fem år.").
+  // optional. Null clears the disclosure and requires reconfirmation.
   // Cap at 1 trillion SEK — well above any realistic Swedish company's
   // long-term debt (Volvo Group ~500 G SEK), prevents overflow in PDF
   // formatting and downstream numeric handling.
@@ -72,6 +74,7 @@ const PostSchema = z.object({
     .number()
     .min(0)
     .max(1_000_000_000_000)
+    .refine(n => roundOre(n) === n)
     .nullable()
     .optional(),
   securities_pledged: sanitizedText(4000).nullable().optional(),

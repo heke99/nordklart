@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2027-01-02 — omprov av 54 bokslutsfynd
+
+Se docs/audits/system/omprov-54.md. 98 lokala EF-körningar gav 67 återlästa SRU-paket och 31 väntade stopp. 29 SRU-paket och två stopp för AB. 92 K2/K3-fall gav 67 PDF, 33 iXBRL och 25 väntade stopp. 124 riktade PostgreSQL-prov och 6 prov av BAS/SRU passerade. Chromium med simulerade API-svar. Verklig SQL mot syntetiska bolag. Se GitHub Actions för helsviterna.
+
 ## 2027-01-01 — granskad NE och K3 som PDF
 
 31 riktade PostgreSQL-prov i sex filer, 133 K3-prov i fem filer samt 15 NE-API-fall godkända. Riktig PDF-rendering, återläsning av SRU och Chromium med simulerade svar. Samtliga 613 migreringar och tre databasfunktioner jämförda med produktion. Inga skarpa deklarationer. Separata lokala prov via PostgREST av NE i mobilvyn och K3 i arkivet beskrivs i docs/audits/system/bokslut-digital-2027.md.

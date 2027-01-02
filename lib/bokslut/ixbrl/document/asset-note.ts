@@ -26,7 +26,7 @@ export function k2NoteBody(
       if (!date) continue
       // The note prints opening cost and depreciation separately, even
       // for a single asset. At closing it prints net values by category.
-      const values = opening ? group.flatMap(row => [row.ibAnskaffning, -row.ibAck])
+      const values = opening ? group.flatMap(row => [row.ibAnskaffning, -row.ibAck, -(row.impairment?.opening ?? 0)])
         : group.map(row => row.ubRedovisat)
       const exact = sumOre(values)
       const total = roundAnnualReportAmount(exact)

@@ -106,6 +106,14 @@ function RunResult({ result, companyId, entityType, periodStart, periodEnd }: Re
       </Card>
 
       <p>Bekräftelsen gäller avstämningen av saldon. Bokslutshandlingen behöver upprättas, dateras och skrivas under separat.</p>
+      {entityType === 'aktiebolag' && reviewed && (
+        <p>Kontrollera resultatdispositionen mot det stängda året. Om resultatet eller fritt eget kapital ändrats krävs ett nytt godkännande.{' '}
+          <Link className="underline" href={withCompany(
+            `/bookkeeping/year-end/historical-support?period=${result.closingEntry.fiscal_period_id}&focus=profit_disposition`,
+            companyId ?? result.closingEntry.company_id,
+          )}>Granska resultatdisposition</Link>
+        </p>
+      )}
       {entityType === 'enskild_firma' && periodEnd && (
         <SoleTraderStatement periodId={result.closingEntry.fiscal_period_id} periodStart={periodStart ?? ''} periodEnd={periodEnd}
           companyId={companyId ?? result.closingEntry.company_id} acknowledged={reviewed} />

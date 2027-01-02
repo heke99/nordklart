@@ -159,8 +159,10 @@ export default function ImportReviewStep({
 
   // Calculate what will be imported
   const mappedCount = mappings.filter((m) => m.targetAccount).length
-  const hasOpeningBalances = preview.openingBalanceTotal > 0
+  const hasOpeningBalances = preview.openingBalanceTotal > 0 && !preview.openingVoucher
   const hasTransactions = preview.voucherCount > 0
+  const includeOpening = hasOpeningBalances && options.importOpeningBalances
+  const includeVouchers = hasTransactions && options.importTransactions
   // Identity-mapped accounts whose #KONTO name differs from the BAS default —
   // mirrors the filter in syncMappedAccounts, so the count matches what the
   // import would actually rename/create with a custom name.
@@ -282,7 +284,7 @@ export default function ImportReviewStep({
               <p className="text-sm text-muted-foreground">
                 {hasOpeningBalances
                   ? `Skapar verifikation för IB på ${formatCurrency(preview.openingBalanceTotal)}`
-                  : 'Inga ingående balanser i filen'}
+                  : preview.openingVoucher ? `Ingår i verifikation ${preview.openingVoucher}` : 'Inga ingående balanser i filen'}
               </p>
             </div>
             <Switch
@@ -302,7 +304,7 @@ export default function ImportReviewStep({
               <p className="text-sm text-muted-foreground">
                 {hasTransactions
                   ? `Importerar ${preview.voucherCount} verifikationer med ${preview.transactionLineCount} rader`
-                  : 'Inga verifikationer i filen (SIE1-format?)'}
+                  : 'Saldounderlag. #UB och #RES skapar inga verifikationer. Ersätt med SIE4 före bokslut.'}
               </p>
             </div>
             <Switch
@@ -395,10 +397,11 @@ export default function ImportReviewStep({
           <CardTitle className="text-base">Vad händer när du importerar?</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground space-y-2">
-          <p>1. Räkenskapsåret skapas om det inte finns</p>
-          <p>2. En verifikation för ingående balanser skapas</p>
-          <p>3. Alla verifikationer importeras med nya verifikationsnummer</p>
-          <p>4. Kontomappningarna sparas för framtida importer</p>
+          {options.createFiscalPeriod && <p>Räkenskapsåret skapas om det saknas.</p>}
+          {includeOpening && <p>Ingående balans stäms av mot en befintlig öppning eller bokförs som en egen verifikation.</p>}
+          {includeVouchers && <p>Verifikationerna importeras med nya verifikationsnummer.</p>}
+          {!includeVouchers && <p>Årets rörelser bokförs inte. Ett saldounderlag behöver ersättas med en fullständig SIE4 inför bokslut.</p>}
+          <p>Kontomappningarna sparas för framtida importer.</p>
           <p className="pt-2 font-medium">
             Du kan ångra en slutförd import i en öppen period. Systemet skapar motverifikationer och bevarar originalen.
           </p>
@@ -413,7 +416,7 @@ export default function ImportReviewStep({
         <Button
           className="min-h-11"
           onClick={handleExecute}
-          disabled={!canWrite || isLoading}
+          disabled={!canWrite || isLoading || (!includeOpening && !includeVouchers)}
           title={!canWrite ? 'Du har endast läsbehörighet i detta företag' : undefined}
         >
           {!canWrite && <Lock className="mr-2 h-4 w-4" />}

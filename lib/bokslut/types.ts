@@ -14,6 +14,7 @@ export type DispositionKind =
  * overrideAmount? }` from the user and posts the matching entries.
  */
 export interface ProposedDisposition {
+  defaultSelected?: boolean
   kind: DispositionKind
   /** Short Swedish label for UI cards (e.g. "Bolagsskatt 20,6 %"). */
   label: string
@@ -42,6 +43,7 @@ export interface ProposedDisposition {
  * the next one (bolagsskatt comes last because it depends on everything else).
  */
 export interface DispositionsProposal {
+  taxReview?: import('@/lib/reports/ink2/tax-review').TaxReview
   entityType: 'aktiebolag' | 'enskild_firma' | 'handelsbolag' | 'kommanditbolag' | 'ekonomisk_forening'
   fiscalPeriod: {
     id: string

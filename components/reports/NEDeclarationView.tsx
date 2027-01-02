@@ -9,7 +9,7 @@ import { AccountNumber } from '@/components/ui/account-number'
 import { SKV_NE_FIELDS } from '@/lib/reports/sru/skv-field-codes'
 import type { NEBalanceRutor, NEDeclaration } from '@/lib/reports/ne-bilaga/types'
 import { NE_RUTA_LABELS, NE_SRU_FIELD_CODES } from '@/lib/reports/ne-bilaga/types'
-import { completeNE, type NECompletionInput } from '@/lib/reports/ne-bilaga/completion'
+import { completeNE, neBalance, neConfirmations, type NECompletionInput } from '@/lib/reports/ne-bilaga/completion'
 import { formatCurrency } from '@/lib/utils'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
 import { downloadSruArchive, reportEndpoint, type DeclarationSelection } from './sru-download'
@@ -42,6 +42,7 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
 
   const { errors, input } = parseNEDraft(draft)
   const calculation = data && input ? completeNE(data, input) : null
+  const confirmations = data ? neConfirmations(data, input ?? {}) : []
   const review = data?.review
   const writable = Boolean(review?.canWrite && review.basis && !conflict)
   const ready = Boolean(review?.approved && review.reviewId && !review.stale && !dirty && !conflict &&
@@ -53,6 +54,7 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
   function change(field: keyof NECompletionInput, value: string | boolean) {
     setDraft(current => {
       const next: NEDraft = { ...current, reviewed: false }
+      if (field === 'simplified' || field === 'shareSource') delete next.accountsConfirmed
       if (value === '') delete next[field]
       else next[field] = value
       return next
@@ -168,7 +170,7 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
             <Button onClick={() => run('load')} disabled={Boolean(busy)} variant={data ? 'outline' : 'default'}>
               {busy === 'load' ? 'Hämtar…' : data ? 'Läs in på nytt' : 'Hämta NE-bilaga'}
             </Button>
-            {data && (
+            {data && draft.shareSource !== 'jointOnly' && (
               <Button variant="outline" onClick={() => run('draft')} disabled={Boolean(busy) || conflict || !review?.canWrite}>
                 <Download aria-hidden className="mr-2 h-4 w-4" />
                 {busy === 'draft' ? 'Hämtar utkast…' : 'Ladda ner SRU-utkast'}
@@ -195,9 +197,25 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
               {data.warnings.map(message => <li key={message}>{message}</li>)}
             </ul>
           )}
-          <NEBookkeeping data={data} />
+          {draft.shareSource !== 'jointOnly' && <NEBookkeeping data={{ ...data, balance: neBalance(data, input ?? {}) }} />}
           <fieldset className="min-w-0 space-y-4" disabled={Boolean(busy) || !writable}>
             <legend className="sr-only">Komplettera NE-bilagan</legend>
+            {confirmations.length > 0 && <div className="space-y-2 rounded-md border p-4 text-sm">
+              <h3 className="font-medium">Konton som behöver stämmas av</h3>
+              <ul className="list-disc space-y-1 pl-5">{confirmations.map(item => <li key={item}>{item}</li>)}</ul>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" checked={draft.accountsConfirmed === true}
+                  onChange={event => change('accountsConfirmed', event.target.checked)} />
+                Jag har kontrollerat att varje markerad post hör till företaget och redovisas i rätt ruta enligt underlagen.
+              </label>
+            </div>}
+            {data.bookChecks && (data.bookChecks.adjustments.R13 > 0 || data.bookChecks.adjustments.R14 > 0) &&
+              draft.shareSource !== 'jointOnly' && <label className="block text-sm">
+                Avstämning av R13 mot 6982 ({data.bookChecks.adjustments.R13} kr) och R14 mot 8314 ({data.bookChecks.adjustments.R14} kr).
+                Förklara om ett lägre belopp ska redovisas. Ange inga personuppgifter.
+                <textarea className="mt-2 block w-full rounded-md border p-2" maxLength={500}
+                  value={String(draft.adjustmentReason ?? '')} onChange={event => change('adjustmentReason', event.target.value)} />
+              </label>}
             <NECompletionFields draft={draft} onChange={change} year={year}
               calculation={calculation} errors={errors} />
           </fieldset>
@@ -213,7 +231,9 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
               {!calculation && <p role="alert" className="text-sm text-destructive">Rätta de markerade fälten för att beräkna resultatet och spara.</p>}
               {calculation && (
                 <div className="space-y-2 rounded-lg bg-muted/50 p-4 text-sm">
-                  <p className="flex flex-wrap justify-between gap-2">Bokfört resultat R11 <strong>{formatCurrency(data.rutor.R11)}</strong></p>
+                  {input?.shareSource === 'jointOnly'
+                    ? <p>R11 från den gemensamma bokföringen ingår inte. Kontrollera din andel i R18 eller R19.</p>
+                    : <p className="flex flex-wrap justify-between gap-2">Bokfört resultat R11 <strong>{formatCurrency(data.rutor.R11)}</strong></p>}
                   <p className="flex flex-wrap justify-between gap-2 font-medium">
                     {calculation.rows.R48 > 0 ? 'Underskott R48' : 'Överskott R47'}
                     <strong>{formatCurrency(calculation.rows.R48 || calculation.rows.R47)}</strong>

@@ -94,8 +94,8 @@
       "last": "20260729162000_historical_year_end_controls_and_atomic_close.sql"
     },
     "finalize_sie_import": {
-      "definitions": 2,
-      "last": "20260729160000_sie_identity_parse_sessions_and_corrections.sql"
+      "definitions": 3,
+      "last": "20270102150100_sie_verified_ledger.sql"
     },
     "replace_sie_import": {
       "definitions": 4,

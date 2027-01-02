@@ -2,6 +2,7 @@
 
 import { downloadSruArchive, reportEndpoint, type DeclarationSelection } from './sru-download'
 
+import { CorporateTaxReview } from './CorporateTaxReview'
 import { PensionReview } from './PensionReview'
 import { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,11 +29,13 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
   const endpoint = reportEndpoint('ink2', { periodId, companyId })
   const [data, setData] = useState<INK2Declaration | null>(null)
   const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const fetchDeclaration = async () => {
     setData(null)
+    setEditing(false)
     setLoading(true)
     setError(null)
     try {
@@ -91,7 +94,7 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
               {loading ? 'Laddar...' : 'Hämta INK2'}
             </Button>
             {data && (
-              <Button variant="outline" onClick={downloadSRU} disabled={downloading || data.taxAnalysis?.blockerCount !== 0}>
+              <Button variant="outline" onClick={downloadSRU} disabled={downloading || editing || data.taxAnalysis?.blockerCount !== 0}>
                 <Download className="h-4 w-4 mr-2" />
                 {downloading ? 'Laddar ner...' : 'Ladda ner SRU-filer'}
               </Button>
@@ -126,6 +129,9 @@ function PeriodDeclaration({ periodId, companyId }: DeclarationSelection) {
               </CardContent>
             </Card>
           )}
+
+          {data.taxReview && <CorporateTaxReview companyId={companyId} periodId={periodId}
+            review={data.taxReview} refresh={fetchDeclaration} onEditing={setEditing} />}
 
           {/* Company info */}
           <Card>

@@ -52,6 +52,9 @@ const profitDispositionSchema = z.object({
 const PROFIT_DISPOSITION_ERRORS: Record<string, string> = {
   YEAR_END_DIVIDEND_EXCEEDS_FREE_EQUITY:
     'Föreslagen utdelning överstiger fritt eget kapital i balansräkningen (ABL 17 kap. 3 §).',
+  YEAR_END_PROFIT_DISPOSITION_PERIOD_NOT_OPEN: 'Räkenskapsåret måste vara öppet för att ändra resultatdispositionen.',
+  YEAR_END_PROFIT_DISPOSITION_LOCKED: 'Resultatdispositionen är låst.',
+  YEAR_END_PROFIT_DISPOSITION_INVALID_AMOUNTS: 'Kontrollera beloppen i resultatdispositionen.',
   YEAR_END_PROFIT_DISPOSITION_AB_ONLY: 'Resultatdisposition upprättas endast för aktiebolag.',
   YEAR_END_DIVIDEND_PAYMENT_DATE_INVALID:
     'Utbetalningsdagen måste ligga efter balansdagen (utdelningen beslutas av årsstämman).',
@@ -477,14 +480,17 @@ export const POST = withRouteContext(
       return NextResponse.json({ data }, { status: 201 })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Okänt fel'
-      ctx.log.error('historical support write failed', error as Error)
-      const dispositionMessage = PROFIT_DISPOSITION_ERRORS[message]
-      if (dispositionMessage) {
+      // PostgREST errors are often plain objects. Only return recognised
+      // business codes and the corresponding Swedish guidance.
+      const code = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message : message
+      if (Object.hasOwn(PROFIT_DISPOSITION_ERRORS, code)) {
         return NextResponse.json(
-          { error: { code: message, message: dispositionMessage } },
+          { error: { code, message: PROFIT_DISPOSITION_ERRORS[code] } },
           { status: 409 },
         )
       }
+      ctx.log.error('historical support write failed', error as Error)
       return NextResponse.json(
         { error: { code: 'HISTORICAL_SUPPORT_WRITE_FAILED', message } },
         { status: /CONFLICT|LOCKED|DIFFERENCE|INVALID|REQUIRED/i.test(message) ? 409 : 500 },

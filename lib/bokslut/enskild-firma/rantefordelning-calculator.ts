@@ -14,6 +14,8 @@ export interface RantefordelningInput {
    *  Positivt = kapitalöverskott (positiv räntefördelning möjlig); negativt
    *  = kapitalunderskott (negativ räntefördelning obligatorisk under -500 000). */
   kapitalunderlag: number
+  /** Negative bases in other activities affect the threshold, never this firm's interest. */
+  otherNegativeCapital?: number
   /** Statslåneränta vid utgången av november föregående år. */
   slrRate: number
   /** Justerat resultat enligt IL 33 kap. 5 §, inklusive återföringar vid upphörande. */
@@ -58,7 +60,8 @@ export function calculateAllocation(input: RantefordelningInput): {
   const negativeRate = negativePoints / 10000
 
   const saved = input.savedAllocation ?? 0
-  const negative = input.kapitalunderlag < NEGATIVE_THRESHOLD
+  const negative = input.kapitalunderlag < 0 &&
+      input.kapitalunderlag + (input.otherNegativeCapital ?? 0) < NEGATIVE_THRESHOLD
     ? Math.round(Math.abs(input.kapitalunderlag) * negativePoints / 10000) : 0
   const currentPositive = Math.round(Math.max(0, input.kapitalunderlag) * positivePoints / 10000)
   const offset = Math.min(negative, saved)
@@ -115,7 +118,7 @@ function declarationItem(computation: RantefordelningComputation): EfDeclaration
     ne_ruta: 'R31',
     computation: computation as unknown as Record<string, unknown>,
     warnings: [
-      'Negativ räntefördelning är obligatorisk när kapitalunderlaget är mer negativt än -500 000 kr.',
+      'Negativ räntefördelning är obligatorisk när de negativa kapitalunderlagen tillsammans understiger -500 000 kr.',
     ],
   }
 }

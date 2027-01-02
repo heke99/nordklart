@@ -24,7 +24,6 @@ import {
   INK2S_NUMERIC_CODES,
 } from './types'
 import {
-  approvedAdjustmentAmount,
   listTaxDeclarationAdjustments,
   pendingAdjustmentWarnings,
 } from '@/lib/tax-declaration/adjustments'
@@ -40,14 +39,17 @@ import { buildDeclarationReadiness, issue } from '@/lib/tax-declaration/readines
  * bas.se/kontoplaner/sru/ and Skatteverket field code spec.
  *
  * INK2R contains the full balance sheet + income statement.
- * INK2S derives the result (4.1/4.2), the booked tax (4.3a), a default for
- * non-deductible costs (4.3c) and schablonintäkt på periodiseringsfonder
- * (4.6a); every other field comes from approved tax_declaration_adjustments.
+ * INK2S derives the result (4.1/4.2) and booked tax (4.3a) from INK2R.
+ * The reviewed field totals, interest limits and fund transitions are shared
+ * with the reserve and tax proposals used at year-end.
  * Field codes follow Skatteverket's 2025P4 tables (lib/reports/sru).
  */
 
 export { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
-import { INK2R_ACCOUNT_MAPPINGS, isAccountInMapping } from './account-mappings'
+import { incomeMapping } from './account-mappings'
+import { corporateTaxBasis, readTaxContext } from './tax-basis'
+import { currentTax } from './tax-review'
+export { NON_DEDUCTIBLE_COST_ACCOUNTS, sumNonDeductibleCosts } from './tax-basis'
 
 /**
  * SRU numeric fields contain whole kronor. Restore the öre precision of
@@ -72,22 +74,17 @@ function sumInk2SFields(ink2s: INK2SRutor, codes: readonly (keyof INK2SRutor)[])
   }, 0)
 }
 
-/**
- * BAS accounts that are non-deductible by definition (the account name says
- * so), plus 8423 kostnadsränta for skatter och avgifter (IL 9 kap. 8 §).
- * Their debit balance is the default for INK2S 4.3c when no manual
- * adjustment has been recorded.
- */
-export const NON_DEDUCTIBLE_COST_ACCOUNTS = [
-  '5982', '6072', '6342', '6392', '6982', '6992', '7622', '7623', '7632', '8423',
-] as const
-
-export function sumNonDeductibleCosts(accountBalances: Map<string, number>): number {
-  let total = 0
-  for (const account of NON_DEDUCTIBLE_COST_ACCOUNTS) {
-    total += accountBalances.get(account) ?? 0
+async function declarationRates(db: SupabaseClient, periodEnd: string) {
+  const { data, error } = await db.from('year_end_rulesets')
+    .select('corporate_tax_rate, periodiseringsfond_rate, schablonintakt_rate')
+    .eq('tax_year', Number(periodEnd.slice(0, 4)))
+    .maybeSingle()
+  if (error) throw new Error('Skattereglerna för året kunde inte läsas.')
+  return {
+    corporate: Number(data?.corporate_tax_rate),
+    reserve: Number(data?.periodiseringsfond_rate),
+    schablonintakt_rate: data?.schablonintakt_rate,
   }
-  return total > 0 ? truncateToKrona(total) : 0
 }
 
 /**
@@ -102,19 +99,17 @@ export async function estimatePeriodiseringsfondSchablon(
   fiscalPeriodId: string,
   periodStart: string,
   periodEnd: string,
+  existing?: Awaited<ReturnType<typeof listExistingPeriodiseringsfonder>>,
+  rates?: Awaited<ReturnType<typeof declarationRates>>,
 ): Promise<{ amount: number; openingFunds: number; rate: number | null }> {
   // The preceding period already contains its opening balances. Looking further
   // back would count each annual carry-forward as another allocation.
-  const funds = await listExistingPeriodiseringsfonder(supabase, companyId, periodEnd, fiscalPeriodId)
+  const funds = existing ?? await listExistingPeriodiseringsfonder(supabase, companyId, periodEnd, fiscalPeriodId)
   const openingFunds = funds.reduce((sum, fund) => sum + Math.max(0, fund.opening_balance), 0)
 
   if (openingFunds <= 0) return { amount: 0, openingFunds: 0, rate: null }
 
-  const { data: ruleset } = await supabase
-    .from('year_end_rulesets')
-    .select('schablonintakt_rate')
-    .eq('tax_year', Number(periodEnd.slice(0, 4)))
-    .maybeSingle()
+  const ruleset = rates ?? await declarationRates(supabase, periodEnd)
   const rawRate = ruleset?.schablonintakt_rate == null ? null : Number(ruleset.schablonintakt_rate)
   if (rawRate == null || !Number.isFinite(rawRate)) return { amount: 0, openingFunds, rate: null }
   const rate = fundIncomeRate(rawRate)
@@ -227,6 +222,17 @@ export async function generateINK2Declaration(
     excludeYearEndClosing: true,
   })
 
+  const [adjustments, funds, rates] = await Promise.all([
+    listTaxDeclarationAdjustments(supabase, companyId, fiscalPeriodId, 'INK2'),
+    listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, fiscalPeriodId),
+    declarationRates(supabase, period.period_end),
+  ])
+  const pendingAdjustmentMessages = pendingAdjustmentWarnings(adjustments)
+  const schablon = await estimatePeriodiseringsfondSchablon(
+    supabase, companyId, fiscalPeriodId, period.period_start, period.period_end, funds, rates,
+  )
+  const context = await readTaxContext(supabase, companyId, fiscalPeriodId, period.period_start, funds, schablon.amount, adjustments)
+
   // Fetch chart of accounts for account names
   const accounts = await fetchAllRows<{ account_number: string; account_name: string }>(({ from, to }) =>
     supabase
@@ -263,7 +269,7 @@ export async function generateINK2Declaration(
     // 899x — årets resultat is calculated, never read from the ledger.
     if (accountNumber >= '8990' && accountNumber <= '8999') continue
 
-    const mapping = INK2R_ACCOUNT_MAPPINGS.find((m) => isAccountInMapping(accountNumber, m))
+    const mapping = incomeMapping(accountNumber, period.period_start, context.purchases)
     if (!mapping) {
       if (accountNumber.charAt(0) >= '1' && accountNumber.charAt(0) <= '8') {
         warnings.push(`Konto ${accountNumber} (${accountNameMap.get(accountNumber) || 'okänt'}) kunde inte mappas till ett SRU-fält.`)
@@ -309,6 +315,9 @@ export async function generateINK2Declaration(
     breakdown[code].total = ink2r[code]
   }
 
+  if (period.period_start >= '2026-01-01' && accountBalances.get('4010') && !context.purchases?.['4010']) {
+    warnings.push('4010 har redovisats som handelsvaror enligt BAS 2026. Kontrollera vad inköpen avser vid äldre kontoplan.')
+  }
   if (ink2r['7511'] !== 0 && ink2r['7512'] !== 0) {
     warnings.push('Både råvaror (7511) och handelsvaror (7512) har belopp. Kontrollera att inköpskontona är fördelade rätt för verksamheten.')
   }
@@ -337,11 +346,18 @@ export async function generateINK2Declaration(
   ink2r['7450'] = resultAfterFinancial >= 0 ? resultAfterFinancial : 0
   ink2r['7550'] = resultAfterFinancial < 0 ? Math.abs(resultAfterFinancial) : 0
 
-  // Fritt eget kapital (2.28) includes årets resultat. The closing vouchers are
-  // excluded above, so add the computed result here.
-  ink2r['7302'] += resultAfterFinancial
-  breakdown['7302'].accounts.push({ accountNumber: '2099', accountName: 'Årets resultat (beräknat)', amount: resultAfterFinancial })
-  breakdown['7302'].total = ink2r['7302']
+  // A manual or imported 8999/2099 voucher survives the exclusion of
+  // system closing entries. Only the part not transferred belongs here.
+  const transferred = roundOre(accountBalances.get('8999') ?? 0)
+  const missing = resultAfterFinancial - truncateToKrona(transferred)
+  const inconsistentTransfer = transferred !== 0 &&
+    (roundOre(accountBalances.get('2099') ?? 0) !== -transferred ||
+     Math.abs(resultAfterFinancial - transferred) > 2)
+  if (missing !== 0) {
+    ink2r['7302'] += missing
+    breakdown['7302'].accounts.push({ accountNumber: '2099', accountName: 'Årets resultat (kvar att överföra)', amount: missing })
+    breakdown['7302'].total = ink2r['7302']
+  }
 
   const totalAssets = ASSET_CODES.reduce((sum, code) => sum + ink2r[code], 0)
   const totalEquityLiabilities = EQUITY_LIABILITY_CODES.reduce((sum, code) => sum + ink2r[code], 0)
@@ -351,38 +367,16 @@ export async function generateINK2Declaration(
   const fyStart = (period.period_start as string).replace(/-/g, '')
   const fyEnd = (period.period_end as string).replace(/-/g, '')
 
-  const adjustments = await listTaxDeclarationAdjustments(supabase, companyId, fiscalPeriodId, 'INK2')
-  const pendingAdjustmentMessages = pendingAdjustmentWarnings(adjustments)
-
-  // INK2S. Derived where the ledger decides it (4.1/4.2 result, 4.3a tax);
-  // everything else comes from approved tax_declaration_adjustments. Two
-  // additions have a safe default when no adjustment exists: 4.3c from the BAS
-  // accounts that are by definition non-deductible, and 4.6a schablonintäkt
-  // from the periodiseringsfonder at the start of the year.
+  // The projected provision and INK2 share the reviewed INK2S basis.
   const ink2s = createEmptyINK2SRutor(fyStart, fyEnd)
   ink2s['7650'] = resultAfterFinancial >= 0 ? resultAfterFinancial : 0
   ink2s['7750'] = resultAfterFinancial < 0 ? Math.abs(resultAfterFinancial) : 0
   ink2s['7651'] = ink2r['7528']
 
-  const invalidLoss = adjustments.some((row) =>
-    ['7763', '7671', '7672'].includes(row.field_code) && row.amount < 0)
+  const basis = corporateTaxBasis(accountBalances, context)
+  const { review: taxReview } = basis
   for (const code of INK2S_ADJUSTABLE_CODES) {
-    if (invalidLoss && ['7763', '7671', '7672'].includes(code)) continue
-    if (code === '7651') continue
-    ink2s[code] = truncateToKrona(approvedAdjustmentAmount(adjustments, code))
-  }
-
-  const hasAdjustment = (code: string) => adjustments.some((row) =>
-    row.field_code === code && (!row.requires_review || Boolean(row.approved_at)))
-
-  const nonDeductible = sumNonDeductibleCosts(accountBalances)
-  if (!hasAdjustment('7653') && nonDeductible > 0) {
-    ink2s['7653'] = nonDeductible
-  }
-
-  const schablon = await estimatePeriodiseringsfondSchablon(supabase, companyId, fiscalPeriodId, period.period_start, period.period_end)
-  if (!hasAdjustment('7654') && schablon.amount > 0) {
-    ink2s['7654'] = schablon.amount
+    if (code !== '7651') ink2s[code] = taxReview.fields[code]
   }
 
   const additions = sumInk2SFields(ink2s, INK2S_ADDITION_CODES)
@@ -434,10 +428,26 @@ export async function generateINK2Declaration(
     warnings.push(message)
     readinessIssues.push(issue('invalid_company_id', 'blocker', message, 'company_settings'))
   }
-  if (invalidLoss) {
-    const message = 'Ange underskott och reduktioner i 4.14 som positiva belopp.'
+  const addIssue = (code: string, message: string, level: 'warning' | 'blocker' = 'blocker') => {
     warnings.push(message)
-    readinessIssues.push(issue('invalid_loss_amount', 'blocker', message, 'ink2s'))
+    readinessIssues.push(issue(code, level, message, 'ink2s'))
+  }
+  for (const message of taxReview.problems) {
+    addIssue(message === basis.lossError ? 'invalid_loss_amount' : 'tax_basis_review', message)
+  }
+  for (const message of taxReview.warnings) addIssue('tax_basis_notice', message, 'warning')
+  if (inconsistentTransfer) addIssue('inconsistent_result_transfer', 'Stäm av överföringen mellan 8999 och 2099 mot årets resultat.')
+  if (basis.taxable !== taxableResult) addIssue('inconsistent_taxable_result', 'Kontrollera att INK2R och INK2S utgår från samma resultat.')
+  if (!(rates.reserve > 0) || !(rates.corporate > 0)) {
+    addIssue('tax_rules_missing', 'Kontrollera årets regler för bolagsskatt och periodiseringsfond före export.')
+  } else {
+    if (basis.alreadyReserved > Math.floor(Math.max(0, taxableResult + basis.alreadyReserved) * rates.reserve)) {
+      addIssue('reserve_limit', 'Årets avsättning överstiger det tillåtna utrymmet före avsättning.')
+    }
+    const provision = currentTax(taxableResult, rates.corporate)
+    if (basis.bookedTax !== provision) {
+      addIssue('corporate_tax_reconciliation', 'Beräknad aktuell skatt är ' + provision + ' kr. Bokfört på 8910 är ' + basis.bookedTax + ' kr. Stäm av bokslutet och uppgifterna i INK2.')
+    }
   }
 
   if (!(period as FiscalPeriod).is_closed) {
@@ -463,25 +473,20 @@ export async function generateINK2Declaration(
     readinessIssues.push(issue('tax_adjustment_needs_review', 'blocker', message, 'tax_declaration_adjustments'))
   }
 
-  if (nonDeductible > 0 && hasAdjustment('7653')) {
-    const message = `Ej avdragsgilla kostnader på ${nonDeductible} kr finns i bokföringen; ruta 7653 styrs av en manuell justering. Kontrollera att den täcker dem.`
+  const { nonDeductible } = taxReview
+  if (nonDeductible > 0 && taxReview.manual.includes('7653')) {
+    const message = `Ej avdragsgilla kostnader på ${nonDeductible} kr finns i bokföringen. En manuell justering styr ruta 7653. Kontrollera att den täcker dem.`
     warnings.push(message)
     readinessIssues.push(issue('possible_non_deductible_expenses', 'warning', message, 'account_rules'))
   }
 
-  if (schablon.openingFunds > 0 && !hasAdjustment('7654') && schablon.rate === null) {
+  if (schablon.openingFunds > 0 && !taxReview.manual.includes('7654') && schablon.rate === null) {
     const message = 'Periodiseringsfond finns men statslåneräntan för året saknas, så schablonintäkten (ruta 7654) kunde inte beräknas.'
     warnings.push(message)
     readinessIssues.push(issue('periodiseringsfond_schablon_missing', 'blocker', message, 'ink2s'))
   }
 
-  if (ink2r['7522'] >= 5_000_000) {
-    const message = 'Räntekostnader är höga. Kontrollera om ränteavdragsbegränsning/N9 behövs innan export markeras som färdig.'
-    warnings.push(message)
-    readinessIssues.push(issue('n9_detector_interest_limit', 'blocker', message, 'appendix_detector'))
-  }
-
-  if (sumAccountRange(accountBalances, '1310', '1379') > 0) {
+  if (ink2r['7521'] !== 0 || sumAccountRange(accountBalances, '1310', '1379') > 0) {
     const message = 'Andelar/finansiella innehav finns i bokföringen. Kontrollera skattefri utdelning, kapitalvinst/förlust och eventuell extra bilaga.'
     warnings.push(message)
     readinessIssues.push(issue('financial_holdings_review', 'warning', message, 'appendix_detector'))
@@ -500,6 +505,7 @@ export async function generateINK2Declaration(
     ink2,
     ink2r,
     ink2s,
+    taxReview,
     pension,
     breakdown,
     totals: {

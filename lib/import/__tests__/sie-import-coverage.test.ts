@@ -242,7 +242,10 @@ describe('executeSIEImport — coverage check with derived IB (issue #675)', () 
   // must feed the coverage guard (before the fix this set was empty, so the
   // guard never inspected UB-1-only files at all).
   function makeUb1OnlyFile(): ParsedSIEFile {
+    const header = makeParsedFile().header
+    header.fiscalYears.push({ yearIndex: -1, start: '2023-01-01', end: '2023-12-31' })
     return makeParsedFile({
+      header,
       openingBalances: [],
       closingBalances: [
         { yearIndex: -1, account: '1930', amount: 37400.78 },

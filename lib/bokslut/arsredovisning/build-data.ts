@@ -1,3 +1,6 @@
+import { includeAssetImpairments } from './asset-impairments'
+import { AnnualReviewSchema, annualReviewBasis, ledgerReviewProblems, possibleCapitalShortfall, type AnnualReviewBasis } from './ledger-review'
+import { computeMedelantalAnstallda, type EmployeePeriodInput } from '@/lib/salary/medelantal'
 import { formatAnnualReportAmount, roundAnnualReportAmount } from './format'
 import { prepareGeneratedNotes, attachAnnualAnnotations, type AnnualAnnotation } from './note-references'
 import { K3ReviewSchema, k3ReviewIssues, type K3Review } from './k3-review'
@@ -162,6 +165,8 @@ export async function buildArsredovisningData(
   // Older drafts without a review remain previewable. Never use their
   // account-level rows or cash-flow estimate to finalize a report.
   const k3Review = framework === 'k3' ? K3ReviewSchema.safeParse(narrative?.k3_review).data : undefined
+  const annualReview = AnnualReviewSchema.safeParse(narrative?.annual_review).data ?? null
+  let reviewBasis: AnnualReviewBasis | undefined
   const k3Issues: string[] = []
   let k3Tax: K3Tax | undefined
 
@@ -229,6 +234,8 @@ export async function buildArsredovisningData(
         period_end: priorPeriodRow.period_end as string,
         source_type: columnSource?.source_type ?? null,
         source_label: columnSource?.source_label ?? null,
+        source_framework: columnSource?.source_type === 'final_report_snapshot'
+          ? columnSource.formal_report_snapshot?.framework ?? null : null,
         verified_at: columnSource?.verified_at ?? null,
         verified_by: verifiedByName,
       }
@@ -297,6 +304,18 @@ export async function buildArsredovisningData(
   let resultatrakning: IncomeStatementLine[]
   let balansrakning: ArsredovisningData['balansrakning']
 
+  // Use one complete read for both dates and for both public formats.
+  const employeeRows = await fetchAllRows<EmployeePeriodInput>(({ from, to }) => supabase
+    .from('employees')
+    .select('employment_type, employment_start, employment_end, employment_degree')
+    .eq('company_id', companyId).order('id').range(from, to))
+  const staff = staffingNote(employeeRows, period.period_start, period.period_end)
+  const priorStaff = verifiedComparative?.source_type === 'final_report_snapshot'
+    ? verifiedComparative.formal_report_snapshot?.staffAverage : undefined
+  const priorAverage = priorPeriodMeta?.period_start && priorPeriodMeta.period_end
+    ? priorStaff ?? computeMedelantalAnstallda(employeeRows, priorPeriodMeta.period_start, priorPeriodMeta.period_end)
+    : null
+
   if (accountingFramework === 'k2' || k3Review) {
     const [currentFull, currentPreClosing] = await Promise.all([
       generateTrialBalance(supabase, companyId, fiscalPeriodId),
@@ -306,9 +325,10 @@ export async function buildArsredovisningData(
     ])
 
     formal_report = buildK2FormalReportModel(
-      { full: currentFull.rows, preClosing: currentPreClosing.rows },
+      { full: currentFull.rows, preClosing: currentPreClosing.rows, purchaseUse: annualReview?.purchase_use },
       null,
     )
+    formal_report.staffAverage = staff.average
     // The K2 mapper can allocate a rounding difference to share capital.
     // The note covers only 2081. Never pull in 2080 or a reclassification.
     const shareAccounts = currentFull.rows.filter(row =>
@@ -359,6 +379,10 @@ export async function buildArsredovisningData(
         reason: String(row.reason),
       })),
     )
+    const debtReclassified = sumOre((presentationRows ?? [])
+      .filter(row => String(row.account_number).startsWith('23')).map(row => Number(row.amount)))
+    reviewBasis = annualReviewBasis(currentFull.rows, currentPreClosing.rows, staff.employed,
+      debtReclassified, period.closing_entry_id ? 0 : incomeStatement.net_result)
     if (k3Review) {
       formal_report = k3FormalReport(formal_report)
       k3Tax = k3TaxFromLedger(currentFull.rows, currentPreClosing.rows)
@@ -425,6 +449,17 @@ export async function buildArsredovisningData(
 
   }
 
+  const unresolvedSalary = reviewBasis?.wages_without_staff ?? (!staff.employed &&
+    incomeStatement.expense_sections.some(section => section.rows.some(row =>
+      /^(70|72(?!4))/.test(row.account_number) && row.amount !== 0)))
+  const staffComparison = verifiedComparative && priorAverage != null
+    ? ' Föregående räkenskapsår uppgick medelantalet till ' + priorAverage + '.' : ''
+  const staffNote: Omit<NoteEntry, 'number'> = {
+    title: 'Medelantal anställda',
+    ...(unresolvedSalary && !disclosureText(annualReview?.staff_zero_basis)
+      ? { body: '[Medelantalet anställda har inte stämts av mot lönerna.]' }
+      : { body: staff.body + staffComparison, staff_average: staff.average }),
+  }
   const { notes: noter, warnings: noterWarnings } =
     accountingFramework === 'k3'
       ? await buildK3Noter(
@@ -436,7 +471,8 @@ export async function buildArsredovisningData(
           period.period_end,
           balanceSheet.equity_liability_sections,
           narrative,
-          k3Review && k3Tax ? { review: k3Review, tax: k3Tax, prior: Boolean(priorPeriodMeta), displayedShareCapital, issues: k3Issues } : undefined,
+          staffNote,
+          k3Review && k3Tax ? { review: k3Review, tax: k3Tax, prior: Boolean(priorPeriodMeta), impairments: reviewBasis?.impairments, displayedShareCapital, issues: k3Issues } : undefined,
         )
       : await buildK2Noter(
           supabase,
@@ -446,8 +482,10 @@ export async function buildArsredovisningData(
           period.period_end,
           balanceSheet.equity_liability_sections,
           narrative,
+          staffNote,
           displayedShareCapital,
         )
+  if (reviewBasis) includeAssetImpairments(noter, reviewBasis.impairments)
   noter.push({ number: noter.length + 1, ...eventNote(persistedAfterBalance) })
   const freeAccounts = balanceSheet.equity_liability_sections.flatMap(section => section.rows)
     .filter(row => /^209[0-9]$/.test(row.account_number))
@@ -460,9 +498,9 @@ export async function buildArsredovisningData(
     formal_report,
   )
   const structuredDisposition = disposition?.text ?? null
-  const orderedNotes = attachAnnualAnnotations(noter, annualReportAnnotations, {
+  const orderedNotes = attachAnnualAnnotations(prepareGeneratedNotes(noter), annualReportAnnotations, {
     formal_report, resultatrakning, balansrakning,
-  }, accountNumbers)
+  }, accountNumbers, annualReview?.purchase_use)
   const flerarsoversikt = await buildFlerarsoversikt(
     supabase,
     companyId,
@@ -561,6 +599,7 @@ export async function buildArsredovisningData(
     )
   }
 
+  const controlBalance = accountingFramework === 'k3' ? k3Review?.control_balance : annualReview?.k2_control_balance
   const report: ArsredovisningData = {
     company: {
       name: companyName,
@@ -576,6 +615,9 @@ export async function buildArsredovisningData(
       period_end: period.period_end,
     },
     accounting_framework: accountingFramework,
+    annual_review: annualReview,
+    review_basis: reviewBasis,
+    prior_staff_average: priorAverage,
     ...(accountingFramework === 'k3' && { k3_review: k3Review ?? null, k3_tax: k3Tax, k3_issues: k3Issues }),
     framework_assessment: narrative?.framework_assessment ?? null,
     // A company default can seed the draft, but cannot turn unassigned
@@ -595,7 +637,8 @@ export async function buildArsredovisningData(
       events_after_balance_sheet:
         persistedAfterBalance ??
         '[Händelser efter balansdagen har inte verifierats.]',
-      kontrollbalans_required: k3Review ? k3Review.control_balance === 'prepared' : overrides.kontrollbalans_required ?? false,
+      control_balance: controlBalance,
+      kontrollbalans_required: controlBalance != null ? controlBalance === 'prepared' : overrides.kontrollbalans_required ?? false,
       flerarsoversikt,
       egen_kapital_changes,
       resultatdisposition:
@@ -642,6 +685,10 @@ export async function buildArsredovisningData(
   if (accountingFramework === 'k3') {
     k3Issues.push(...k3ReportIssues(report))
     warnings.push(...k3ReviewIssues(report), ...k3Issues)
+  }
+  warnings.push(...ledgerReviewProblems(report).map(problem => problem.message))
+  if (reviewBasis && possibleCapitalShortfall(reviewBasis, annualReview)) {
+    warnings.push('Bokfört eget kapital understiger halva aktiekapitalet. Styrelsen ska genast bedöma om en kontrollbalansräkning behöver upprättas enligt 25 kap. aktiebolagslagen.')
   }
   const comparisonProblem = k3ComparativeProblem(report)
   if (comparisonProblem) warnings.push(comparisonProblem.message)
@@ -887,6 +934,7 @@ async function buildK2Noter(
   periodEnd: string,
   equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
+  staffNote: Omit<NoteEntry, 'number'>,
   displayedShareCapital?: number,
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
@@ -962,21 +1010,7 @@ async function buildK2Noter(
   })
   if (rollforwardNote) notes.push(rollforwardNote)
 
-  // Medelantal anställda — FTE-weighted average per ÅRL 5:20 §. We fetch the
-  // full employment-window data because the column 'is_active' doesn't exist
-  // on the employees table; a count() filtered by it would always return 0.
-  // ÅRL 5:20 § requires the note for AB regardless of value — "0" must be
-  // disclosed as "Inga anställda". For enskild firma the disclosure is
-  // discretionary, so we still skip when medelantal === 0 there.
-  const { data: employeeRows, error: employeeError } = await supabase
-    .from('employees')
-    .select('employment_start, employment_end, employment_degree')
-    .eq('company_id', companyId)
-  if (employeeError) throw employeeError
-  const staff = staffingNote(employeeRows ?? [], periodStart, periodEnd)
-  if (staff.employed || entityType === 'aktiebolag') {
-    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
-  }
+  notes.push({ number: notes.length + 1, ...staffNote })
 
   // Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
   // Disclosed amount lives on arsredovisning_narratives as a manual entry;
@@ -1012,7 +1046,7 @@ async function buildK2Noter(
   const parentBody = parentNoteBody(narrative, narrative?.framework_assessment?.hasConsolidatingParent)
   if (parentBody) notes.push({ number: notes.length + 1, title: parentNoteTitle, body: parentBody })
 
-  return { notes: prepareGeneratedNotes(notes), warnings }
+  return { notes, warnings }
 }
 
 /**
@@ -1034,7 +1068,8 @@ async function buildK3Noter(
   periodEndIso: string,
   equitySections: BalanceSheetSection[],
   narrative: NarrativeRow | null,
-  reviewed?: { review: K3Review; tax: K3Tax; prior: boolean; displayedShareCapital?: number; issues: string[] },
+  staffNote: Omit<NoteEntry, 'number'>,
+  reviewed?: { review: K3Review; tax: K3Tax; prior: boolean; impairments?: AnnualReviewBasis['impairments']; displayedShareCapital?: number; issues: string[] },
 ): Promise<{ notes: NoteEntry[]; warnings: string[] }> {
   const notes: NoteEntry[] = []
   const warnings: string[] = []
@@ -1093,6 +1128,10 @@ async function buildK3Noter(
       acquisition_date: a.acquisition_date,
       acquisition_cost: a.acquisition_cost,
       accumulated_depreciation: sumOre([movement?.opening ?? 0, movement?.current ?? 0]),
+      // A shared contra-account cannot be allocated to individual components.
+      // Show its effect once in the statutory roll-forward.
+      has_impairment: reviewed?.impairments?.changes.some(row =>
+        row.closing > 0 && row.account.slice(0, 3) === a.bas_asset_account?.slice(0, 3)),
       k3_components: Array.isArray(a.k3_components)
         ? a.k3_components.map(c => ({
             name: c.name,
@@ -1167,18 +1206,7 @@ async function buildK3Noter(
     }
   }
 
-  // 5. Medelantal anställda — FTE-weighted average per ÅRL 5:20 §. The note is
-  // statutory for AB regardless of value (disclose "0" explicitly); for non-AB
-  // entities we still skip when there are no employees.
-  const { data: employeeRows, error: employeeError } = await supabase
-    .from('employees')
-    .select('employment_start, employment_end, employment_degree')
-    .eq('company_id', companyId)
-  if (employeeError) throw employeeError
-  const staff = staffingNote(employeeRows ?? [], periodStartIso, periodEndIso)
-  if (staff.employed || entityType === 'aktiebolag') {
-    notes.push({ number: notes.length + 1, title: 'Medelantal anställda', body: staff.body, staff_average: staff.average })
-  }
+  notes.push({ number: notes.length + 1, ...staffNote })
 
   // 6. Långfristiga skulder förfallande efter mer än fem år (ÅRL 5:13 §).
   const longTermDebtAmount = narrative?.long_term_debt_over_five_years ?? null
@@ -1209,7 +1237,7 @@ async function buildK3Noter(
   const parentBody = parentNoteBody(narrative, narrative?.framework_assessment?.hasConsolidatingParent)
   if (parentBody) notes.push({ number: notes.length + 1, title: parentNoteTitle, body: parentBody })
 
-  return { notes: prepareGeneratedNotes(notes), warnings }
+  return { notes, warnings }
 }
 
 /**
