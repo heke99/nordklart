@@ -106,7 +106,7 @@ function RunResult({ result, companyId, entityType, periodStart, periodEnd }: Re
       </Card>
 
       <p>Bekräftelsen gäller avstämningen av saldon. Bokslutshandlingen behöver upprättas, dateras och skrivas under separat.</p>
-      {entityType === 'aktiebolag' && (
+      {entityType === 'aktiebolag' && reviewed && (
         <p>Kontrollera resultatdispositionen mot det stängda året. Om resultatet eller fritt eget kapital ändrats krävs ett nytt godkännande.{' '}
           <Link className="underline" href={withCompany(
             `/bookkeeping/year-end/historical-support?period=${result.closingEntry.fiscal_period_id}&focus=profit_disposition`,

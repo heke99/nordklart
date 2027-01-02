@@ -32,7 +32,7 @@ function report(start = '2026-01-01', end = '2026-12-31') {
       org_number: state.org,
       postal_code: '111 22', city: 'Stockholm',
     },
-    year_end_rulesets: { schablonintakt_rate: state.rate },
+    year_end_rulesets: { corporate_tax_rate: 0.206, periodiseringsfond_rate: 0.25, schablonintakt_rate: state.rate },
   }
   const client = {
     async rpc(name: string) {

@@ -74,6 +74,19 @@ function sumInk2SFields(ink2s: INK2SRutor, codes: readonly (keyof INK2SRutor)[])
   }, 0)
 }
 
+async function declarationRates(db: SupabaseClient, periodEnd: string) {
+  const { data, error } = await db.from('year_end_rulesets')
+    .select('corporate_tax_rate, periodiseringsfond_rate, schablonintakt_rate')
+    .eq('tax_year', Number(periodEnd.slice(0, 4)))
+    .maybeSingle()
+  if (error) throw new Error('Skattereglerna för året kunde inte läsas.')
+  return {
+    corporate: Number(data?.corporate_tax_rate),
+    reserve: Number(data?.periodiseringsfond_rate),
+    schablonintakt_rate: data?.schablonintakt_rate,
+  }
+}
+
 /**
  * Schablonintäkt på periodiseringsfonder (IL 30 kap. 6 a §, INK2S 4.6a):
  * the funds at the START of the tax year times statslåneräntan at the end of
@@ -87,6 +100,7 @@ export async function estimatePeriodiseringsfondSchablon(
   periodStart: string,
   periodEnd: string,
   existing?: Awaited<ReturnType<typeof listExistingPeriodiseringsfonder>>,
+  rates?: Awaited<ReturnType<typeof declarationRates>>,
 ): Promise<{ amount: number; openingFunds: number; rate: number | null }> {
   // The preceding period already contains its opening balances. Looking further
   // back would count each annual carry-forward as another allocation.
@@ -95,11 +109,7 @@ export async function estimatePeriodiseringsfondSchablon(
 
   if (openingFunds <= 0) return { amount: 0, openingFunds: 0, rate: null }
 
-  const { data: ruleset } = await supabase
-    .from('year_end_rulesets')
-    .select('schablonintakt_rate')
-    .eq('tax_year', Number(periodEnd.slice(0, 4)))
-    .maybeSingle()
+  const ruleset = rates ?? await declarationRates(supabase, periodEnd)
   const rawRate = ruleset?.schablonintakt_rate == null ? null : Number(ruleset.schablonintakt_rate)
   if (rawRate == null || !Number.isFinite(rawRate)) return { amount: 0, openingFunds, rate: null }
   const rate = fundIncomeRate(rawRate)
@@ -212,11 +222,15 @@ export async function generateINK2Declaration(
     excludeYearEndClosing: true,
   })
 
-  const adjustments = await listTaxDeclarationAdjustments(supabase, companyId, fiscalPeriodId, 'INK2')
+  const [adjustments, funds, rates] = await Promise.all([
+    listTaxDeclarationAdjustments(supabase, companyId, fiscalPeriodId, 'INK2'),
+    listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, fiscalPeriodId),
+    declarationRates(supabase, period.period_end),
+  ])
   const pendingAdjustmentMessages = pendingAdjustmentWarnings(adjustments)
-
-  const funds = await listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, fiscalPeriodId)
-  const schablon = await estimatePeriodiseringsfondSchablon(supabase, companyId, fiscalPeriodId, period.period_start, period.period_end, funds)
+  const schablon = await estimatePeriodiseringsfondSchablon(
+    supabase, companyId, fiscalPeriodId, period.period_start, period.period_end, funds, rates,
+  )
   const context = await readTaxContext(supabase, companyId, fiscalPeriodId, period.period_start, funds, schablon.amount, adjustments)
 
   // Fetch chart of accounts for account names
@@ -424,12 +438,16 @@ export async function generateINK2Declaration(
   for (const message of taxReview.warnings) addIssue('tax_basis_notice', message, 'warning')
   if (inconsistentTransfer) addIssue('inconsistent_result_transfer', 'Stäm av överföringen mellan 8999 och 2099 mot årets resultat.')
   if (basis.taxable !== taxableResult) addIssue('inconsistent_taxable_result', 'Kontrollera att INK2R och INK2S utgår från samma resultat.')
-  if (basis.alreadyReserved > Math.floor(Math.max(0, taxableResult + basis.alreadyReserved) / 4)) {
-    addIssue('reserve_limit', 'Årets avsättning överstiger 25 procent av överskottet före avsättning.')
-  }
-  const provision = currentTax(taxableResult, 0.206)
-  if (basis.bookedTax !== provision) {
-    addIssue('corporate_tax_reconciliation', 'Beräknad aktuell skatt är ' + provision + ' kr. Bokfört på 8910 är ' + basis.bookedTax + ' kr. Stäm av bokslutet och uppgifterna i INK2.')
+  if (!(rates.reserve > 0) || !(rates.corporate > 0)) {
+    addIssue('tax_rules_missing', 'Kontrollera årets regler för bolagsskatt och periodiseringsfond före export.')
+  } else {
+    if (basis.alreadyReserved > Math.floor(Math.max(0, taxableResult + basis.alreadyReserved) * rates.reserve)) {
+      addIssue('reserve_limit', 'Årets avsättning överstiger det tillåtna utrymmet före avsättning.')
+    }
+    const provision = currentTax(taxableResult, rates.corporate)
+    if (basis.bookedTax !== provision) {
+      addIssue('corporate_tax_reconciliation', 'Beräknad aktuell skatt är ' + provision + ' kr. Bokfört på 8910 är ' + basis.bookedTax + ' kr. Stäm av bokslutet och uppgifterna i INK2.')
+    }
   }
 
   if (!(period as FiscalPeriod).is_closed) {

@@ -213,7 +213,12 @@ it('Å7 reconciles a completely impaired asset even at zero and requires the reg
   expect(model.rr.AvskrivningarNedskrivningarMateriellaImmateriellaAnlaggningstillgangar.current).toBe(22000)
   expect(model.rr.NedskrivningarOmsattningstillgangarUtoverNormalaNedskrivningar.current).toBe(13000)
   expect(notes[0].body.replace(/\s+/gu, ' ')).toMatch(/Inventarier.*Årets nedskrivningar: -22 000 kr.*Utgående redovisat värde: 0 kr/)
-  expect(run(30000, []).movements.mismatch).toBe(true)
+  const residual = run(30000, [])
+  expect(residual.movements.mismatch).toBe(true)
+  expect(residual.issues.map(i => i.message).join(' ')).toContain('Differens -8 000 kr')
+  const draft = validK3Data()
+  draft.warnings = residual.issues.map(i => i.message)
+  expect(runAnnualReportPreflight(draft, state).issues.map(i => i.code)).not.toContain('FORBIDDEN_CONTROL_CHARACTER')
   expect(assetImpairments([row('1218', -22000)], costs).mismatch).toBe(true)
   const registered = buildAnlaggningstillgangarNote({
     noteNumber: 1, periodStart: '2026-01-01', periodEnd: '2026-12-31',

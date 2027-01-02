@@ -80,7 +80,7 @@ function Sheet({
       <p>
         Räkenskapsår {data.year.start} – {data.year.end} · Verksamhetens art är {business}
       </p>
-      <Rows title="Balansräkning" labels={NE_BALANCE_LABELS} amounts={data.balance} />
+      <Rows title="Balansräkning" labels={NE_BALANCE_LABELS} amounts={{ ...data.balance }} />
       <p>
         Summa tillgångar {money.format(data.assets)} kr · Summa skulder och eget kapital{' '}
         {money.format(data.funds)} kr

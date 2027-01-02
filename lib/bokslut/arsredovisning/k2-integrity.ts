@@ -19,7 +19,7 @@ import type { ArsredovisningData, FlerarsoversiktRow, NoteEntry } from './types'
 type Model = Pick<K2MappingResult, 'rr' | 'br' | 'totals' | 'sourceDifferences' | 'assetBasis'>
 type Column = 'current' | 'previous'
 type Problem = { code: string; message: string }
-const kr = (n: number) => n.toLocaleString('sv-SE').replace(/\s/g, ' ') + ' kr'
+const kr = (n: number) => annualPeriodLabel(n.toLocaleString('sv-SE')) + ' kr'
 
 // An incomplete comparison can have empty totals but populated detail lines.
 // Even an explicit zero requires a prior period in the final report.
@@ -81,7 +81,7 @@ export function columnProblems(model: Model, column: Column, year: string, overv
     recomputed.obeskattadeReserver[column] ?? 0,
   )
   if (overview && !overview.data_missing && overview.soliditet_pct !== ratio) {
-    const expected = ratio === null ? 'sakna värde vid noll balansomslutning' : 'vara ' + ratio.toLocaleString('sv-SE') + ' %'
+    const expected = ratio === null ? 'sakna värde vid noll balansomslutning' : 'vara ' + annualPeriodLabel(ratio.toLocaleString('sv-SE')) + ' %'
     problems.push({ code: 'K2_EQUITY_RATIO_MISMATCH', message:
       `${year}: soliditeten i flerårsöversikten ska ${expected}. Kontrollera eget kapital, obeskattade reserver och tillgångar.` })
   }
