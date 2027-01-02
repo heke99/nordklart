@@ -3081,6 +3081,11 @@
       "file": "20270102150300_annual_report_review.sql",
       "version": "20270102150300",
       "sha256": "1cd1b8fd506dbfae50587da860109f109a25068880e8447698a37d3a9fb6bae5"
+    },
+    {
+      "file": "20270102153500_reconcile_bas_sru_ranges.sql",
+      "version": "20270102153500",
+      "sha256": "1b7546b77a0796a071ff8b6718f6cf1b07ff1ead58deea4b6a0231a86329192c"
     }
   ]
 }

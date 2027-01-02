@@ -118,7 +118,7 @@ function declarationItem(computation: RantefordelningComputation): EfDeclaration
     ne_ruta: 'R31',
     computation: computation as unknown as Record<string, unknown>,
     warnings: [
-      'Negativ räntefördelning är obligatorisk när de negativa kapitalunderlagen tillsammans understiger −500 000 kr.',
+      'Negativ räntefördelning är obligatorisk när de negativa kapitalunderlagen tillsammans understiger -500 000 kr.',
     ],
   }
 }

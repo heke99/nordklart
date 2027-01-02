@@ -54,6 +54,17 @@ describe('chart_of_accounts SRU trigger', () => {
     expect(await insertAccount(companyId, userId, '3001', null)).toBe('7410')
   })
 
+  it('keeps neighbouring codes and derives the reconciled default for new accounts', async () => {
+    const ab = await companyOf('aktiebolag')
+    for (const [number, expected] of Object.entries({
+      '2859':'7369', '2860':'7367', '2872':'7367', '2873':'7369', '4800':'7511', '4899':'7511',
+    })) expect(await insertAccount(ab.companyId, ab.userId, number, null)).toBe(expected)
+    const ef = await companyOf('enskild_firma')
+    for (const [number, expected] of Object.entries({
+      '3403':'7400', '3404':'7401', '3405':'7400', '3980':'7400', '3981':'7401', '3982':'7400',
+    })) expect(await insertAccount(ef.companyId, ef.userId, number, null)).toBe(expected)
+  })
+
   it('uses NE codes for an enskild firma', async () => {
     const { userId, companyId } = await companyOf('enskild_firma')
     expect(await insertAccount(companyId, userId, '1930', null)).toBe('7280')

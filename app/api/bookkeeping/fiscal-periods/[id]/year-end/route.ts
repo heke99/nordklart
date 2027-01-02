@@ -11,6 +11,7 @@ import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-en
 import { createServiceClient } from '@/lib/supabase/server'
 import { persistYearEndPreview, CorporateTaxReviewError } from '@/lib/core/bookkeeping/year-end-staging'
 import { validateBody } from '@/lib/api/validate'
+import { previewBlockerMessage } from '@/lib/year-end/preview-blocker'
 import { YearEndExecutionError } from '@/lib/year-end/execution-error'
 
 /** GET: validate readiness + preview the year-end entries. */
@@ -46,13 +47,8 @@ export const GET = withRouteContext(
       )
       return NextResponse.json({ data: { validation, preview } })
     } catch (err) {
-      if (err instanceof CorporateTaxReviewError) {
-        return errorResponseFromCode('YEAR_END_READINESS_BLOCKED', opLog, {
-          requestId, messageSv: err.message, details: { errors: [err.message] },
-        })
-      }
-      if (err instanceof Error && err.message === 'YE_READINESS_BLOCKED: sie_balances_only') {
-        const message = 'SIE-importen innehåller endast saldon. Ersätt importen med en komplett SIE4-fil som innehåller årets verifikationer innan du stänger året.'
+      const message = err instanceof CorporateTaxReviewError ? err.message : previewBlockerMessage(err)
+      if (message) {
         return errorResponseFromCode('YEAR_END_READINESS_BLOCKED', opLog, {
           requestId, messageSv: message, details: { errors: [message] },
         })
