@@ -2,7 +2,7 @@
 
 ## 2027-01-02 — kassans betalningsbesked
 
-På main 41d816f9 passerade 10 038 enhetstester och 1 273 databastester. För den kompletterade kassan passerade 493 lokala tester för betalning, webhook och integrationsstatus. Se GitHub Actions på det aktuella ändringsförslaget för helsviterna.
+På main 41d816f9 passerade 10 038 enhetstester och 1 273 databastester. För den kompletterade kassan passerade 493 lokala tester för betalning, webhook och integrationsstatus samt 102 PostgreSQL-tester för köp och återbetalning. Abonnemangssidans testdata saknade rätt format och webhook. Med tydliga testinställningar passerade 197 fall inklusive saknad webhook. I Chromium på 390 och 1 280 pixlar var köpknapparna avstängda utan webhook eller moms och skickade rätt underlag till ett simulerat API vid komplett konfiguration. Se GitHub Actions på det aktuella ändringsförslaget för helsviterna.
 
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 

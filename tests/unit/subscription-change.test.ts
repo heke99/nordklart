@@ -164,7 +164,8 @@ const db = {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(requestedAt))
-  vi.stubEnv('STRIPE_SECRET_KEY', 'offline')
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_offline')
+  vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_offline')
   vi.stubEnv('STRIPE_TAX_ENABLED', 'true')
   vi.stubEnv('STRIPE_TAX_MODE', 'automatic')
   addons.clear()
@@ -686,9 +687,10 @@ it.each([[14, 'cancelled'], [0, undefined]] as const)('Å1 no trial for %i days 
   expect(html).not.toContain('kostnadsfri provperiod')
 })
 
-it.each(['secret', 'tax', 'mode', 'behavior', 'product', 'trial'] as const)('Å1 offers support when blocked by %s', async block => {
+it.each(['secret', 'webhook', 'tax', 'mode', 'behavior', 'product', 'trial'] as const)('Å1 offers support when blocked by %s', async block => {
   await offerFixture('company_start', 799, 14)
   if (block === 'secret') vi.stubEnv('STRIPE_SECRET_KEY', '')
+  if (block === 'webhook') vi.stubEnv('STRIPE_WEBHOOK_SECRET', undefined)
   if (block === 'tax') vi.stubEnv('STRIPE_TAX_ENABLED', 'false')
   if (block === 'mode') vi.stubEnv('STRIPE_TAX_MODE', 'manual')
   const version = tables.platform_plan_versions[1]
