@@ -433,7 +433,7 @@ function SIEImportWizard() {
   const [parseSessionId, setParseSessionId] = useState<string | null>(null)
 
   // Skip the mapping step when all accounts are already mapped
-  const hasUnmapped = mappings.some((m) => !m.targetAccount)
+  const hasUnmapped = preview?.requiresMapping || mappings.some((m) => !m.targetAccount)
   const sieSteps: ImportWizardStep[] = hasUnmapped
     ? ['upload', 'preview', 'mapping', 'review', 'result']
     : ['upload', 'preview', 'review', 'result']
@@ -461,7 +461,9 @@ function SIEImportWizard() {
         body: formData,
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => {
+        throw new Error('Serverns svar på filanalysen kunde inte läsas. Försök igen.')
+      })
 
       if (!res.ok) {
         const code = data?.error?.code as string | undefined
@@ -520,6 +522,10 @@ function SIEImportWizard() {
         return
       }
 
+      if (!data.success || data.validation?.valid === false || !data.preview?.trialBalance ||
+          !data.preview.mappingStatus || !data.parsed?.stats || !data.parseSessionId || !Array.isArray(data.mappings)) {
+        throw new Error('Analysen är ofullständig. Läs in filen igen.')
+      }
       setParsed({
         header: data.parsed.header,
         accounts: data.parsed.accounts,
@@ -533,8 +539,8 @@ function SIEImportWizard() {
         stats: data.parsed.stats,
       })
       setMappings(data.mappings)
-      setPreview(data.preview)
-      setIssues(data.parsed.issues)
+      setPreview({ ...data.preview, warnings: data.validation?.warnings ?? data.preview.warnings })
+      setIssues(data.parsed.issues ?? [])
       setSieAccounts(data.parsed.accounts)
       setParseSessionId(data.parseSessionId)
 
@@ -546,7 +552,10 @@ function SIEImportWizard() {
 
       setStep('preview')
 
-      toast({
+      toast(replaceImportId ? {
+        title: 'Korrigerad fil validerad',
+        description: 'Den tidigare importen ligger kvar tills den nya filen godkänns och bokförs atomiskt.',
+      } : {
         title: 'Fil analyserad',
         description: `${data.parsed.stats.totalAccounts} konton och ${data.parsed.stats.totalVouchers} verifikationer hittades`,
       })
@@ -609,14 +618,10 @@ function SIEImportWizard() {
       setErrorType(undefined)
       setDuplicateImportId(importId)
       await handleFileSelect(file, importId)
-      toast({
-        title: 'Korrigerad fil validerad',
-        description: 'Den tidigare importen ligger kvar tills den nya filen godkänns och bokförs atomiskt.',
-      })
     } finally {
       setIsReplacing(false)
     }
-  }, [file, handleFileSelect, toast])
+  }, [file, handleFileSelect])
 
   const handleMappingChange = useCallback((sourceAccount: string, targetAccount: string, targetName: string) => {
     setMappings((prev) => applyMappingOverride(prev, sourceAccount, targetAccount, targetName))
@@ -641,7 +646,7 @@ function SIEImportWizard() {
   }, [mappings])
 
   const missingAccounts = mappings
-    .filter((m) => !m.targetAccount)
+    .filter((m) => !m.targetAccount && !m.requiredType)
     .map((m) => ({ number: m.sourceAccount, name: m.sourceName }))
 
   const handleCreateAccounts = useCallback(async () => {

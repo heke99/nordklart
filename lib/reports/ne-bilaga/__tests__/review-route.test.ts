@@ -125,7 +125,7 @@ const download = (revision: string) => get('period_id=period&format=sru&review_i
 const input: NECompletionInput = {
   businessDescription: 'Åkeri och bud', category: 'full', outsideEEA: false, simplified: true, assisted: false,
   leasedCar: false, ceased: false, reviewed: true, allocationCapital: 0, savedAllocation: 0,
-  reserveOpening: 0, expansionOpening: 0, R13: 2000, R14: 1000, R20: -1000,
+  employerPaidIncome: 0, reserveOpening: 0, expansionOpening: 0, R13: 2000, R14: 1000, R20: -1000,
 }
 
 async function current() {

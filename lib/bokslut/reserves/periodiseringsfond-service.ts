@@ -45,6 +45,7 @@ export interface ExistingFond {
 export interface PfondAvsattningInput {
   /** Skattemässigt resultat före avsättning. 25 % cap is applied to this. */
   skattemassigtResultatBeforeAvsattning: number
+  alreadyReserved?: number
   /** Amount the user wants to set aside. Defaults to the maximum (25 %). */
   desiredAmount?: number
   /** Closing year of the fiscal period (e.g. 2025 for FY ending 2025-12-31).
@@ -74,7 +75,7 @@ export function proposeAvsattning(input: PfondAvsattningInput): ProposedDisposit
   const base = Math.max(0, Math.floor(input.skattemassigtResultatBeforeAvsattning))
   const rate = input.rate ?? PFOND_AB_RATE
   const rateLabel = `${Math.round(rate * 10_000) / 100} %`
-  const maxAmount = Math.floor(base * rate)
+  const maxAmount = Math.max(0, Math.floor(base * rate - (input.alreadyReserved ?? 0)))
   const desiredAmount = Math.max(0, Math.floor(input.desiredAmount ?? maxAmount))
   const actualAmount = Math.min(desiredAmount, maxAmount)
   const cohortAccount = getPeriodiseringsfondCohortAccount(input.fiscalYear)

@@ -122,15 +122,12 @@ export const INK2R_ACCOUNT_MAPPINGS: INK2AccountMapping[] = [
   { sruCode: '7366', description: 'Växelskulder', section: 'equity_liabilities', normalBalance: 'credit',
     accountRanges: [{ start: '2492', end: '2492' }] },
   { sruCode: '7367', description: 'Skulder till koncern-, intresse- och gemensamt styrda företag (kortfristiga)', section: 'equity_liabilities', normalBalance: 'credit',
-    accountRanges: [{ start: '2460', end: '2472' }, { start: '2474', end: '2479' }, { start: '2874', end: '2879' }] },
-  // The table assigns 2600–2859 and 2880–2899 here and leaves 2860–2873
-  // (kortfristiga skulder till närstående/delägare) unassigned; they are
-  // övriga kortfristiga skulder, so they land here too rather than
-  // unbalancing the schedule.
+    accountRanges: [{ start: '2460', end: '2472' }, { start: '2474', end: '2479' }, { start: '2860', end: '2872' }, { start: '2874', end: '2879' }] },
+  // 2873 is the separate category for other participating interests.
   { sruCode: '7369', description: 'Skulder till övriga företag med ägarintresse och övriga skulder (kortfristiga)', section: 'equity_liabilities', normalBalance: 'credit',
     accountRanges: [
       { start: '2490', end: '2491' }, { start: '2493', end: '2499' }, { start: '2473', end: '2473' },
-      { start: '2600', end: '2873' }, { start: '2880', end: '2899' },
+      { start: '2600', end: '2859' }, { start: '2873', end: '2873' }, { start: '2880', end: '2899' },
     ] },
   { sruCode: '7368', description: 'Skatteskulder', section: 'equity_liabilities', normalBalance: 'credit',
     accountRanges: [{ start: '2500', end: '2599' }] },
@@ -152,7 +149,7 @@ export const INK2R_ACCOUNT_MAPPINGS: INK2AccountMapping[] = [
   { sruCode: '7512', description: 'Handelsvaror', section: 'income_statement', normalBalance: 'debit',
     accountRanges: [{ start: '4200', end: '4299' }, { start: '4960', end: '4969' }, { start: '4980', end: '4989' }] },
   { sruCode: '7511', description: 'Råvaror och förnödenheter', section: 'income_statement', normalBalance: 'debit',
-    accountRanges: [{ start: '4000', end: '4199' }, { start: '4300', end: '4799' }, { start: '4910', end: '4929' }] },
+    accountRanges: [{ start: '4000', end: '4199' }, { start: '4300', end: '4899' }, { start: '4910', end: '4929' }] },
   { sruCode: '7513', description: 'Övriga externa kostnader', section: 'income_statement', normalBalance: 'debit',
     accountRanges: [{ start: '5000', end: '6999' }] },
   { sruCode: '7514', description: 'Personalkostnader', section: 'income_statement', normalBalance: 'debit',
@@ -221,3 +218,19 @@ export function isAccountInMapping(accountNumber: string, mapping: INK2AccountMa
   return false
 }
 
+
+/** 40xx changed to purchases of goods for resale in BAS 2026. Preserve
+ * legacy reports for periods before that change. */
+export type PurchaseUse = Record<string, 'production' | 'resale' | 'external'>
+
+export function incomeMapping(account: string, periodStart: string, purchases: PurchaseUse = {}) {
+  const use = purchases[account]
+  if (use && /^4[0-8]\d{2}$/.test(account)) {
+    const code = use === 'external' ? '7513' : use === 'resale' ? '7512' : '7511'
+    return INK2R_ACCOUNT_MAPPINGS.find(m => m.sruCode === code)
+  }
+  if (periodStart >= '2026-01-01' && /^40\d\d$/.test(account)) {
+    return INK2R_ACCOUNT_MAPPINGS.find(m => m.sruCode === '7512')
+  }
+  return INK2R_ACCOUNT_MAPPINGS.find(m => isAccountInMapping(account, m))
+}

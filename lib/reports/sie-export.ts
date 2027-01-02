@@ -1,5 +1,5 @@
 import { SieExportConflict } from '@/lib/reports/sie-conflict'
-import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
+import { sieBasType } from '@/lib/import/sie-reconciliation'
 import { roundOre } from '@/lib/money'
 import { isValidSruCode, sruCodeForAccount, type SruEntityType } from '@/lib/reports/sru/account-sru'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -401,7 +401,7 @@ export async function generateSIEExport(
 
     // #KTYP derived from BAS class: 1 = Tillgång, 2 = Skuld/Eget kapital,
     // 3 = Intäkt. Class 8 includes income and expense accounts.
-    const ktyp = accountTypeFromNumber(account.account_number)
+    const ktyp = sieBasType(account.account_number)
     if (ktyp) {
       lines.push(`#KTYP ${account.account_number} ${ktyp}`)
     }
@@ -559,20 +559,6 @@ export function encodeSieToPc8(content: string): Uint8Array {
     }
   }
   return bytes.subarray(0, n)
-}
-
-/**
- * Derive the SIE #KTYP account type from the BAS class digit:
- * 1 → T (Tillgång), 2 → S (Skuld/Eget kapital), 3 → I (Intäkt),
- * 4–8 → K (Kostnad). Unknown/other → null (record omitted).
- */
-function accountTypeFromNumber(accountNumber: string): 'T' | 'S' | 'I' | 'K' | null {
-  const cls = parseInt(accountNumber?.charAt(0) ?? '', 10)
-  if (cls === 1) return 'T'
-  if (cls === 2) return 'S'
-  if (cls === 3) return 'I'
-  if (cls >= 4 && cls <= 8) return classifyAccount(accountNumber).account_type === 'revenue' ? 'I' : 'K'
-  return null
 }
 
 /**

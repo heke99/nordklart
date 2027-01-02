@@ -12,6 +12,7 @@ import { ArrowRight, AlertTriangle, Loader2 } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { useToast } from '@/components/ui/use-toast'
 import { getYearEndApiErrorMessage } from '@/lib/year-end/api-error'
+import { CorporateTaxReview } from '@/components/reports/CorporateTaxReview'
 import { DepreciationPanel } from './DepreciationPanel'
 import { EfDeclarationSection } from './EfDeclarationSection'
 import type {
@@ -66,12 +67,14 @@ export function DispositionsStep({
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [ui, setUi] = useState<UiState>({ selections: {} })
   const [review, setReview] = useState<Record<string,number> | null>(null)
+  const [editing, setEditing] = useState(false)
   const [posting, setPosting] = useState(false)
   const [postError, setPostError] = useState<string | null>(null)
 
   // ---- Fetch proposals ----
   const loadProposals = useCallback(async () => {
     setLoading(true)
+    setEditing(false)
     setReview(null)
     setPostError(null)
     setFetchError(null)
@@ -97,10 +100,10 @@ export function DispositionsStep({
         const key = proposalKey(p)
         const saved = savedDispositionForProposal(p, staged)
         selections[key] = {
-          accept: Boolean(p.required) || (data.groupTouched ? Boolean(saved) :
-            !(p.kind === 'sarskild_loneskatt' && p.warnings.length > 0)),
+          accept: Boolean(p.required) || p.kind === 'bolagsskatt' || (data.groupTouched ? Boolean(saved) :
+            p.defaultSelected !== false && !(p.kind === 'sarskild_loneskatt' && p.warnings.length > 0)),
           overrideAmount: saved?.amount ?? p.amount,
-          lockedSkip: Boolean(p.required),
+          lockedSkip: Boolean(p.required) || p.kind === 'bolagsskatt',
         }
       }
       setUi({ selections })
@@ -286,7 +289,10 @@ export function DispositionsStep({
         </CardHeader>
       </Card>
 
-      <fieldset disabled={posting} className="space-y-6">
+      {proposal.taxReview && <CorporateTaxReview periodId={periodId} companyId={companyId}
+        review={proposal.taxReview} refresh={loadProposals} onEditing={setEditing} />}
+      {editing && <p role="status">Spara skatteunderlaget innan du väljer dispositioner.</p>}
+      <fieldset disabled={posting || editing || Boolean(proposal.taxReview?.problems.length)} className="space-y-6">
       {proposal.proposals.map((p) => {
         const key = proposalKey(p)
         const sel = ui.selections[key]
@@ -336,7 +342,7 @@ export function DispositionsStep({
         <Button variant="outline" onClick={onBack} disabled={posting}>
           Tillbaka
         </Button>
-        <Button onClick={handleCommit} disabled={posting}>
+        <Button onClick={handleCommit} disabled={posting || editing || Boolean(proposal.taxReview?.problems.length)}>
           {posting ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sparar…
@@ -442,7 +448,7 @@ function ProposalCard({
             htmlFor={`accept-${proposalKey(proposal)}`}
             className="text-sm cursor-pointer select-none"
           >
-            {accept ? 'Boka denna disposition' : 'Hoppa över'}
+            {proposal.kind === 'bolagsskatt' ? 'Stäm av och boka eventuell återstående skatt' : accept ? 'Boka denna disposition' : 'Hoppa över'}
             {lockedSkip && (
               <span className="text-muted-foreground ml-2 text-xs">(kan inte hoppas över)</span>
             )}

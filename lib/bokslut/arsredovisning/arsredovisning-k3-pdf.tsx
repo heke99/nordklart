@@ -205,7 +205,7 @@ export function ArsredovisningK3PDF({
     const problem = liquidationProblem(data)
     if (problem) throw new Error(problem.message)
   }
-  const events = managementEvents(data.forvaltningsberattelse)
+  const events = managementEvents({ ...data.forvaltningsberattelse, control_balance: data.k3_review?.control_balance })
   const dates = annualPdfDates(data, isDraft)
   if (!isDraft) {
     if (data.accounting_framework !== 'k3' || !Array.isArray(data.k3_issues)) {
@@ -273,12 +273,6 @@ export function ArsredovisningK3PDF({
           <>
             <Text style={styles.sectionTitle}>Ägarförhållanden och andra viktiga förhållanden</Text>
             <Text style={styles.paragraph}>{clean(data.k3_review.ownership_and_changes)}</Text>
-          </>
-        ) : null}
-        {data.k3_review?.control_balance === 'required' ? (
-          <>
-            <Text style={styles.sectionTitle}>Kontrollbalansräkning</Text>
-            <Text style={styles.paragraph}>Bolaget är skyldigt att upprätta en kontrollbalansräkning enligt 25 kap. 13 § aktiebolagslagen.</Text>
           </>
         ) : null}
         {!!events.capital && (

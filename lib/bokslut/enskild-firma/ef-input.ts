@@ -11,6 +11,10 @@ const basisFields = Object.fromEntries(
 
 export const efInputSchema = z.object({
   category: z.enum(['full', 'pensioner', 'passive']).optional(),
+  shareSource: z.enum(['lead','jointOnly','ownPlusJoint','ownNEA']).optional(),
+  otherNegativeCapital: amount.nonpositive().optional(),
+  employerPaidIncome: positive,
+  employerPaidCosts: positive,
   adjustmentsBeforeAllocation: amount.optional(),
   r13: positive, r14: positive, r15: positive, r16: positive,
   r18: positive, r19: positive, r20: amount.optional(),

@@ -22,7 +22,7 @@ export interface SIEParseSessionRecord {
   expires_at: string
 }
 
-const PARSER_VERSION = 'nordklart-sie-parser/2026-07-29'
+const PARSER_VERSION = 'nordklart-sie-parser/2027-01-02'
 
 export async function calculateSIEArchiveHash(bytes: Uint8Array): Promise<string> {
   const copy = new Uint8Array(bytes)

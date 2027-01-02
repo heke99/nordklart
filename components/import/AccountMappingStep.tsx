@@ -28,8 +28,10 @@ import {
   XCircle,
   Filter,
 } from 'lucide-react'
+import { sieBasType } from '@/lib/import/sie-reconciliation'
 import type { AccountMapping } from '@/lib/import/types'
 import type { BASAccount } from '@/types'
+import { BAS_REFERENCE } from '@/lib/bookkeeping/bas-reference'
 import { getAccountClassName } from '@/lib/bookkeeping/account-descriptions'
 
 interface AccountMappingStepProps {
@@ -58,6 +60,9 @@ export default function AccountMappingStep({
     return hasUnmapped ? 'unmapped' : 'all'
   })
   const [currentPage, setCurrentPage] = useState(1)
+  // Mount the full chart only for the open list, not for each of the 50
+  // rows shown when a source requires a year-boundary reclassification.
+  const [openAccount, setOpenAccount] = useState<string | null>(null)
 
   // Filter and search mappings
   const filteredMappings = useMemo(() => {
@@ -119,10 +124,20 @@ export default function AccountMappingStep({
 
   const canContinue = stats.unmapped === 0
 
+  // A new company may have no chart yet. Missing BAS targets are created
+  // by the importer after a confirmed mapping, using the reference data.
+  const availableAccounts = useMemo(() => {
+    const accounts = new Map(BAS_REFERENCE.map(a => [a.account_number, {
+      account_number: a.account_number, account_name: a.account_name, account_class: a.account_class,
+    }]))
+    for (const account of basAccounts) accounts.set(account.account_number, account)
+    return accounts
+  }, [basAccounts])
+
   // Group BAS accounts by class for the dropdown
   const accountsByClass = useMemo(() => {
-    const groups: { [key: string]: BASAccount[] } = {}
-    for (const account of basAccounts) {
+    const groups: Record<string, Pick<BASAccount, 'account_number' | 'account_name' | 'account_class'>[]> = {}
+    for (const account of availableAccounts.values()) {
       const className = getAccountClassName(account.account_class)
       if (!groups[className]) {
         groups[className] = []
@@ -130,7 +145,7 @@ export default function AccountMappingStep({
       groups[className].push(account)
     }
     return groups
-  }, [basAccounts])
+  }, [availableAccounts])
 
   return (
     <div className="space-y-6">
@@ -222,15 +237,20 @@ export default function AccountMappingStep({
                     className={!mapping.targetAccount ? 'bg-destructive/5' : ''}
                   >
                     <TableCell className="font-mono">{mapping.sourceAccount}</TableCell>
-                    <TableCell className="text-muted-foreground">{mapping.sourceName}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {mapping.sourceName}
+                      {mapping.requiredType && <p className="text-warning">Välj konto med typ {mapping.requiredType} enligt #KTYP.</p>}
+                    </TableCell>
                     <TableCell>
                       <ArrowRight className="h-4 w-4 text-muted-foreground" />
                     </TableCell>
                     <TableCell>
                       <Select
                         value={mapping.targetAccount || 'none'}
+                        open={openAccount === mapping.sourceAccount}
+                        onOpenChange={open => setOpenAccount(open ? mapping.sourceAccount : null)}
                         onValueChange={(value) => {
-                          const account = basAccounts.find((a) => a.account_number === value)
+                          const account = availableAccounts.get(value)
                           onMappingChange(
                             mapping.sourceAccount,
                             value === 'none' ? '' : value,
@@ -238,17 +258,19 @@ export default function AccountMappingStep({
                           )
                         }}
                       >
-                        <SelectTrigger className={!mapping.targetAccount ? 'border-destructive' : ''}>
-                          <SelectValue placeholder="Välj konto..." />
+                        <SelectTrigger aria-label={`Målkonto för ${mapping.sourceAccount}`} className={!mapping.targetAccount ? 'border-destructive' : ''}>
+                          <SelectValue>
+                            {mapping.targetAccount ? `${mapping.targetAccount} ${mapping.targetName}` : 'Välj konto...'}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent className="max-h-80">
                           <SelectItem value="none">-- Välj konto --</SelectItem>
-                          {Object.entries(accountsByClass).map(([className, accounts]) => (
+                          {openAccount === mapping.sourceAccount && Object.entries(accountsByClass).map(([className, accounts]) => (
                             <div key={className}>
                               <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground bg-muted">
                                 {className}
                               </div>
-                              {accounts.map((account) => (
+                              {accounts.filter(a => !mapping.requiredType || sieBasType(a.account_number) === mapping.requiredType).map((account) => (
                                 <SelectItem
                                   key={account.account_number}
                                   value={account.account_number}

@@ -8,9 +8,11 @@ export function managementEvents(report: ArsredovisningData['forvaltningsberatte
     turnover: report.turnover_comment
       ? 'Förändring av nettoomsättning - ' + normalizeAnnualReportText(report.turnover_comment)
       : '',
-    // This field records a prepared statement, not an inference from equity.
-    capital: report.kontrollbalans_required === true
-      ? 'Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.'
-      : '',
+    // Older reports only recorded whether a statement had been prepared.
+    capital: report.control_balance === 'required'
+      ? 'Bolaget är skyldigt att upprätta en kontrollbalansräkning enligt 25 kap. 13 § aktiebolagslagen.'
+      : report.control_balance === 'prepared' || report.kontrollbalans_required === true
+        ? 'Kontrollbalansräkning har upprättats under räkenskapsåret enligt ABL 25 kap.'
+        : '',
   }
 }

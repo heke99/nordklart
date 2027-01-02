@@ -1,6 +1,6 @@
 import type { NoteEntry, ArsredovisningData } from './types'
 import type { CategoryRollforward } from './anlaggningstillgangar-note'
-import { K2_ASSET_NOTE_MAPPINGS, K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../ixbrl/k2-mapper'
+import { purchaseConcepts, type PurchaseUse, K2_ASSET_NOTE_MAPPINGS, K2_BR_MAPPINGS, K2_RR_MAPPINGS } from '../ixbrl/k2-mapper'
 
 // The checks and both renderers must agree on which post contains each asset.
 // Older registers lack an explicit BAS account.
@@ -69,6 +69,9 @@ export function noteNumbers(notes: NoteEntry[], concept?: string | null, account
         case 'Långfristiga skulder':
           return concept === 'LangfristigaSkulder' || account?.startsWith('23')
         case 'Anläggningstillgångar':
+          if (concept === 'AvskrivningarNedskrivningarMateriellaImmateriellaAnlaggningstillgangar') {
+            return note.asset_rollforward?.some(row => !!row.impairment?.change)
+          }
           return note.asset_rollforward?.some((row) =>
             account ? assetAccount(row) === account : concept && assetPostFor(row)?.concept === concept,
           )
@@ -108,6 +111,7 @@ export function attachAnnualAnnotations(
   annotations: AnnualAnnotation[],
   statements: Statements,
   activeAccounts: ReadonlySet<string>,
+  purchaseUse?: Record<string, PurchaseUse>,
 ): NoteEntry[] {
   if (!annotations.length) return notes
   const lines = [
@@ -127,8 +131,9 @@ export function attachAnnualAnnotations(
     if (target_type === 'account') {
       if (target && /^\d{4}$/.test(target)) {
         if (statements.formal_report && activeAccounts.has(target)) {
+          const use = purchaseUse?.[target]
           const matches = [...K2_RR_MAPPINGS, ...K2_BR_MAPPINGS].filter(post =>
-            post.ranges.some(({ start, end }) => target >= start && target <= end)
+            (use ? post.concept === purchaseConcepts[use] : post.ranges.some(({ start, end }) => target >= start && target <= end))
             && rows.some(row => row.concept === post.concept),
           )
           if (matches.length === 1) annotation.concept = matches[0].concept

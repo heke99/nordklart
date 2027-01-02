@@ -3,7 +3,7 @@
 > Genererad av `node scripts/checks/migration-integrity.mjs --write`.
 > Ändra inte filen manuellt.
 
-Antal SQL-migreringar: **613**.
+Antal SQL-migreringar: **616**.
 
 ## Kända versionskollisioner som måste reconcileras framåtriktat
 
@@ -637,3 +637,6 @@ Verktyget jämför både `supabase_migrations.schema_migrations` och Nordklarts 
 | 611 | 20261231182000 | `20261231182000_match_checkout_invoice_currency.sql` | `34d1cec2c669d998e6e97c6225329f9db2e219d615a1b1319fd8729e5ae5a543` |
 | 612 | 20261231183000 | `20261231183000_match_checkout_invoice_identity.sql` | `f601b1e89495e042566349310e48088310df3bba9bf9e4a67e376397a0c41d07` |
 | 613 | 20270101214500 | `20270101214500_k3_pdf_and_ne_review.sql` | `50663f57057e8d81fbde6f2ffb440e42582e9962b663f308d7b4d0576cf73ff7` |
+| 614 | 20270102150100 | `20270102150100_sie_verified_ledger.sql` | `9c4ad366b70d4efeb6339280a0868816d3e7a6512e3dd51da884c392f9b448f2` |
+| 615 | 20270102150200 | `20270102150200_ab_tax_review.sql` | `b88f34ec5c66b6e13f7acb04eab0147ce04f0b267617a5a4079940daad42ba02` |
+| 616 | 20270102150300 | `20270102150300_annual_report_review.sql` | `1cd1b8fd506dbfae50587da860109f109a25068880e8447698a37d3a9fb6bae5` |

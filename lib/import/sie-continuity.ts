@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { roundOre } from '@/lib/money'
-import { getEffectiveOpeningBalances, isBalanceSheetAccount } from './sie-parser'
+import { getEffectiveOpeningBalances } from './sie-parser'
+import { balanceAccountTest } from './sie-reconciliation'
 import type { ParsedSIEFile, SIEBalance } from './types'
 
 // SIE4 may omit #UB. Compute each balance from IB and the signed
@@ -9,6 +10,7 @@ export function currentYearClosingBalances(parsed: ParsedSIEFile): SIEBalance[] 
   const closing = parsed.closingBalances.filter(b => b.yearIndex === 0)
   if (closing.length || !parsed.vouchers.length) return closing
 
+  const isBalanceSheetAccount = balanceAccountTest(parsed)
   const totals = new Map<string, number>()
   function add({ account, amount }: { account: string; amount: number }) {
     if (isBalanceSheetAccount(account)) totals.set(account, (totals.get(account) ?? 0) + amount)

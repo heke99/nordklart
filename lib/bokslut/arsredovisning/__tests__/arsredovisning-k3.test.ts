@@ -345,7 +345,7 @@ describe('buildArsredovisningData — K3', () => {
         { name: 'Del B', cost: 20_000, useful_life_months: 36 },
       ],
     }] as never)
-    vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([
+    vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([
       { asset_id: 'a', planned_depreciation: 15000, entry: { id: 'ib', status: 'posted', entry_date: '2024-12-31' } },
       { asset_id: 'a', planned_depreciation: 12500, entry: { id: 'current', status: 'posted', entry_date: '2025-12-31' } },
     ])
@@ -620,7 +620,7 @@ it('Å4 uses the actual K2 schedule amounts, methods and exact months in the ass
     { ...common, id: 'c', category: 'equipment', depreciation_method: 'linear', acquisition_cost: 36_000, useful_life_months: 18 },
   ] as never)
   const { fetchAllRows: load } = await vi.importActual<typeof import('@/lib/supabase/fetch-all')>('@/lib/supabase/fetch-all')
-  vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockImplementationOnce(load)
+  vi.mocked(fetchAllRows).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockImplementationOnce(load)
   const schedules = [
     { asset_id: 'a', planned_depreciation: '12000.00', entry: { id: 'entry0', status: 'posted', reversed_by_id: null, entry_date: '2025-12-31' } },
     { asset_id: 'b', planned_depreciation: 30000, entry: [{ id: 'entry1', status: 'posted', reversed_by_id: null, entry_date: '2024-12-31' }] },
@@ -910,7 +910,7 @@ describe('Å3 saved annual decisions after a company default change', () => {
 
   it.each([['2025', 0], ['2026', 100]] as const)('Å3/Å4 builds a first year in %s without inventing comparisons', async (year, result) => {
     const { read, save, period, db } = await scenario(year, 'k2')
-    await save({ in_liquidation: false, resultatdisposition: 'Hela resultatet balanseras.' })
+    await save({ in_liquidation: false, annual_review: { registered_capital_sek: 25000 }, resultatdisposition: 'Hela resultatet balanseras.' })
     vi.mocked(fetchAllRows).mockResolvedValueOnce([period])
     const balance = (account_number: string, net: number) => ({
       account_number, account_name: account_number, account_class: Number(account_number[0]),

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ParsedSIEFile } from './types'
-import { getEffectiveOpeningBalances, isBalanceSheetAccount } from './sie-parser'
+import { findSieClosing, resolveSieOpening, voucherCollisions } from './sie-reconciliation'
 import type { CreateJournalEntryLineInput } from '@/types'
 import { closingDifference, currentYearClosingBalances } from './sie-continuity'
 import { roundOre } from '@/lib/money'
@@ -44,7 +44,7 @@ export interface StagedVoucherPayload {
   voucher_series: string
   entry_date: string
   description: string
-  source_type: 'import' | 'opening_balance'
+  source_type: 'import' | 'opening_balance' | 'year_end_closing'
   source_voucher_series: string | null
   source_voucher_number: number | null
   lines: Array<{
@@ -94,10 +94,6 @@ function formatDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-const OPENING_BALANCE_DESCRIPTION_RE =
-  /ingående\s+balans|ing\.?\s*balans|\bIB\b|öppningsbalans|opening\s+balance/i
-const SHARE_CAPITAL_DESCRIPTION_RE = /aktiekapital|insättning\s+aktiekapital/i
-
 /**
  * Validate + build the staged voucher payloads with the strict difference
  * policy (I15/I16). Pure — no database access.
@@ -121,8 +117,9 @@ export function prepareStagedVouchers(
     seriesUsed: [],
   }
 
-  const hasCurrentYearIb = getEffectiveOpeningBalances(parsed).balances.length > 0
-  const fyStart = parsed.stats.fiscalYearStart
+  const opening = resolveSieOpening(parsed)
+  result.blockingErrors.push(...opening.errors, ...voucherCollisions(parsed.vouchers, defaultSeries))
+  const closing = findSieClosing(parsed)
   const seriesSet = new Set<string>()
 
   for (const voucher of parsed.vouchers) {
@@ -309,15 +306,6 @@ export function prepareStagedVouchers(
       voucher.series && voucher.series.trim() ? voucher.series.trim() : null
     const rawSourceNumber = Number.isFinite(voucher.number) ? voucher.number : null
 
-    const isLikelyOpeningBalance =
-      !hasCurrentYearIb &&
-      !!fyStart &&
-      fyStart.slice(0, 10) === voucherDate &&
-      lines.length > 0 &&
-      lines.every((l) => isBalanceSheetAccount(l.account_number)) &&
-      OPENING_BALANCE_DESCRIPTION_RE.test(voucher.description || '') &&
-      !SHARE_CAPITAL_DESCRIPTION_RE.test(voucher.description || '')
-
     seriesSet.add(resolvedSeries)
 
     for (const line of lines) {
@@ -329,11 +317,11 @@ export function prepareStagedVouchers(
     }
 
     result.staged.push({
-      external_reference: `${voucher.series || defaultSeries}:${voucher.number}:${voucherDate}`,
+      external_reference: `${resolvedSeries}:${voucher.number}:${voucherDate}`,
       voucher_series: resolvedSeries,
       entry_date: voucherDate,
       description: voucher.description || `Import: ${voucherId}`,
-      source_type: isLikelyOpeningBalance ? 'opening_balance' : 'import',
+      source_type: voucher === opening.voucher ? 'opening_balance' : voucher === closing ? 'year_end_closing' : 'import',
       source_voucher_series: rawSourceSeries,
       source_voucher_number: rawSourceNumber,
       lines,

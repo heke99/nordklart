@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { shareSources } from '@/lib/bokslut/enskild-firma/ef-adjustments'
 import {
   NE_DEPOSIT_FIELDS, NE_DEPOSIT_TYPES, NE_INPUT_FIELDS, NE_OTHER_FIELDS, NE_ROW_LABELS, neCompletionSchema,
   type NECompletion, type NECompletionInput, type NECompletionRow,
@@ -69,7 +70,7 @@ const explanations: Partial<Record<NECompletionRow, string>> = {
   R17: 'R12 + R13 − R14 + R15 − R16',
   R21: 'R17 − R18 + R19 ± R20',
   R29: 'R21 − R22 + R23 − R24 − R25 + R26 + R27 − R28',
-  R31: 'Beräknas utifrån kapitalunderlaget och sparat fördelningsbelopp',
+  R31: 'Alla negativa underlag räknas vid gränsen 500 000 kr. Räntan beräknas bara på firmans negativa underlag efter prövningen.',
   R33: 'R29 − R30 + R31 + R32',
   R35: 'R33 − R34',
   R39: 'Beräknas på pensionsavdraget i R38',
@@ -186,6 +187,15 @@ export function NECompletionFields({ draft, onChange, errors, calculation, year 
           {question('assisted')}
           {question('ceased')}
           <label className="text-sm sm:col-span-2">
+            Vems resultat redovisar du vid fördelning i R18 eller R19?
+            <select className={selectClass} value={String(draft.shareSource ?? '')}
+              onChange={event => onChange('shareSource', event.target.value)}>
+              <option value="">Ingen fördelning</option>
+              {Object.entries(shareSources).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            {draft.shareSource === 'jointOnly' && <span>Din NE börjar i R18 eller R19. B1–B16 och R1–R17 utelämnas.</span>}
+          </label>
+          <label className="text-sm sm:col-span-2">
             Personnummer för redovisningsansvarig vid gemensam verksamhet (12 siffror)
             <Input className="mt-1" autoComplete="off" inputMode="numeric" maxLength={12}
               value={String(draft.responsiblePerson ?? '')}
@@ -214,7 +224,8 @@ export function NECompletionFields({ draft, onChange, errors, calculation, year 
                   <div key={row} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-3 text-sm">
                     <div className="min-w-0">
                       <p className="font-medium">{row} {NE_ROW_LABELS[row]}</p>
-                      <p className="text-xs text-muted-foreground">{explanations[row]}</p>
+                      <p className="text-xs text-muted-foreground">{draft.shareSource === 'jointOnly' && from === 12
+                        ? 'Redovisas av den redovisningsansvariga' : explanations[row]}</p>
                     </div>
                     <output aria-label={row} className="font-semibold tabular-nums">
                       {calculation ? kroner.format(calculation.rows[row]) + ' kr' : '—'}

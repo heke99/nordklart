@@ -2,11 +2,16 @@ import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { EquityEvidenceFields } from "@/app/(dashboard)/bookkeeping/year-end/historical-support/EquityEvidenceFields"
 import { beforeEach, expect, it, vi } from 'vitest'
+import { POST as support } from '@/app/api/bookkeeping/fiscal-periods/[id]/historical-support/route'
 import { POST } from '@/app/api/bookkeeping/fiscal-periods/[id]/historical-support/evidence/route'
 
-const mock = vi.hoisted(() => ({ upload: vi.fn(), rpc: vi.fn() }))
+const mock = vi.hoisted(() => ({ upload: vi.fn(), rpc: vi.fn(), cleanup: vi.fn(), remove: vi.fn() }))
 vi.mock('@/lib/api/with-route-context', () => ({ withRouteContext: (_key: string, handler: unknown) => handler }))
-vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({ rpc: mock.rpc }) }))
+vi.mock('@/lib/supabase/server', () => ({ createServiceClient: () => ({
+  rpc: mock.rpc,
+  from: () => ({ delete: () => ({ eq: () => ({ eq: mock.cleanup }) }) }),
+  storage: { from: () => ({ remove: mock.remove }) },
+}) }))
 vi.mock('@/lib/year-end/access', () => ({ requireYearEndAccess: async () => ({ allowed: true }) }))
 vi.mock('@/lib/core/documents/document-service', () => ({
   uploadDocument: mock.upload, validateDocumentFile: () => null,
@@ -14,7 +19,7 @@ vi.mock('@/lib/core/documents/document-service', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mock.upload.mockResolvedValue({ id: 'attachment' })
+  mock.upload.mockResolvedValue({ id: 'attachment', storage_path: 'underlag.pdf' })
   mock.rpc.mockResolvedValue({ data: { id: 'saved' }, error: null })
 })
 
@@ -80,4 +85,30 @@ it('renders all four required fields only for equity, allowing a loss and negati
     expect(field).toContain('step="0.01"')
     expect(field?.includes('min="0"')).toBe(name === 'increases' || name === 'decreases')
   }
+})
+
+it('S1 explains conflicting ledger evidence from PostgREST and removes the failed upload', async () => {
+  mock.rpc.mockResolvedValueOnce({ error: {
+    code: '23514', message: 'HISTORICAL_BALANCE_RECONCILIATION_DIFFERENCE: verified=25000 ledger=0 difference=25000',
+  } })
+  const response = await submit()
+  expect(response.status).toBe(409)
+  expect((await response.json()).error).toMatchObject({
+    code: 'HISTORICAL_BALANCE_RECONCILIATION_DIFFERENCE',
+    message: expect.stringContaining('stämmer inte med bokföringen'),
+  })
+  expect(mock.cleanup).toHaveBeenCalledWith('id', 'attachment')
+  expect(mock.remove).toHaveBeenCalledWith(['underlag.pdf'])
+})
+
+it('S10 explains why profit disposition cannot be saved for a sole trader', async () => {
+  mock.rpc.mockResolvedValueOnce({ error: { code: '22023', message: 'YEAR_END_PROFIT_DISPOSITION_AB_ONLY' } })
+  const request = new Request('https://example.invalid/', {
+    method: 'POST', body: JSON.stringify({ action: 'save_profit_disposition', proposed_dividend: 0 }),
+  })
+  const ctx = { user: { id: 'user' }, companyId: 'company', log: { error: vi.fn() } }
+  const route = support as unknown as (req: Request, context: typeof ctx, params: unknown) => Promise<Response>
+  const response = await route(request, ctx, { params: Promise.resolve({ id: 'period' }) })
+  expect(response.status).toBe(409)
+  expect((await response.json()).error.message).toContain('endast för aktiebolag')
 })

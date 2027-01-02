@@ -3066,6 +3066,21 @@
       "file": "20270101214500_k3_pdf_and_ne_review.sql",
       "version": "20270101214500",
       "sha256": "50663f57057e8d81fbde6f2ffb440e42582e9962b663f308d7b4d0576cf73ff7"
+    },
+    {
+      "file": "20270102150100_sie_verified_ledger.sql",
+      "version": "20270102150100",
+      "sha256": "9c4ad366b70d4efeb6339280a0868816d3e7a6512e3dd51da884c392f9b448f2"
+    },
+    {
+      "file": "20270102150200_ab_tax_review.sql",
+      "version": "20270102150200",
+      "sha256": "b88f34ec5c66b6e13f7acb04eab0147ce04f0b267617a5a4079940daad42ba02"
+    },
+    {
+      "file": "20270102150300_annual_report_review.sql",
+      "version": "20270102150300",
+      "sha256": "1cd1b8fd506dbfae50587da860109f109a25068880e8447698a37d3a9fb6bae5"
     }
   ]
 }

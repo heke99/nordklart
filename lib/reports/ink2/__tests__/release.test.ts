@@ -6,6 +6,7 @@ import { generateSRUSubmission, validateSRUSubmission } from '../sru-generator'
 
 const state = vi.hoisted(() => ({
   accounts: {} as Record<string, number>,
+  purchases: {} as Record<string, string>,
   adjustments: [] as Record<string, unknown>[],
   opening: 0,
   previous: 0,
@@ -18,6 +19,7 @@ vi.mock('@/lib/reports/period-account-nets', () => ({
 }))
 function report(start = '2026-01-01', end = '2026-12-31') {
   const sources: Record<string, unknown> = {
+    arsredovisning_narratives: { purchase_use: state.purchases },
     fiscal_periods: {
       id: 'p',
       period_start: start,
@@ -104,6 +106,7 @@ beforeEach(() => {
   Object.assign(state, {
     accounts: { 1930: 100000, 3001: -100000 },
     adjustments: [],
+    purchases: {},
     opening: 0,
     previous: 0,
     rate: 0.0196,
@@ -132,7 +135,7 @@ it('T3 fails closed when adjustments cannot be loaded', async () => {
   await expect(report()).rejects.toThrow()
 })
 it('T5 does not demand interest for a first allocation', async () => {
-  state.accounts = { 1930: 100000, 3001: -100000, 8811: 25000, 2125: -25000 }
+  state.accounts = { 1930: 100000, 3001: -100000, 8811: 25000, 2125: -25000, 8910: 15450, 2512: -15450 }
   expect((await report()).taxAnalysis?.blockerCount).toBe(0)
 })
 it('T6 checks opening funds even after full reversal', async () => {
@@ -228,4 +231,47 @@ it('includes the last öre on revenue accounts before dropping öre from the com
   expect(declaration.ink2['7104']).toBe(100000)
   expect(declaration.breakdown['7410'].accounts.map(row => row.amount)).toEqual([99999.98, 0.01, 0.01])
   expect(generateSRUSubmission(declaration).blanketterSru).toContain('#UPPGIFT 7410 100000\r\n')
+})
+
+it.each(['2860','2861','2871','2872','2460','2873'])('reports short-term related debt %s in the right field', async account => {
+  state.accounts = {1930:30000,[account]:-30000}
+  const r = await report()
+  expect(r.ink2r['7367']).toBe(account === '2873' ? 0 : 30000)
+  expect(r.ink2r['7369']).toBe(account === '2873' ? 30000 : 0)
+  expect(r.totals.totalEquityLiabilities).toBe(30000)
+})
+
+it('counts transferred profit once and still blocks a real imbalance', async () => {
+  state.accounts = {1930:100000,3001:-100000,8910:20600,2512:-20600,8999:79400,2099:-79400}
+  const r = await report()
+  expect(r.ink2r['7302']).toBe(79400)
+  expect(r.taxAnalysis?.blockerCount).toBe(0)
+  state.accounts['1930'] = 99990
+  expect((await report()).taxAnalysis?.issues.some(i=>i.code === 'balance_sheet_unbalanced')).toBe(true)
+})
+
+it('rejects a serialized loss even if the manipulated arithmetic balances', async () => {
+  state.adjustments = [{field_code:'7763',amount:10000},{field_code:'7671',amount:8000},{field_code:'7672',amount:2000}]
+  const files = generateSRUSubmission(await report())
+  expect(validateSRUSubmission(files).errors).toEqual([])
+  files.blanketterSru = files.blanketterSru.replace('7672 2000','7672 2001').replace('7114 2000','7114 2001')
+    .replace('7104 100000','7104 100001').replace('7670 100000','7670 100001')
+  expect(validateSRUSubmission(files).errors.join()).toContain('4.14')
+})
+
+it('shares reviewed purchase uses with annual reports and the provision basis', async () => {
+  state.accounts = {1930:65000,3001:-100000,4010:10000,4200:20000,4610:5000,8910:13390,2512:-13390}
+  expect((await report()).ink2r).toMatchObject({7511:5000,7512:30000,7513:0})
+  state.purchases = {'4010':'production','4200':'external','4610':'resale'}
+  const r = await report()
+  expect(r.ink2r).toMatchObject({7511:10000,7512:5000,7513:20000})
+  expect(r.taxAnalysis?.blockerCount).toBe(0)
+  expect(r.warnings.some(w => w.includes('4010'))).toBe(false)
+})
+
+it('blocks unsupported prior losses and preserves the values for correction', async () => {
+  state.adjustments = [{field_code:'7763',amount:10000},{field_code:'7671',amount:8000},{field_code:'7672',amount:2001}]
+  const r = await report()
+  expect(r.taxAnalysis?.issues.some(i=>i.code === 'invalid_loss_amount')).toBe(true)
+  expect(r.taxReview?.enteredLoss).toEqual({7763:10000,7671:8000,7672:2001})
 })

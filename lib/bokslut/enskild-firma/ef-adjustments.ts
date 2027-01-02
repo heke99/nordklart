@@ -1,4 +1,11 @@
 // SKV 306 utg. 18, NE sida 2. Amounts are magnitudes except for R20.
+export const shareSources = {
+  ownNEA: 'Jag överför från en egen NEA utan gemensam verksamhet',
+  lead: 'Jag är redovisningsansvarig och redovisar hela verksamheten',
+  jointOnly: 'En annan redovisar hela verksamheten. Jag har bara min andel',
+  ownPlusJoint: 'Bokföringen gäller min separata firma. En annan redovisar den gemensamma verksamheten',
+} as const
+
 export const adjustmentLabels = {
   r13: 'R13 (+) Bokförda kostnader som inte får dras av',
   r14: 'R14 (−) Bokförda intäkter som inte ska tas upp',

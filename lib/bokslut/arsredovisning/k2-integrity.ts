@@ -1,3 +1,4 @@
+import { ledgerReviewProblems } from './ledger-review'
 import { dispositionProblem, formatProfitDispositionText } from './disposition'
 import { k2TransitionProblem, transitionNoteProblem } from './k2-transition'
 import { parentDisclosureProblem, parentNoteProblem } from './parent-disclosure'
@@ -98,14 +99,15 @@ export function assetProblems(model: Model, notes: NoteEntry[]): Problem[] {
     if (!assetPostFor(row)
         || roundOre(row.ibAnskaffning + row.tillkommande - row.avgaende) !== row.ubAnskaffning
         || roundOre(row.ibAck + row.aretsAvskrivning - row.avgaendeAck) !== row.ubAck
-        || roundOre(row.ubAnskaffning - row.ubAck) !== row.ubRedovisat) {
+        || (row.impairment && roundOre(row.impairment.opening + row.impairment.change) !== row.impairment.closing)
+        || roundOre(row.ubAnskaffning - row.ubAck - (row.impairment?.closing ?? 0)) !== row.ubRedovisat) {
       problems.push({ code: 'K2_ASSET_MOVEMENT', message: `Anläggningsnoten för ${row.category} går inte att stämma av. Kontrollera anskaffningar, avyttringar och avskrivningar.` })
     }
   }
   for (const post of assetPosts) {
     const matchingRows = rows.filter(row => assetPostFor(row) === post)
     const accounts = post.ranges.map(r => `${r.start}–${r.end}`).join(', ')
-    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck))
+    const ib = sumOre(matchingRows.map(row => row.ibAnskaffning - row.ibAck - (row.impairment?.opening ?? 0)))
     const ub = sumOre(matchingRows.map(row => row.ubRedovisat))
     for (const column of ['current', 'previous'] as const) {
       if (column === 'previous' && model.totals.tillgangar.previous == null) continue
@@ -185,7 +187,7 @@ export function directlyPrecedes(start: string | undefined, end: string | undefi
 export function annualIntegrityProblems(data: ArsredovisningData): Problem[] {
   const model = data.formal_report
   const rows = data.forvaltningsberattelse.flerarsoversikt
-  const problems: Problem[] = annotationProblems(data.noter)
+  const problems: Problem[] = [...annotationProblems(data.noter), ...ledgerReviewProblems(data)]
   if (data.forvaltningsberattelse.egen_kapital_changes?.some(row => /manuell granskning|ej klassificerad/i.test(row.label))) {
     problems.push({ code: 'EQUITY_ROLLFORWARD_UNEXPLAINED',
       message: 'Förändringen av eget kapital innehåller en ej klassificerad rörelse.' })

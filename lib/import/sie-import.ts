@@ -7,6 +7,7 @@
  */
 
 import { roundOre } from '@/lib/money'
+import { createLogger } from '@/lib/logger'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { commitEntry, createDraftEntry } from '@/lib/bookkeeping/engine'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
@@ -26,10 +27,12 @@ import {
   stageVouchers,
   buildNextPeriodObLines,
 } from './sie-staging'
+import { reconcileSie, sieBasType, sieScope } from './sie-reconciliation'
 import { checkSieCarryForward } from './sie-continuity'
 import { verifySieKsumma } from './sie-ksumma'
 import {
   calculateFileHash,
+  validateSIEFile,
   getEffectiveOpeningBalances,
   isBalanceSheetAccount,
 } from './sie-parser'
@@ -42,6 +45,8 @@ import { classifyAccount } from '@/lib/bookkeeping/account-classifier'
 import { computeSRUCode } from '@/lib/bookkeeping/bas-data/sru-mapping'
 import { populateTemplatesFromSieVouchers } from '@/lib/bookkeeping/counterparty-templates'
 import { parseDateParts } from '@/lib/bookkeeping/validate-period-duration'
+
+const log = createLogger('sie-import')
 
 /**
  * Format a date to ISO date string (YYYY-MM-DD)
@@ -64,8 +69,9 @@ export function generateImportPreview(
   // without #IB 0 this is the IB derived from #UB -1 (issue #675), so the
   // preview (and the IB toggle in ImportReviewStep, keyed off
   // openingBalanceTotal > 0) reflects what the import will actually book.
-  const { balances: currentYearBalances, derivedFromPriorYearUB } =
-    getEffectiveOpeningBalances(parsed)
+  const summary = reconcileSie(parsed)
+  const { balances, derivedFromPriorYearUB, voucher: openingVoucher } = summary.opening
+  const currentYearBalances = openingVoucher?.lines ?? balances
   let totalDebit = 0
   let totalCredit = 0
 
@@ -88,6 +94,14 @@ export function generateImportPreview(
   }))
 
   return {
+    balanceOnly: summary.scope === 'balances',
+    requiresMapping: summary.requiresMapping || mappings.some(m => !m.targetAccount),
+    differentAccountNames: mappings.filter(m => m.targetAccount === m.sourceAccount && m.sourceName?.trim()
+      && m.targetName && m.sourceName.trim() !== m.targetName.trim())
+      .map(m => ({ number: m.sourceAccount, source: m.sourceName, target: m.targetName })),
+    openingVoucher: openingVoucher && `${openingVoucher.series}${openingVoucher.number}`,
+    openingRows: currentYearBalances.filter(row => row.amount !== 0)
+      .map(({ account, amount }) => ({ account, amount })),
     companyName: parsed.header.companyName,
     orgNumber: parsed.header.orgNumber,
     fiscalYearStart: parsed.stats.fiscalYearStart,
@@ -1364,6 +1378,31 @@ export async function executeSIEImport(
       ? buildOpeningBalancePayload(parsed, accountMap)
       : null
 
+    const validation = validateSIEFile(parsed, accountMap)
+    result.warnings.push(...validation.warnings)
+    if (!validation.valid) result.errors.push(...validation.errors)
+    for (const source of sourceAccountsInFile) {
+      if (!accountMap.has(source)) result.errors.push(`Konto ${source} saknar mappning. Ingen post får falla bort.`)
+    }
+    const manual = new Set(mappings.filter(m => m.matchType === 'manual' && m.isOverride === true).map(m => m.sourceAccount))
+    for (const source of parsed.accounts) {
+      if (source.accountType && sieBasType(source.number) !== source.accountType && !manual.has(source.number)) {
+        result.errors.push(`Bekräfta mappningen av ${source.number} (#KTYP ${source.accountType}) manuellt.`)
+      }
+    }
+    if (accountMap.size !== mappings.length) result.errors.push('Varje källkonto måste ha exakt en mappning.')
+    if (result.errors.length) return result
+
+    const defaultSeries = options.voucherSeries || 'B'
+    const prepared = options.importTransactions && parsed.vouchers.length
+      ? prepareStagedVouchers(parsed, accountMap, defaultSeries, policy)
+      : null
+    if (prepared?.blockingErrors.length) {
+      result.errors.push(...prepared.blockingErrors)
+      return result
+    }
+    const openingToVerify = openingBalancePayload ?? (prepared && parsed.header.sieType === 4
+      ? buildOpeningBalancePayload(parsed, accountMap) : null)
     // Replace mode (I06): identify the prior import but do NOT delete it here.
     // The deletion happens INSIDE finalize_sie_import's transaction, after
     // the new vouchers have been fully validated — a failure rolls everything
@@ -1517,10 +1556,10 @@ export async function executeSIEImport(
       skippedSingleLine: 0,
       skippedEmpty: 0,
     }
-    const defaultSeries = options.voucherSeries || 'B'
-
     // ── Opening balances (period N) ─────────────────────────────────────────
-    if (openingBalancePayload && result.fiscalPeriodId) {
+    // On replacement the old opening is still posted at this point.
+    // The transaction compares any remaining opening AFTER reversing the old import.
+    if (openingBalancePayload && result.fiscalPeriodId && !replacesImportId) {
       const { data: period, error } = await supabase
         .from('fiscal_periods')
         .select('opening_balances_set, opening_balance_entry_id')
@@ -1545,8 +1584,7 @@ export async function executeSIEImport(
     }
 
     // ── Vouchers (SIE4 only) ────────────────────────────────────────────────
-    let prepared: ReturnType<typeof prepareStagedVouchers> | null = null
-    if (options.importTransactions && parsed.vouchers.length > 0 && result.fiscalPeriodId) {
+    if (prepared && result.fiscalPeriodId) {
       // Reject vouchers whose date falls outside the resolved fiscal period.
       // Fail closed if the period fetch errors.
       const { data: resolvedPeriod, error: resolvedPeriodError } = await supabase
@@ -1634,15 +1672,6 @@ export async function executeSIEImport(
         )
       }
 
-      // Prepare voucher payloads with the strict difference policy (I15/I16).
-      prepared = prepareStagedVouchers(parsed, accountMap, defaultSeries, policy)
-
-      if (prepared.blockingErrors.length > 0) {
-        result.errors.push(...prepared.blockingErrors)
-        await finalizeImportRecord(supabase, result.importId, companyId, result, options.fileContent)
-        return result
-      }
-
       result.warnings.push(...prepared.warnings)
       voucherSeriesUsed = prepared.seriesUsed
 
@@ -1677,15 +1706,20 @@ export async function executeSIEImport(
     // Rebuild year N+1's opening balance from the imported #UB when a next
     // period exists (or should be created). The RPC enforces conflict rules
     // (IB from another source blocks) and exact continuity.
-    const nextPeriodObLines = buildNextPeriodObLines(parsed, accountMap)
+    const scope = prepared?.staged.length ? sieScope(parsed) : 'balances'
+    const nextPeriodObLines = parsed.header.sieType === 4 && scope !== 'vouchers'
+      ? buildNextPeriodObLines(parsed, accountMap)
+      : null
 
     // ── Atomic finalize: replace + post + OB + IB resync in ONE transaction ─
     const finalizeOptions: Record<string, unknown> = {
       skip_duplicates: true,
+      source_scope: scope,
       expected_voucher_count: prepared ? prepared.staged.length : 0,
     }
     if (replacesImportId) finalizeOptions.replaces_import_id = replacesImportId
     if (openingBalancePayload) finalizeOptions.opening_balance = openingBalancePayload
+    if (openingToVerify) finalizeOptions.expected_opening_lines = openingToVerify.lines
     if (nextPeriodObLines) {
       finalizeOptions.next_period_ob = { lines: nextPeriodObLines }
       // Never auto-create N+1 here: the next period is created by year-end
@@ -1770,7 +1804,10 @@ export async function executeSIEImport(
         .range(from, to),
     )
     for (const e of postedEntries) {
-      if (e.source_type === 'opening_balance' && e.external_reference === 'opening_balance') continue
+      if (e.source_type === 'opening_balance') {
+        if (e.external_reference === 'opening_balance' || e.external_reference === 'next_period_opening_balance') continue
+        result.openingBalanceEntryId = e.id // opening supplied as #VER and counted in posted
+      }
       result.journalEntryIds.push(e.id)
       voucherNumberMapping.push({
         sourceId: `${e.source_voucher_series ?? ''}${e.source_voucher_number ?? ''}`,
@@ -1814,7 +1851,7 @@ export async function executeSIEImport(
             }
           }
         } catch (adjustmentError) {
-          console.error('[sie-import] Failed to create migration adjustment entry:', adjustmentError)
+          log.error('Failed to create migration adjustment entry:', adjustmentError)
           const message = adjustmentError instanceof Error
             ? adjustmentError.message
             : 'Okänt fel vid migreringsjustering'
@@ -1837,7 +1874,7 @@ export async function executeSIEImport(
     try {
       await saveMappings(supabase, companyId, mappings, userId)
     } catch (mappingError) {
-      console.error('[sie-import] Failed to save mappings (non-fatal):', mappingError)
+      log.error('Failed to save mappings (non-fatal):', mappingError)
       result.warnings.push('Kunde inte spara kontomappningar — påverkar inte importerade data')
     }
 
@@ -1893,14 +1930,6 @@ export async function executeSIEImport(
       failedBatches: 0,
     }
 
-    // Add warnings for any parser issues BEFORE finalizing so the persisted
-    // warning list and the API response are the same final list (I24).
-    for (const issue of parsed.issues) {
-      if (issue.severity === 'warning') {
-        result.warnings.push(`Line ${issue.line}: ${issue.message}`)
-      }
-    }
-
     result.success = result.errors.length === 0
 
     // Finalize the import record: archive the original file FIRST (I18),
@@ -1924,10 +1953,10 @@ export async function executeSIEImport(
           supabase, companyId, parsed.vouchers, { userId }
         )
         if (templateCount > 0) {
-          console.info(`[sie-import] ${templateCount} counterparty templates extracted from voucher history`)
+          log.info(`${templateCount} counterparty templates extracted from voucher history`)
         }
       } catch (templateError) {
-        console.error('[sie-import] Failed to populate counterparty templates:', templateError)
+        log.error('Failed to populate counterparty templates:', templateError)
       }
     }
 
@@ -1948,7 +1977,7 @@ export async function executeSIEImport(
           options.fileContent
         )
       } catch (finalizeError) {
-        console.error('[sie-import] Failed to finalize import record on error:', finalizeError)
+        log.error('Failed to finalize import record on error:', finalizeError)
       }
     }
   }

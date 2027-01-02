@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createHash, randomUUID } from 'node:crypto'
 import { createJournalEntry } from '@/lib/bookkeeping/engine'
 import { roundOre, ORE_TOLERANCE } from '@/lib/bokslut/rounding'
+import { soleTraderReview } from '@/lib/reports/ne-bilaga/book-checks'
 import { generateTrialBalance } from '@/lib/reports/trial-balance'
 import { generateIncomeStatement } from '@/lib/reports/income-statement'
 import { findNextPeriod } from './period-service'
@@ -352,8 +353,11 @@ export async function previewYearEndClosing(
   )
   const netResult = roundOre(incomeStatement.net_result + stagedResultEffect)
 
-  // Get trial balance for individual account balances in class 3-8
-  const { rows } = await generateTrialBalance(supabase, companyId, fiscalPeriodId)
+  // Use the same pre-close basis as the income statement. A complete
+  // imported result transfer will be reused, not posted a second time.
+  const { rows } = await generateTrialBalance(supabase, companyId, fiscalPeriodId, {
+    excludeYearEndClosing: true,
+  })
   const resultAccounts = rows.filter(
     (r) => r.account_class >= 3 && r.account_class <= 8
   )
@@ -468,6 +472,9 @@ export async function previewYearEndClosing(
     closingAccount,
     closingAccountName,
     closingLines,
+    ...(entityType === 'enskild_firma' && {
+      soleTraderReview: soleTraderReview(rows, stagedAdjustments.flatMap(item => item.journal_lines)),
+    }),
     resultAccountSummary,
     currencyRevaluation,
     stagedEntries: stagedAdjustments.map((adjustment) => ({
@@ -487,7 +494,7 @@ export async function previewYearEndClosing(
 const knownBlockers = new Set([
   'period_not_found', 'period_not_ended', 'period_already_closed', 'closing_entry_exists',
   'draft_entries', 'unexplained_voucher_gap', 'sequence_integrity', 'trial_balance_imbalance',
-  'pending_operations', 'unfinished_sie_imports', 'unbooked_bank_transactions', 'continuity_failed',
+  'pending_operations', 'unfinished_sie_imports', 'sie_balances_only', 'unbooked_bank_transactions', 'continuity_failed',
   'next_period_has_ob', 'asset_building_split_missing', 'asset_k3_components_missing',
   'asset_depreciation_missing', 'company_details_incomplete', 'bank_sync_in_progress',
   'bank_import_incomplete', 'bank_unmatched_transactions', 'bank_unmatched_gl_lines',

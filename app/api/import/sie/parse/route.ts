@@ -73,11 +73,11 @@ export const POST = withRouteContext(
       const encoding = detectEncoding(arrayBuffer)
       const content = decodeBuffer(arrayBuffer, encoding)
 
-      let replacementRecord: { id: string; fiscal_period_id: string | null; status: string } | null = null
+      let replacementRecord: { id: string; fiscal_year_start: string | null; fiscal_year_end: string | null } | null = null
       if (replaceImportId?.success) {
         const { data, error } = await supabase
           .from('sie_imports')
-          .select('id,fiscal_period_id,status')
+          .select('id,fiscal_period_id,status,fiscal_year_start,fiscal_year_end')
           .eq('id', replaceImportId.data)
           .eq('company_id', companyId)
           .maybeSingle()
@@ -97,6 +97,13 @@ export const POST = withRouteContext(
       }
 
       const parsed = parseSIEFile(content)
+      if (replacementRecord && (replacementRecord.fiscal_year_start !== parsed.stats.fiscalYearStart
+          || replacementRecord.fiscal_year_end !== parsed.stats.fiscalYearEnd)) {
+        return errorResponseFromCode('SIE_PARSE_VALIDATION_FAILED', opLog, {
+          requestId,
+          details: { errors: ['Den korrigerade filen måste avse exakt samma räkenskapsår som den tidigare importen.'] },
+        })
+      }
 
       if (parsed.stats.fiscalYearStart && parsed.stats.fiscalYearEnd) {
         const periodDuplicate = await checkDuplicatePeriodImport(
@@ -132,11 +139,6 @@ export const POST = withRouteContext(
         })
       }
 
-      const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
-      if (continuityError) {
-        return errorResponseFromCode('SIE_CONTINUITY', opLog, { requestId, details: { reason: continuityError } })
-      }
-
       const validation = validateSIEFile(parsed)
 
       if (!validation.valid) {
@@ -144,6 +146,11 @@ export const POST = withRouteContext(
           requestId,
           details: { errors: validation.errors, warnings: validation.warnings },
         })
+      }
+
+      const continuityError = await checkSieCarryForward(supabase, companyId, parsed)
+      if (continuityError) {
+        return errorResponseFromCode('SIE_CONTINUITY', opLog, { requestId, details: { reason: continuityError } })
       }
 
       const { company, identity } = await verifySIECompanyIdentity(
@@ -212,6 +219,7 @@ export const POST = withRouteContext(
       )
 
       const preview = generateImportPreview(parsed, mappings)
+      preview.warnings = validation.warnings
       preview.excludedSystemAccounts = excludedSystemAccounts
       preview.accountCount = bookkeepingAccounts.length
       preview.selectedCompanyName = company.companyName

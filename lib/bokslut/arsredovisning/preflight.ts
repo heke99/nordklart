@@ -1,3 +1,4 @@
+import { roundOre } from '@/lib/money'
 import { k3ReviewIssues } from './k3-review'
 import { k3ReportIssues } from './k3-report'
 import { certificateRole, invalidCertificateRole, invalidSignerRoles, signerRoles } from './signing-roles'
@@ -98,7 +99,14 @@ export function runAnnualReportPreflight(
       add(issue(problem.code, 'blocking', 'annual_report', problem.message, []))
       continue
     }
-    if (['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED','K2_TRANSITION',
+    if (problem.code === 'K2_DEFERRED_TAX' || problem.code === 'ANNUAL_FUND_CHANGE') {
+      add(issue(problem.code, 'blocking', 'ledger', problem.message, [
+        { id: 'show_account_analysis', label: 'Visa kontoanalys' },
+        { id: 'edit_narrative', label: 'Granska regelverk och underlag' },
+      ]))
+      continue
+    }
+    if (problem.code.startsWith('ANNUAL_') || ['FRAMEWORK_ASSESSMENT_REQUIRED','TURNOVER_COMMENT_REQUIRED','K2_TRANSITION',
       'PARENT_DISCLOSURE','LIQUIDATION_STATUS_REQUIRED','LIQUIDATION_MANUAL_REVIEW'].includes(problem.code)) {
       add(issue(problem.code, 'blocking', 'annual_report', problem.message,
         [{ id: 'edit_narrative', label: 'Komplettera årsredovisningen' }]))
@@ -167,7 +175,7 @@ export function runAnnualReportPreflight(
   }
 
   const balanceDifference =
-    Math.round((data.balansrakning.total_assets - data.balansrakning.total_equity_liabilities) * 100) / 100
+    roundOre(data.balansrakning.total_assets - data.balansrakning.total_equity_liabilities)
   if (balanceDifference !== 0) {
     add(
       issue(

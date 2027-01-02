@@ -4,6 +4,14 @@ import { uploadDocument, validateDocumentFile } from '@/lib/core/documents/docum
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { createServiceClient } from '@/lib/supabase/server'
 
+const EVIDENCE_ERRORS: Record<string, string> = {
+  HISTORICAL_BALANCE_RECONCILIATION_DIFFERENCE:
+    'Underlagets saldo stämmer inte med bokföringen. Kontrollera ingående balans, årets förändringar och underlaget innan du går vidare.',
+  HISTORICAL_EQUITY_ROLLFORWARD_DIFFERENCE: 'Kontrollera att förändringen i eget kapital stämmer med det verifierade saldot.',
+  HISTORICAL_BALANCE_RECONCILIATION_ANNUAL_REPORT_LOCKED: 'Årsredovisningen är låst. Verifieringen kan inte ändras.',
+  HISTORICAL_BALANCE_RECONCILIATION_EVIDENCE_INVALID: 'Dokumentet kunde inte verifieras. Kontrollera underlaget och försök igen.',
+}
+
 const CATEGORIES = new Set(['ar', 'ap', 'ar_item', 'ap_item', 'equity', 'tax', 'vat'])
 
 // Keep numeric(18,2) values as decimal strings for PostgreSQL. At the top
@@ -154,10 +162,15 @@ export const POST = withRouteContext(
       return NextResponse.json({ data: result.data }, { status: 201 })
     } catch (error) {
       if (uploaded && !persisted) {
-        await db.from('document_attachments').delete().eq('id', uploaded.id)
+        await db.from('document_attachments').delete().eq('company_id', companyId).eq('id', uploaded.id)
         await db.storage.from('documents').remove([uploaded.storage_path])
       }
       const message = error instanceof Error ? error.message : 'Verifieringen misslyckades'
+      const code = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+        ? error.message.split(':', 1)[0] : ''
+      if (Object.hasOwn(EVIDENCE_ERRORS, code)) {
+        return NextResponse.json({ error: { code, message: EVIDENCE_ERRORS[code] } }, { status: 409 })
+      }
       ctx.log.error('historical support evidence failed', error as Error)
       return NextResponse.json(
         { error: { code: 'HISTORICAL_SUPPORT_EVIDENCE_FAILED', message } },

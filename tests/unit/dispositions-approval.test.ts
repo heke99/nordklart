@@ -45,6 +45,7 @@ vi.mock('@/lib/reports/trial-balance', () => ({
   generateTrialBalance: async () => ({
     rows: [
       ['1930', scenario.profit, 0],
+      ...scenario.funds.map(f => [f.account_number, 0, f.balance]),
       [scenario.expense, scenario.amount, 0],
       ['3001', 0, scenario.profit + scenario.amount],
     ].map(([account_number, d, c]) => ({
@@ -67,6 +68,10 @@ const db = {
   eq() {
     return this
   },
+  gte() { return this },
+  lte() { return this },
+  order() { return this },
+  limit() { return { data: [], error: null } },
   async single() {
     return {
       data: {

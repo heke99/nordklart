@@ -68,7 +68,8 @@ export const NE_ACCOUNT_MAPPINGS: NEAccountMapping[] = [
   { ruta: 'R7', description: 'Anställd personal', isExpense: true,
     accountRanges: [{ start: '7000', end: '7699' }] },
   { ruta: 'R2', description: 'Momsfria intäkter', isExpense: false,
-    accountRanges: [{ start: '3004', end: '3004' }, { start: '3911', end: '3912' }] },
+    accountRanges: [{ start: '3004', end: '3004' }, { start: '3404', end: '3404' },
+      { start: '3911', end: '3912' }, { start: '3981', end: '3981' }] },
   { ruta: 'R1', description: 'Försäljning och övriga momspliktiga intäkter', isExpense: false,
     accountRanges: [{ start: '3000', end: '3799' }, { start: '3900', end: '3999' }] },
 ]

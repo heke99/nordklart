@@ -263,8 +263,8 @@ describe('B7 saved positive interest allocation, IL 33:5–8',()=>{
 
 it('applies each sign and both subtotals identically through HTTP and agent inputs', async()=>{
   const fields = {r13:1,r14:2,r15:4,r16:8,r18:16,r19:32,r20:-64,r22:128,r23:256,r24:512,r25:1024,r26:2048,r27:4096,r28:8192}
-  const {data} = await (await http('category=full&'+Object.entries(fields).map(([k,v])=>k+'='+v).join('&'))).json()
-  const p = buildEfPreview(await declaration(),efAgentInput({category:'full',...fields}))
+  const {data} = await (await http('category=full&shareSource=lead&'+Object.entries(fields).map(([k,v])=>k+'='+v).join('&'))).json()
+  const p = buildEfPreview(await declaration(),efAgentInput({category:'full',shareSource:'lead',...fields}))
   expect(data.scenario).toEqual(p.scenario)
   expect(p.scenario).toMatchObject({R17:99995,R21:99947,R29:96491,R43:24122,R47:72369})
   expect(p.inputWarnings.join(' ')).toContain('R47 → 10.1')
@@ -296,7 +296,7 @@ describe('B7 source reconciliation and early reversals', () => {
   it('distinguishes a missing supporting balance from zero for all manual adjustments', async () => {
     const d = await declaration()
     for (const key of ['r13','r14','r15','r16','r18','r19','r20','r22','r23','r24','r25','r26','r27','r28']) {
-      const row = {[key]:key === 'r20' ? -500 : 500}
+      const row = {[key]:key === 'r20' ? -500 : 500, shareSource: 'lead' as const}
       const unverified = buildEfPreview(d,row)
       expect(unverified.inputWarnings.join(' ')).toContain('Underlag saknas för '+key.toUpperCase())
       expect(buildEfPreview(d,{...row,[key+'Basis']:500}).scenario).not.toBeNull()

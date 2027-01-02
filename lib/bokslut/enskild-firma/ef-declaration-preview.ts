@@ -1,6 +1,7 @@
 import { adjustmentKeys, calculateAdjustments } from './ef-adjustments'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PRISBASBELOPP } from '@/lib/rules/prisbasbelopp'
+import { beforeClosing } from '@/lib/reports/ne-bilaga/book-checks'
 import { generateNEDeclaration } from '@/lib/reports/ne-bilaga/ne-engine'
 import type { NEDeclaration } from '@/lib/reports/ne-bilaga/types'
 import { calculateEgenavgifter } from './egenavgifter-calculator'
@@ -22,6 +23,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const year = Number(fiscalYear.end.slice(0, 4))
   const items: EfDeclarationItem[] = []
   const inputWarnings = taxAnalysis?.issues.filter(i => i.severity !== 'ok').map(i => i.message) ?? []
+  if (declaration.bookChecks) inputWarnings.push(...beforeClosing(declaration.bookChecks))
   const base = {
     fiscalPeriod: {id:fiscalYear.id, name:fiscalYear.name, period_start:fiscalYear.start, period_end:fiscalYear.end},
     bookedSurplus: rutor.R11, rutor, balance, taxAnalysis, items, inputWarnings, draft: true,
@@ -42,7 +44,15 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     }
     inputWarnings.push('Ange justerat ingående kapitalunderlag för att kontrollera räntefördelningen.')
   }
-  const R12 = rutor.R11
+  if ((input.r18 || input.r19) && !input.shareSource) {
+    inputWarnings.push('Ange vad som redovisas i R18 och R19 för att undvika att resultatet räknas två gånger.')
+    return {...base,scenario:null}
+  }
+  if (input.shareSource === 'jointOnly' && (input.r13 || input.r14 || input.r15 || input.r16 || input.adjustmentsBeforeAllocation !== undefined)) {
+    inputWarnings.push('Ange din andel från R18 eller R19 utan nettojustering eller R13–R16.')
+    return {...base,scenario:null}
+  }
+  const R12 = input.shareSource === 'jointOnly' ? 0 : rutor.R11
   const net = input.adjustmentsBeforeAllocation
   if (net !== undefined && (input.depositType || input.depositSurplus !== undefined || input.authorIncome !== undefined ||
     input.priorAuthorIncome !== undefined || input.earlierAuthorIncome !== undefined || adjustmentKeys.some(key =>
@@ -138,6 +148,10 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     R22:null,R23:null,R24:null,R25:null,R26:null,R27:null,R28:null,R29:R12 + net,
   }
   const {R29} = adjustments
+  if (input.r28 && R29 < 0) {
+    inputWarnings.push('R28 får inte skapa ett underskott. Kontrollera överskottet efter R12–R27.')
+    return {...base,scenario:null}
+  }
   let R32 = input.pfondReversal ?? 0
   const history = input.pfondHistory
   // IL 30 kap. 9, 11–14 §§ and 34 kap. 16, 18–23 §§. Only handle
@@ -193,6 +207,7 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
   const {item:interest,balance:allocationBalance} = calculateAllocation({
     slrRate: rates[year], surplus: allocationBasis, kapitalunderlag: input.kapitalunderlag ?? 0,
     desiredAmount: input.positiveAllocationDesired, savedAllocation: input.savedAllocation,
+    otherNegativeCapital: input.otherNegativeCapital,
   })
   if (interest) items.push(interest)
   const R30 = interest?.ne_ruta === 'R30' ? interest.amount : 0
@@ -294,8 +309,14 @@ export function buildEfPreview(declaration: NEDeclaration, values: EfDeclaration
     inputWarnings.push('Ange tillämplig avgiftskategori innan R43 och överskott eller underskott kan beräknas.')
     return {...base,scenario:{...rows,R43:null,R44,R45,R46,R47:null,R48:null}}
   }
+  const {employerPaidIncome: income = 0, employerPaidCosts: costs = 0} = input
+  if ((income && input.employerPaidCosts === undefined) || (costs && !income)) {
+    inputWarnings.push('Ange både ersättningen där uppdragsgivaren betalat arbetsgivaravgifter och tillhörande kostnader.')
+    return {...base,scenario:{...rows,R43:null,R44,R45,R46,R47:null,R48:null}}
+  }
+  if (income) inputWarnings.push('Redovisa även ersättning och tillhörande kostnader i INK1 punkt 10.5.')
   const deduction = calculateEgenavgifter({
-    surplusBeforeEgenavgifter:beforeContributions, category:input.category,
+    surplusBeforeEgenavgifter:beforeContributions - Math.max(0, income - costs), category:input.category,
     priorYearSchablonavdrag:R40, priorYearActualCharged:R41,
   })
   items.push(deduction)

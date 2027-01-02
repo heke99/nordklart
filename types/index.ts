@@ -2935,6 +2935,7 @@ export interface YearEndValidation {
 }
 
 export interface YearEndPreview {
+  soleTraderReview?: string[]
   previewId?: string
   ledgerHash?: string
   readinessHash?: string

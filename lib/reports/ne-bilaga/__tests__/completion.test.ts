@@ -12,7 +12,7 @@ const books = {
 const reviewed: NECompletionInput = {
   businessDescription: 'Åkeri och bud', category: 'full', leasedCar: false, assisted: true,
   outsideEEA: false, simplified: true, ceased: false, allocationCapital: 0, savedAllocation: 0,
-  reserveOpening: 0, expansionOpening: 0, reviewed: true,
+  employerPaidIncome: 0, reserveOpening: 0, expansionOpening: 0, reviewed: true,
 }
 
 const run = (input: NECompletionInput = {}) => completeNE(books, { ...reviewed, ...input })
@@ -21,7 +21,7 @@ describe('NE page 2', () => {
   it('carries R11 through every printed subtotal before the pension, fee and benefit adjustments', () => {
     const result = run({
       R13: 2000, R14: 1000, R15: 3000, R16: 1000, R18: 3000, R19: 4000, R20: -1000,
-      responsiblePerson: '198001011231', R22: 2000, R23: 1000, R24: 4000, R25: 3000, R26: 5000,
+      shareSource: 'lead', responsiblePerson: '198001011231', R22: 2000, R23: 1000, R24: 4000, R25: 3000, R26: 5000,
       R27: 2000, R28: 5000, depositType: 'forest', depositPaid: 5000, forestLimit: 7000, depositSurplus: 212000,
       R30: 5000, allocationCapital: 100000, savedAllocation: 1000,
       R32: 8000, reserveOpening: 25000, reserveDue: 8000, R34: 50000, R36: 10000, expansionCapital: 15000,
@@ -54,8 +54,8 @@ describe('NE page 2', () => {
   })
 
   it('uses the legal threshold and offsets saved interest before R31', () => {
-    expect(run({ allocationCapital: -500000 }).rows.R31).toBe(0)
-    const result = run({ allocationCapital: -600000, savedAllocation: 2000 })
+    expect(run({ otherNegativeCapital: 0, allocationCapital: -500000 }).rows.R31).toBe(0)
+    const result = run({ otherNegativeCapital: 0, allocationCapital: -600000, savedAllocation: 2000 })
     expect(result.rows).toMatchObject({ R31: 19300, R33: 229300 })
     expect(result.savedAllocationClosing).toBe(0)
     const earlier = completeNE({ ...books, fiscalYear: { ...books.fiscalYear, start: '2025-01-01', end: '2025-12-31' } },
@@ -67,7 +67,7 @@ describe('NE page 2', () => {
     const input = { R24: 210000, allocationCapital: 100000, R30: 8000, reserveOpening: 5000,
       R32: 5000, reserveDue: 1000, expansionOpening: 3000, R37: 3000 }
     expect(run(input).ready).toBe(false)
-    const result = run({ ...input, ceased: true })
+    const result = completeNE({ ...books, balance: { ...books.balance, B9: 0, B10: 0 } }, { ...reviewed, ...input, ceased: true })
     expect(result.ready).toBe(true)
     expect(result.savedAllocationClosing).toBe(0)
     expect(result.rows.R47).toBe(0)

@@ -11,7 +11,7 @@ export const GET = withRouteContext(
 
     const { searchParams } = new URL(request.url)
     const periodId = searchParams.get('period_id')
-    const excludeClosing = searchParams.get('exclude_closing') === 'true'
+    const excludeClosing = searchParams.get('exclude_closing') !== 'false'
 
     if (!periodId) {
       return errorResponseFromCode('REPORT_PERIOD_REQUIRED', log, { requestId })

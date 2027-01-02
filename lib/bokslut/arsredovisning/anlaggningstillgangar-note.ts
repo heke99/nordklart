@@ -46,6 +46,7 @@ export interface CategoryRollforward {
   avgaendeAck: number
   ubAck: number
   ubRedovisat: number
+  impairment?: { opening: number; change: number; closing: number }
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -259,7 +260,14 @@ export function assetRollforwardBody(rows: CategoryRollforward[]): string {
       lines.push(`  Återförda avskrivningar på avgående: ${fmt(row.avgaendeAck)} kr`)
     showRounding(-row.ubAck, -row.ibAck, -row.aretsAvskrivning, row.avgaendeAck)
     lines.push(`  Utgående ackumulerade avskrivningar: ${fmt(-row.ubAck)} kr`)
-    showRounding(row.ubRedovisat, row.ubAnskaffning, -row.ubAck)
+    if (row.impairment) {
+      const { opening, change, closing } = row.impairment
+      lines.push(`  Ingående ackumulerade nedskrivningar: ${fmt(-opening)} kr`)
+      if (change) lines.push(`  ${change > 0 ? 'Årets nedskrivningar' : 'Återförda nedskrivningar'}: ${fmt(-change)} kr`)
+      showRounding(-closing, -opening, -change)
+      lines.push(`  Utgående ackumulerade nedskrivningar: ${fmt(-closing)} kr`)
+    }
+    showRounding(row.ubRedovisat, row.ubAnskaffning, -row.ubAck, -(row.impairment?.closing ?? 0))
     lines.push(`  Utgående redovisat värde: ${fmt(row.ubRedovisat)} kr`)
     lines.push('')
   }

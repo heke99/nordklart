@@ -4,7 +4,7 @@ import { registerEndpoint } from '@/lib/api/v1/registry'
 import { withApiV1 } from '@/lib/api/v1/with-api-v1'
 import { v1ErrorResponseFromCode } from '@/lib/api/v1/errors'
 import { ownsFiscalPeriod } from '@/lib/api/v1/owns-fiscal-period'
-import { persistYearEndPreview } from '@/lib/core/bookkeeping/year-end-staging'
+import { persistYearEndPreview, CorporateTaxReviewError } from '@/lib/core/bookkeeping/year-end-staging'
 import { validateYearEndReadiness, previewYearEndClosing } from '@/lib/core/bookkeeping/year-end-service'
 import { requireYearEndAccess } from '@/lib/year-end/access'
 
@@ -77,6 +77,11 @@ export const POST = withApiV1<{ params: Promise<{ companyId: string; id: string 
       const preview = await persistYearEndPreview(ctx.supabase, ctx.companyId!, fiscalPeriodId, ctx.userId, computed)
       return ok({ preview_id: preview.previewId, preview, validation }, { requestId: ctx.requestId })
     } catch (error) {
+      if (error instanceof CorporateTaxReviewError) {
+        return v1ErrorResponseFromCode('CONFLICT', ctx.log, {
+          requestId: ctx.requestId, details: { errors: [error.message], warnings: validation.warnings },
+        })
+      }
       // The database also checks reconciliations and other blockers at save time.
       const blocker = error instanceof Error && /^YE_READINESS_BLOCKED: ([a-z0-9_]+)$/.exec(error.message)
       if (!blocker) throw error

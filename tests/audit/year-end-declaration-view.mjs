@@ -154,7 +154,7 @@ async function checkNE(page, button, endpoint) {
   }
   await approval.check()
   assert.ok(await approve.isDisabled(), 'Unanswered capital fields cannot be treated as zero')
-  for (const key of ['allocationCapital','savedAllocation','reserveOpening','expansionOpening']) {
+  for (const key of ['allocationCapital','savedAllocation','reserveOpening','expansionOpening','employerPaidIncome']) {
     await field(key).fill('0')
   }
   assert.ok(!await approval.isChecked())
@@ -164,7 +164,7 @@ async function checkNE(page, button, endpoint) {
   await page.getByText('Granskningen är sparad.').waitFor()
   assert.deepEqual(await page.evaluate(()=>window.posts.at(-1)), {
     input:{businessDescription:'Måleri', R13:200,R20:-100,category:'full',outsideEEA:false,simplified:false,
-      assisted:false,ceased:false,leasedCar:false,allocationCapital:0,savedAllocation:0,reserveOpening:0,
+      assisted:false,ceased:false,leasedCar:false,allocationCapital:0,savedAllocation:0,reserveOpening:0,employerPaidIncome:0,
       expansionOpening:0,reviewed:true},basis:'basis-1',approve:true,
   })
   assert.equal(await page.locator('a[href="https://www.skatteverket.se/filoverforing"]').count(),1)

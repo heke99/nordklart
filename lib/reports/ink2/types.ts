@@ -225,6 +225,7 @@ export interface INK2CompanyInfo {
 
 // INK2 declaration response (includes all three blankett sections)
 export interface INK2Declaration {
+  taxReview?: import('@/lib/reports/ink2/tax-review').TaxReview
   fiscalYear: {
     id: string
     name: string

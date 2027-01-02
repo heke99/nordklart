@@ -503,3 +503,104 @@ it('persists company account mappings across database sessions and accepts manua
     other.release()
   }
 })
+
+describe('SIE reconciliation at the posting boundary', () => {
+  const opening = voucher('I', 1, '2025-01-01', [
+    { account: '1680', debit: 25000, credit: 0 },
+    { account: '2081', debit: 0, credit: 25000 },
+  ])
+  const revenue = (amount: number) => voucher('A', 1, '2025-01-08', [
+    { account: '1930', debit: amount, credit: 0 },
+    { account: '3001', debit: 0, credit: amount },
+  ])
+  const complete = (companyId: string, id: string) => getPool().query(
+    "SELECT public.complete_sie_import($1,$2,'completed',NULL,'[]'::jsonb,true,NULL,'test.se')",
+    [companyId, id],
+  )
+
+  it('S1 rolls back a lost opening, then replaces it once with both original and storno intact', async () => {
+    const seedData = await seed()
+    const { userId, companyId, fiscalPeriodId } = seedData
+    const original = await insertImportRow(seedData)
+    await stage(original, companyId, [revenue(10000)])
+    const before = await finalize(companyId, original, userId, { opening_balance: opening })
+    await complete(companyId, original)
+    const replacement = await insertImportRow({ ...seedData, replaces: original })
+    const replace = { replaces_import_id: original }
+    await expect(finalize(companyId, replacement, userId, { ...replace, opening_balance: opening })).rejects.toThrow(/SIE_CONTINUITY/)
+    await stage(replacement, companyId, [revenue(12000)])
+    await expect(finalize(companyId, replacement, userId, replace)).rejects.toThrow(/SIE_CONTINUITY/)
+    const current = async () => (await getPool().query(
+      `SELECT p.opening_balance_entry_id, e.sie_import_id, e.status,
+              jsonb_object_agg(l.account_number,l.debit_amount-l.credit_amount) AS balances
+       FROM fiscal_periods p JOIN journal_entries e ON e.id = p.opening_balance_entry_id
+       JOIN journal_entry_lines l ON l.journal_entry_id = e.id
+       WHERE p.company_id = $1 AND p.id = $2
+       GROUP BY p.id, e.id`, [companyId, fiscalPeriodId],
+    )).rows
+    const linked = { balances: { 1680: 25000, 2081: -25000 }, status: 'posted' }
+    expect(await current()).toEqual([{ ...linked, opening_balance_entry_id: before.opening_balance_entry_id, sie_import_id: original }])
+    const after = await finalize(companyId, replacement, userId, { ...replace, opening_balance: opening })
+    expect(await current()).toEqual([{ ...linked, opening_balance_entry_id: after.opening_balance_entry_id, sie_import_id: replacement }])
+    const history = await getPool().query(
+      `SELECT status, source_type FROM journal_entries WHERE company_id=$1 AND sie_import_id=$2`,
+      [companyId, original],
+    )
+    expect(history.rows).toHaveLength(4)
+    expect(history.rows.filter(r => r.status === 'reversed')).toHaveLength(2)
+    expect(history.rows.filter(r => r.source_type === 'storno')).toHaveLength(2)
+  })
+
+  it('S2 keeps balances-only imports out of the annual closing workflow', async () => {
+    const data = await seed()
+    const id = await insertImportRow(data)
+    await getPool().query('UPDATE sie_imports SET sie_type=1 WHERE id=$1', [id])
+    await finalize(data.companyId, id, data.userId, { opening_balance: opening })
+    await complete(data.companyId, id)
+    const blocks = await getPool().query('SELECT code FROM year_end_db_blockers($1,$2)', [data.companyId, data.fiscalPeriodId])
+    expect(blocks.rows).toContainEqual({ code: 'sie_balances_only' })
+  })
+
+  it('S5 links a verified #VER opening exactly once and S8 blocks income in #IB', async () => {
+    const data = await seed()
+    const id = await insertImportRow(data)
+    await expect(finalize(data.companyId, id, data.userId, {
+      opening_balance: { lines: revenue(25000).lines },
+    })).rejects.toThrow(/SIE_CONTINUITY/)
+    await stage(id, data.companyId, [{ ...opening, source_type: 'opening_balance' }, revenue(10000)])
+    await finalize(data.companyId, id, data.userId)
+    const linked = await getPool().query(
+      `SELECT e.external_reference FROM journal_entries e
+       JOIN fiscal_periods p ON e.fiscal_period_id=p.id AND p.opening_balance_entry_id=e.id
+       JOIN sie_imports si ON si.id=e.sie_import_id AND si.opening_balance_entry_id=e.id
+       WHERE p.company_id=$1 AND si.id=$2 AND e.status='posted'`, [data.companyId, id],
+    )
+    expect(linked.rows).toEqual([{ external_reference: opening.external_reference }])
+  })
+
+  it('S7 distinguishes same-file collisions and changed retries from idempotency', async () => {
+    const data = await seed()
+    const id = await insertImportRow(data)
+    await stage(id, data.companyId, [revenue(1), revenue(2)])
+    const post = () => finalize(data.companyId, id, data.userId)
+    await expect(post()).rejects.toThrow(/SIE_DUPLICATE_VOUCHER/)
+    await getPool().query('DELETE FROM sie_import_staging WHERE import_id=$1 AND row_index=1', [id])
+    await post()
+    await getPool().query("UPDATE sie_imports SET status = 'staged' WHERE id = $1", [id])
+    await stage(id, data.companyId, [revenue(2)])
+    await expect(post()).rejects.toThrow(/SIE_DUPLICATE_VOUCHER/)
+  })
+
+  it('S10 rejects an incomplete transfer marker without posting any journal lines', async () => {
+    const data = await seed()
+    const id = await insertImportRow(data)
+    await stage(id, data.companyId, [revenue(10000), {
+      ...voucher('B', 1, '2025-12-31', [
+        { account: '3001', debit: 9000, credit: 0 },
+        { account: '2099', debit: 0, credit: 9000 },
+      ]), source_type: 'year_end_closing',
+    }])
+    await expect(finalize(data.companyId, id, data.userId)).rejects.toThrow(/SIE_RESULT_TRANSFER/)
+    expect((await getPool().query('SELECT id FROM journal_entries WHERE sie_import_id=$1', [id])).rows).toEqual([])
+  })
+})

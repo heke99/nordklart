@@ -20,6 +20,8 @@
  */
 
 export interface EmployeePeriodInput {
+  /** A board-only appointment is not employment (BFNAR 2006:11 p. 3). */
+  employment_type?: string
   employment_start: string
   employment_end: string | null
   /** 0 < degree <= 100. 100 = full-time. */
@@ -53,6 +55,7 @@ export function computeMedelantalAnstallda(
 
   let totalFteDays = 0
   for (const e of employees) {
+    if (e.employment_type === 'board_member') continue
     const overlapStart =
       e.employment_start > periodStartIso ? e.employment_start : periodStartIso
     const employmentEnd = e.employment_end ?? periodEndIso

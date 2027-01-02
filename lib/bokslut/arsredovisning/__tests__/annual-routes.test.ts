@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { annualReviewBasis, ledgerReviewProblems } from '../ledger-review'
 import { validData } from './annual-fixture'
 import { GET as pdf } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/pdf/route'
 import { GET as ixbrl } from '@/app/api/bookkeeping/fiscal-periods/[id]/arsredovisning/ixbrl/route'
@@ -174,6 +175,10 @@ it.each([
   ['pdf', pdf],
   ['ixbrl', ixbrl],
 ] as const)('serves only the originally signed %s bytes of the current final version', async (kind, route) => {
+  // A pre-migration archive has no annual review. A new review of today's
+  // ledger would block, but it cannot replace the signed bytes.
+  report.review_basis = annualReviewBasis([], [], false)
+  expect(ledgerReviewProblems(report).map(problem => problem.code)).toContain('ANNUAL_REGISTERED_CAPITAL')
   const bytes = 'signed ' + kind
   const hash = createHash('sha256').update(bytes).digest('hex')
   const version = {

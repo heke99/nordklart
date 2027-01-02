@@ -65,7 +65,7 @@ export function k1Figures(d: NEDeclaration, bookedResult: number) {
   const b = d.balance
   const r = d.rutor
   const assets = roundOre(b.B1 + b.B2 + b.B3 + b.B4 + b.B5 + b.B6 + b.B7 + b.B8 + b.B9)
-  const equity = roundOre(b.B10 + b.B11)
+  const equity = b.B10
   const funds = roundOre(equity + b.B13 + b.B14 + b.B15 + b.B16)
   const result = roundOre(r.R1 + r.R2 + r.R3 + r.R4 - r.R5 - r.R6 - r.R7 - r.R8 - r.R9 - r.R10)
   if (!d.fiscalYear.isClosed || !k1PeriodValid(d.fiscalYear.start, d.fiscalYear.end))
@@ -77,6 +77,8 @@ export function k1Figures(d: NEDeclaration, bookedResult: number) {
   )
     throw new Error('Komplettera namn och person- eller organisationsnummer.')
   if (b.B12 !== 0) throw new Error('Avsättningar får inte göras i ett förenklat årsbokslut.')
+  if (d.bookChecks?.k1Errors.length) throw new Error(d.bookChecks.k1Errors.join(' '))
+  if (b.B11 !== 0) throw new Error('Stäm av och rätta obeskattade reserver i B11 innan du skriver ut K1.')
   if (!Number.isFinite(assets) || assets !== funds) throw new Error('Balansräkningen stämmer inte.')
   if (!Number.isFinite(result) || result !== r.R11 || result !== roundOre(bookedResult))
     throw new Error('Resultatet avviker från bokslutsverifikationen.')
@@ -85,7 +87,8 @@ export function k1Figures(d: NEDeclaration, bookedResult: number) {
   return {
     company: d.companyInfo,
     year: d.fiscalYear,
-    balance: { ...b, B10: equity, B11: 0 },
+    balance: b,
+    confirmations: d.bookChecks ? [...d.bookChecks.confirm, ...d.bookChecks.k1Confirm] : [],
     income: r,
     assets,
     funds,

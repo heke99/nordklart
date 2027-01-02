@@ -7,7 +7,6 @@ import { validateBody } from '@/lib/api/validate'
 import { calculateBolagsskatt, taxBasis, type BolagsskattInput } from '@/lib/bokslut/tax-provision/bolagsskatt-calculator'
 import { calculateSarskildLoneskatt } from '@/lib/bokslut/tax-provision/sarskild-loneskatt-calculator'
 import {
-  listExistingPeriodiseringsfonder,
   proposeAvsattning,
   proposeAteforing,
   reversalIssue,
@@ -15,9 +14,10 @@ import {
 import { proposeOveravskrivningar } from '@/lib/bokslut/reserves/overavskrivningar-service'
 import {
   buildDispositionsProposal,
-  automaticTaxAdjustments,
-  projectedTaxInput,
 } from '@/lib/bokslut/dispositions-proposal-builder'
+import { projectedBasis, projectedTaxContext } from '@/lib/bokslut/tax-provision/reconciliation'
+import type { TaxContext } from '@/lib/reports/ink2/tax-basis'
+import { currentTax } from '@/lib/reports/ink2/tax-review'
 import type { ProposedDisposition } from '@/lib/bokslut/types'
 import { requireYearEndAccess, yearEndAccessDeniedResponse } from '@/lib/year-end/access'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -193,11 +193,8 @@ export const POST = withRouteContext(
         excludeGroups: ['disposition'],
       })
 
-      const existing = await listExistingPeriodiseringsfonder(supabase, companyId, period.period_end, id)
-      const { schablonintaktAmount } = proposeAteforing(existing, {
-        period,
-        schablonintaktRate: ruleset.schablonintakt_rate,
-      })
+      const { context } = await projectedTaxContext(supabase, companyId, id, period, ruleset.schablonintakt_rate)
+      const existing = context.funds
 
       // Process items in canonical bokslut order regardless of client array
       // ordering — each computation pulls the current income statement, so
@@ -239,8 +236,7 @@ export const POST = withRouteContext(
           fiscalYear,
           ruleset,
           projected,
-          existing,
-          schablonintaktAmount,
+          context,
           tax?.manualAdjustments,
         )
         recalculated[item.kind] = proposal?.amount ?? 0
@@ -262,12 +258,21 @@ export const POST = withRouteContext(
         projected.applyLines(proposal.lines)
       }
 
+      const final = projectedBasis(projected, context)
+      if (sortedItems.length && final.review.problems.length) {
+        return NextResponse.json({error: final.review.problems.join(' ')}, {status:422})
+      }
       const expected = validation.data.expectedAmounts
       if (expected && sortedItems.some(item => expected[item.kind] !== recalculated[item.kind])) {
         return NextResponse.json({
           error: 'Beloppen ändrades när dina val räknades om. Kontrollera dem före sparande.',
           recalculated,
         }, {status:409})
+      }
+      if (tax && expected && currentTax(final.taxable, ruleset.corporate_tax_rate) !== final.bookedTax) {
+        return NextResponse.json({
+          error: 'Stäm av 8910 mot beräknad skatt och de valda dispositionerna innan du sparar.',
+        }, {status:422})
       }
       const staged = await stageYearEndAdjustments(
         serviceDb,
@@ -296,15 +301,16 @@ async function computeProposal(
   fiscalYear: number,
   ruleset: YearEndRuleset,
   projected: ProjectedLedger,
-  existing: Awaited<ReturnType<typeof listExistingPeriodiseringsfonder>>,
-  schablonintaktAmount: number,
+  context: TaxContext,
   manualAdjustments?: BolagsskattInput['manualAdjustments'],
 ): Promise<ProposedDisposition | null> {
-  const adjustments = { ...automaticTaxAdjustments(projected, schablonintaktAmount), ...manualAdjustments }
+  const basis = projectedBasis(projected, context)
+  const adjustments = { ...basis.manualAdjustments, ...manualAdjustments }
   switch (item.kind) {
     case 'bolagsskatt':
       return calculateBolagsskatt(supabase, companyId, fiscalPeriodId, {
-        ...projectedTaxInput(projected),
+        resultBeforeTax: basis.resultBeforeTax,
+        taxAlreadyBooked: basis.bookedTax,
         taxRate: ruleset.corporate_tax_rate,
         manualAdjustments: adjustments,
       })
@@ -318,16 +324,17 @@ async function computeProposal(
     case 'periodiseringsfond_avsattning': {
       // Re-derive the cap base from current state so the user can't sneak in
       // a higher desiredAmount than 25 % of actual skattemässigt resultat.
-      const base = taxBasis(projectedTaxInput(projected).resultBeforeTax, adjustments).taxableResult
+      const base = taxBasis(basis.resultBeforeTax, adjustments).taxableResult + basis.alreadyReserved
       return proposeAvsattning({
         skattemassigtResultatBeforeAvsattning: base,
+        alreadyReserved: basis.alreadyReserved,
         desiredAmount: item.desiredAmount,
         fiscalYear,
         rate: ruleset.periodiseringsfond_rate,
       })
     }
     case 'periodiseringsfond_ateforing': {
-      const result = proposeAteforing(existing, {
+      const result = proposeAteforing(context.funds, {
         returns: item.returns,
         schablonintaktRate: ruleset.schablonintakt_rate,
       })

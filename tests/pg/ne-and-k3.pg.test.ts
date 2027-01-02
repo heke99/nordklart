@@ -1,3 +1,4 @@
+import { annualPaper } from './annual-review-fixture'
 import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { getPool, withUserContext } from './setup'
@@ -47,8 +48,8 @@ it('K3 locks the signed PDF and the exact review while blocking digital submissi
   await close()
   await db.query('insert into annual_report_projects(company_id,fiscal_period_id) values ($1,$2)', ids)
   const review = { supported_scope_confirmed: true, accounting_policies: 'K3' }
-  await db.query(`insert into arsredovisning_narratives(company_id,fiscal_period_id,in_liquidation,report_framework,k3_review)
-    values ($1,$2,false,'k3',$3)`, [...ids,review])
+  await db.query(`insert into arsredovisning_narratives(company_id,fiscal_period_id,in_liquidation,report_framework,k3_review,annual_review,long_term_debt_over_five_years)
+    values ($1,$2,false,'k3',$3,$4,0)`, [...ids,review,annualPaper.annual_review])
   await db.query(`insert into arsredovisning_signature_requests(company_id,fiscal_period_id,role,signer_name,status,signed_at)
     values ($1,$2,'styrelseledamot','Test','signed','2026-02-01')`, ids)
   const pdf = (await db.query(
@@ -58,7 +59,7 @@ it('K3 locks the signed PDF and the exact review while blocking digital submissi
     `select document_revision::int as revision,status,annual_report_locked,submission_blocked
      from annual_report_projects where company_id=$1 and fiscal_period_id=$2`,ids)).rows[0]
   const formal = { framework: 'k3' }
-  const snapshot = { accounting_framework: 'k3', company: { in_liquidation: false }, formal_report: formal, k3_review: review, k3_issues: [] }
+  const snapshot = { ...annualPaper, accounting_framework: 'k3', company: { in_liquidation: false }, formal_report: formal, k3_review: review, k3_issues: [] }
   const finalize = async (delta: object = {}, revision?: number) => db.query(
     `select finalize_annual_report_version($1,$2,$3,$4,$5,$6,'{}',
       '{"preflight_status":"passed","blocking_issue_count":0,"archive_format":"k3_pdf"}',
@@ -66,6 +67,11 @@ it('K3 locks the signed PDF and the exact review while blocking digital submissi
     [...ids,userId,revision ?? (await state()).revision,{ ...snapshot, ...delta },formal,pdf])
   await expect(finalize({ accounting_framework: 'k2' })).rejects.toMatchObject({ message: 'ANNUAL_REPORT_PREFLIGHT_REQUIRED' })
   await expect(finalize({ k3_review: { ...review, accounting_policies: 'other' } })).rejects.toMatchObject({ message: 'ANNUAL_REPORT_K3_ARCHIVE_MISMATCH' })
+  await expect(finalize({ annual_review: { registered_capital_sek: 24999 } })).rejects.toMatchObject({ message: 'ANNUAL_REPORT_REVIEW_REQUIRED' })
+  for (const delta of [{ booked_capital: 24999 }, { equity: 12499 }, { long_term_debt: 1 }, { wages_without_staff: true }]) {
+    await expect(finalize({ review_basis: { ...annualPaper.review_basis, ...delta } }))
+      .rejects.toMatchObject({ message: 'ANNUAL_REPORT_REVIEW_MISMATCH' })
+  }
   const revision = (await state()).revision
   const write = () => db.query('update arsredovisning_narratives set k3_review=$3 where company_id=$1 and fiscal_period_id=$2', [...ids,review])
   review.accounting_policies = 'Ändrade principer'

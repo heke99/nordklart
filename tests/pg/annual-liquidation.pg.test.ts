@@ -1,3 +1,4 @@
+import { annualPaper } from './annual-review-fixture'
 import { expect, it } from 'vitest'
 import { getClient, getPool } from './setup'
 import { insertAuthUser, insertCompany, insertCompanyMember, insertCompanySettings, insertDraftJournalEntry, insertFiscalPeriod } from './fixtures'
@@ -27,11 +28,11 @@ it('Å4 requires explicit matching liquidation answers at finalization and prese
   const state = async () => (await db.query(
     `select document_revision::int as revision,status,preflight_status,annual_report_locked,submission_blocked
      from annual_report_projects where company_id=$1 and fiscal_period_id=$2`,ids)).rows[0]
-  const finalize = async (answer: unknown, revision?: number) => db.query(
+  const finalize = async (answer: unknown, revision?: number, paper = annualPaper) => db.query(
     `select finalize_annual_report_version($1,$2,$3,$4,$5,'{}','{}',
       '{"preflight_status":"passed","blocking_issue_count":0,"pdf_ixbrl_match":true}',
       $6,$7,repeat('a',64),repeat('b',64),repeat('c',64))`,
-    [...ids,userId,revision ?? (await state()).revision,{ company: { in_liquidation: answer } },pdf,ix])
+    [...ids,userId,revision ?? (await state()).revision,{ ...paper, accounting_framework: 'k2', company: { in_liquidation: answer } },pdf,ix])
   const write = (value: boolean | null) => db.query(
     'update arsredovisning_narratives set in_liquidation=$3 where company_id=$1 and fiscal_period_id=$2', [...ids, value])
   const invalid = { code: '23514', message: 'ANNUAL_REPORT_LIQUIDATION_CHECK_REQUIRED' }
@@ -42,6 +43,26 @@ it('Å4 requires explicit matching liquidation answers at finalization and prese
   await write(true)
   await expect(finalize(false)).rejects.toMatchObject(invalid)
   await write(false)
+  await expect(finalize(false)).rejects.toMatchObject({ message: 'ANNUAL_REPORT_REVIEW_REQUIRED' })
+  await db.query('update arsredovisning_narratives set annual_review=$3,long_term_debt_over_five_years=0 where company_id=$1 and fiscal_period_id=$2', [...ids, annualPaper.annual_review])
+  for (const changes of [{ deferred_tax: true }, { equity: 12499.99 }, { booked_capital: 24999.99 },
+    { long_term_debt: 1 }, { wages_without_staff: true }]) {
+    const paper = { ...annualPaper, review_basis: { ...annualPaper.review_basis, ...changes } }
+    await expect(finalize(false, undefined, paper)).rejects.toMatchObject({
+      code: '23514', message: 'ANNUAL_REPORT_REVIEW_MISMATCH',
+    })
+  }
+  await db.query(`update annual_report_projects set status='ready_for_finalization', preflight_status='passed'
+    where company_id=$1 and fiscal_period_id=$2`, ids)
+  const priorReview = await state()
+  await db.query(`update arsredovisning_narratives set long_term_debt_over_five_years=500000
+    where company_id=$1 and fiscal_period_id=$2`, ids)
+  expect(await state()).toMatchObject({
+    status: 'draft', preflight_status: 'not_run', submission_blocked: true, revision: priorReview.revision + 1,
+  })
+  await expect(finalize(false)).rejects.toMatchObject({ message: 'ANNUAL_REPORT_REVIEW_MISMATCH' })
+  await db.query(`update arsredovisning_narratives set long_term_debt_over_five_years=0
+    where company_id=$1 and fiscal_period_id=$2`, ids)
   for (const answer of [undefined, null, true, 'false', 0]) await expect(finalize(answer)).rejects.toMatchObject(invalid)
   const before = await state()
   await db.query(`update annual_report_projects set status='ready_for_finalization', preflight_status='passed'
@@ -64,5 +85,5 @@ it('Å4 requires explicit matching liquidation answers at finalization and prese
   await expect(write(true)).rejects.toMatchObject({ code: '55000', message: 'ANNUAL_REPORT_LOCKED_CREATE_NEW_VERSION_REQUIRED' })
   const { rows } = await db.query(`select canonical_snapshot from annual_report_versions
     where company_id=$1 and fiscal_period_id=$2`, ids)
-  expect(rows).toEqual([{ canonical_snapshot: { company: { in_liquidation: false } } }])
+  expect(rows).toEqual([{ canonical_snapshot: { ...annualPaper, accounting_framework: 'k2', company: { in_liquidation: false } } }])
 })
