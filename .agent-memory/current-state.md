@@ -1,5 +1,9 @@
 # Aktuellt läge
 
+## 2027-01-02 — kassans betalningsbesked
+
+PR 35 nådde main som 41d816f9 och samma version kördes i Vercel och Railway. Båda hälsokontrollerna gav HTTP 200. Nästa ändring gäller kassans miljökrav och saknar schemaändringar.
+
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 
 Utgångspunkt main b847623b. Alla 54 fynd i bokslutsplanen har omprov i docs/audits/system/omprov-54.md. Produktionsdatabasen har 617 migreringar med verifierade kontrollsummor. PR 35 gäller appen. Kontrollera senaste SHA i GitHub, Vercel och Railway för aktuell driftsättning.

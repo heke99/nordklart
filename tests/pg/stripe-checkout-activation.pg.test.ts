@@ -307,6 +307,13 @@ async function exerciseCheckout(code: string, days: number, addon?: Addon, domes
       const start = (displayedCompany = companyId) => checkout(new Request('http://localhost/api/billing/checkout', {
         method: 'POST', body: JSON.stringify({ companyId: displayedCompany, planVersionId: offer.id, ...(single && { fiscalPeriodId, externalCompletion: true }) }),
       }))
+      // A valid price cannot compensate for a missing delivery configuration.
+      vi.stubEnv('STRIPE_WEBHOOK_SECRET', '  ')
+      expect((await start()).status).toBe(503)
+      expect(stripeForms).toHaveLength(0)
+      expect((await db.query('select id from billing_checkout_sessions where company_id=$1 and plan_version_id=$2',
+        [companyId, offer.id])).rows).toHaveLength(0)
+      vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_local_test')
       // A stale tab must not acquire a reservation for the new company.
       const stale = await start(randomUUID())
       expect(stale.status).toBe(409)

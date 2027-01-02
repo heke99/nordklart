@@ -139,15 +139,23 @@ describe('computeIntegrationReadiness', () => {
     expect(entryFor('enable_banking', {}).status).toBe('requires_agreement')
   })
 
-  it('Stripe: sk_test → sandbox_ready, sk_live → production_ready', () => {
-    expect(
-      entryFor('stripe', { STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'w' }).status,
-    ).toBe('sandbox_ready')
-    expect(
-      entryFor('stripe', { STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'w' }).status,
-    ).toBe('production_ready')
-    expect(entryFor('stripe', { STRIPE_SECRET_KEY: 'sk_live_x' }).status).toBe('misconfigured')
+  const checkout = { STRIPE_TAX_ENABLED: 'true', STRIPE_WEBHOOK_SECRET: 'whsec_local', STRIPE_SECRET_KEY: 'sk_live_x' }
+  it.each(['sk', 'rk'])('Stripe distinguishes %s test and live modes only with a complete checkout configuration', prefix => {
+    expect(entryFor('stripe', { ...checkout, STRIPE_SECRET_KEY: ` ${prefix}_test_x ` }).status).toBe('sandbox_ready')
+    expect(entryFor('stripe', { ...checkout, STRIPE_SECRET_KEY: `${prefix}_live_x` }).status).toBe('production_ready')
+  })
+
+  it('Stripe reports missing and invalid checkout settings without exposing credentials', () => {
     expect(entryFor('stripe', {}).status).toBe('not_configured')
+    expect(entryFor('stripe', { STRIPE_SECRET_KEY: 'sk_live_x' }).missingEnvVars).toEqual(['STRIPE_WEBHOOK_SECRET', 'STRIPE_TAX_ENABLED'])
+    for (const invalid of [
+      { STRIPE_SECRET_KEY: 'unrecognised' }, { STRIPE_WEBHOOK_SECRET: '  ' }, { STRIPE_WEBHOOK_SECRET: 'placeholder' },
+      { STRIPE_TAX_ENABLED: 'false' }, { STRIPE_TAX_MODE: 'manual' },
+    ]) {
+      const row = entryFor('stripe', { ...checkout, ...invalid })
+      expect(row.status).toBe('misconfigured')
+      expect(row.message_sv).not.toMatch(/whsec_local|sk_live_x|unrecognised|placeholder/)
+    }
   })
 
   it('OAuth providers require credentials; Bokio never does', () => {

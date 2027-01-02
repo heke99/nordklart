@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { canManageCompanyBilling } from '@/lib/billing/access'
 import { checkFeatureAccess } from '@/lib/platform/entitlements'
 import { expiredYearEndPurchase, purchaseFramework } from '@/lib/billing/year-end-purchase'
-import { stripePriceMatchesPlan, reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeConfigured, StripeRequestError } from '@/lib/billing/stripe'
+import { stripePriceMatchesPlan, reconcileCheckout, expireStripeCheckoutSession, createStripeCheckoutSession, createStripeCustomer, isStripeCheckoutConfigured, StripeRequestError } from '@/lib/billing/stripe'
 import { getActiveCompanyId } from '@/lib/company/context'
 import { createServiceClient } from '@/lib/supabase/server'
 import { requireAuth } from '@/lib/auth/require-auth'
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
     windowMs: 60 * 60 * 1000,
   })
   if (!limit.ok) return limit.response!
-  if (!isStripeConfigured()) return jsonError('Betalning är inte konfigurerad ännu. Kontakta Nordklart.', 503)
+  if (!isStripeCheckoutConfigured()) return jsonError('Betalning är inte konfigurerad ännu. Kontakta Nordklart.', 503)
 
   const parsed = CheckoutRequest.safeParse(await request.json().catch(() => ({})))
   if (!parsed.success) return jsonError('Kontrollera valt företag och vald plan. Ladda om sidan och försök igen.', 422)

@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { stripeAutomaticTaxConfigured, stripeCheckoutMode, stripeKeyMode } from './stripe-config'
+
 import { addonWindowTooShort, ADDON_SHORT_WINDOW_MESSAGE } from './trial'
 import { roundOre } from '@/lib/money'
 import { createHmac, timingSafeEqual } from 'crypto'
@@ -116,8 +118,7 @@ export function stripeApiVersion(): string | null {
 
 /** True when the configured secret key is a live-mode key. */
 export function isStripeLiveMode(): boolean {
-  return (process.env.STRIPE_SECRET_KEY?.trim() ?? '').startsWith('sk_live_')
-    || (process.env.STRIPE_SECRET_KEY?.trim() ?? '').startsWith('rk_live_')
+  return stripeKeyMode(process.env) === 'live'
 }
 
 export type StripeTaxSettings = {
@@ -137,13 +138,7 @@ export function isStripeConfigured() {
 }
 
 export function isStripeCheckoutConfigured() {
-  if (!isStripeConfigured()) return false
-  try {
-    getStripeTaxSettings()
-    return true
-  } catch {
-    return false
-  }
+  return stripeCheckoutMode(process.env) !== null
 }
 
 /**
@@ -152,9 +147,7 @@ export function isStripeCheckoutConfigured() {
  * from the customer location and preserves Stripe's tax evidence on invoices.
  */
 export function getStripeTaxSettings(): StripeTaxSettings {
-  const enabled = process.env.STRIPE_TAX_ENABLED?.trim().toLowerCase() === 'true'
-  const mode = process.env.STRIPE_TAX_MODE?.trim().toLowerCase() || 'automatic'
-  if (!enabled || mode !== 'automatic') {
+  if (!stripeAutomaticTaxConfigured(process.env)) {
     throw new StripeRequestError(
       'Moms är inte redo för betalning. Aktivera Stripe Tax och sätt STRIPE_TAX_ENABLED=true samt STRIPE_TAX_MODE=automatic.',
       503,

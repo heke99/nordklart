@@ -17,6 +17,7 @@
  *   blocked            — explicitly disabled via kill switch
  */
 
+import { stripeCheckoutMode } from '@/lib/billing/stripe-config'
 import { evaluateSkvSysorgEnv } from '@/lib/skatteverket/sysorg/config'
 
 export type IntegrationReadinessStatus =
@@ -296,19 +297,23 @@ export function computeIntegrationReadiness(env: Env = process.env): Integration
 
   // ── Stripe (betalning/prenumeration) ───────────────────────────────────────
   {
-    const g = groupState(env, ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'])
+    const g = groupState(env, ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_TAX_ENABLED'])
+    const mode = stripeCheckoutMode(env)
     let status: IntegrationReadinessStatus
-    let message = ''
-    if (g.state === 'all') {
-      const testMode = env.STRIPE_SECRET_KEY!.startsWith('sk_test')
-      status = testMode ? 'sandbox_ready' : 'production_ready'
-      message = testMode ? 'Stripe kör i testläge (sk_test-nyckel).' : 'Stripe är konfigurerat för produktion.'
-    } else if (g.state === 'none') {
+    let message: string
+    if (mode) {
+      status = mode === 'test' ? 'sandbox_ready' : 'production_ready'
+      message = mode === 'test'
+        ? 'Stripe är inställt för test. Kontrollera testpriser och leverans av betalningsbesked.'
+        : 'Stripe är inställt för produktion. Kontrollera skarpa priser och leverans av betalningsbesked.'
+    } else if (g.state === 'none' && !present(env, 'STRIPE_TAX_MODE')) {
       status = 'not_configured'
-      message = 'Sätt STRIPE_SECRET_KEY och STRIPE_WEBHOOK_SECRET för prenumerationer och betalningar.'
+      message = 'Konfigurera Stripe-nyckel, webhook och automatisk moms före försäljning.'
     } else {
       status = 'misconfigured'
-      message = `Ofullständig konfiguration — saknar ${g.missing.join(', ')}.`
+      message = g.missing.length
+        ? `Ofullständig konfiguration — saknar ${g.missing.join(', ')}.`
+        : 'Kontrollera Stripe-nyckel, webhook och att automatisk moms är aktiverad.'
     }
     entries.push({
       id: 'stripe', name: 'Stripe (prenumerationer)', responsible: 'superadmin',

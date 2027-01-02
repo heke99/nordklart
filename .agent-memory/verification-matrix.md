@@ -1,5 +1,9 @@
 # Verifieringsmatris
 
+## 2027-01-02 — kassans betalningsbesked
+
+På main 41d816f9 passerade 10 038 enhetstester och 1 273 databastester. För den kompletterade kassan passerade 493 lokala tester för betalning, webhook och integrationsstatus. Se GitHub Actions på det aktuella ändringsförslaget för helsviterna.
+
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 
 Se docs/audits/system/omprov-54.md. 98 lokala EF-körningar gav 67 återlästa SRU-paket och 31 väntade stopp. 29 SRU-paket och två stopp för AB. 92 K2/K3-fall gav 67 PDF, 33 iXBRL och 25 väntade stopp. 124 riktade PostgreSQL-prov och 6 prov av BAS/SRU passerade. Chromium med simulerade API-svar. Verklig SQL mot syntetiska bolag. Se GitHub Actions för helsviterna.

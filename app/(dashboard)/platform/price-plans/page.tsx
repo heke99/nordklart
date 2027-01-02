@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { CheckCircle2, CircleDollarSign, Clock3, CreditCard, Gift, ShieldCheck } from 'lucide-react'
 import { requirePlatformAdmin } from '@/lib/auth/platform'
+import { stripeCheckoutMode } from '@/lib/billing/stripe-config'
 import { isStripeConfigured } from '@/lib/billing/stripe'
 import { NordklartActionCard, NordklartPageShell, NordklartStatCard } from '@/components/nordklart/NordklartShell'
 import { Badge } from '@/components/ui/badge'
@@ -110,7 +111,9 @@ export default async function PlatformPricePlansPage({
   const activeVersions = versions.filter((version) => version.status === 'active')
   const scheduledVersions = versions.filter((version) => version.status === 'scheduled')
   const activeGrants = grants.filter((grant) => grant.status === 'active' || grant.status === 'scheduled')
-  const stripeReadyVersions = versions.filter((version) => Boolean(version.stripe_price_id)).length
+  const linkedPrices = activeVersions.filter((version) => version.stripe_price_id?.trim()).length
+  const checkoutMode = stripeCheckoutMode(process.env)
+  const checkoutLabel = checkoutMode === 'live' ? 'Skarpt läge' : checkoutMode === 'test' ? 'Testläge' : 'Kassan är avstängd'
   const selectedCompanyId = query.company && companies.some((company) => company.id === query.company) ? query.company : null
   const { data: effectiveFeatureData } = selectedCompanyId
     ? await supabase.rpc('company_effective_feature_access', { p_company_id: selectedCompanyId })
@@ -132,7 +135,7 @@ export default async function PlatformPricePlansPage({
         <NordklartStatCard label="Schemalagda ändringar" value={scheduledVersions.length} description="Kommande priser utan att skriva över historik." tone={scheduledVersions.length ? 'warning' : 'default'} />
         <NordklartStatCard label="Aktiva abonnemang" value={activeSubscriptionCountRes.count ?? 0} description="Trial eller aktiv Stripe/manuell period." tone="primary" />
         <NordklartStatCard label="Bokslutsköp" value={purchaseCountRes.count ?? 0} description="Betalda eller aktiva engångsköp." />
-        <NordklartStatCard label="Stripe-klara priser" value={stripeReadyVersions} description={isStripeConfigured() ? 'Stripe är konfigurerat i miljön.' : 'STRIPE_SECRET_KEY saknas i miljön.'} tone={isStripeConfigured() ? 'success' : 'warning'} />
+        <NordklartStatCard label="Aktiva versioner med Stripe-pris" value={linkedPrices} description={checkoutMode ? checkoutLabel : 'Kontrollera Stripe-nyckel, webhook och automatisk moms.'} tone={checkoutMode === 'live' && linkedPrices > 0 ? 'success' : 'warning'} />
       </div>
 
       <Tabs defaultValue="overview">
@@ -159,7 +162,7 @@ export default async function PlatformPricePlansPage({
           <section className="rounded-3xl border bg-card p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><h2 className="text-xl font-semibold">Publicerade och kommande prisversioner</h2><p className="mt-1 text-sm text-muted-foreground">Kundens checkout använder bara aktiva versioner med ett kopplat Stripe Price.</p></div>
-              <Badge variant={isStripeConfigured() ? 'success' : 'warning'}>{isStripeConfigured() ? 'Stripe ansluten' : 'Stripe behöver konfigureras'}</Badge>
+              <Badge variant={checkoutMode === 'live' ? 'success' : 'warning'}>{checkoutLabel}</Badge>
             </div>
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">

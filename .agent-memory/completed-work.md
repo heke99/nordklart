@@ -1,5 +1,9 @@
 # Slutfört arbete
 
+## 2027-01-02 — kassans betalningsbesked
+
+Kundvyn och kassan kräver samma Stripe-inställningar före reservation. Även begränsade testnycklar identifieras som test. Prisvyn skiljer på länkade prisversioner och kassans inställningar.
+
 ## 2027-01-02 — omprov av 54 bokslutsfynd
 
 SIE-kontroller vid läsning, byte, låsning och återexport. Avstämning av skatt, fonder, underskott och resultatdisposition i AB. Samordnad K1- och NE-kontroll av tillgångar, andelar, räntefördelning och avgifter. Årsredovisning med avstämd notinformation, förvaltningsberättelse och klassificering i PDF och K2-iXBRL. Migrering 617 korrigerar även 115 BAS-standardkoder i databasen.
